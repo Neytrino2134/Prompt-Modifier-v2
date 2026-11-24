@@ -77,6 +77,8 @@ QString CanvasTextController::fieldText(const NodeEntity& node, const std::strin
         initialText=QString::fromStdString(node.getProperty("threed_prompt",node.getContentText()));
     } else if (fieldKey == "asset_name") {
         initialText = QString::fromStdString(node.getAssetName());
+    } else if (fieldKey == "icon_name") {
+        initialText = QString::fromStdString(node.getProperty("icon_name", ""));
     } else if (fieldKey == "content") {
         if (node.getKind() == NodeKind::PromptProcessor) {
             auto state = Core::Text::PromptProcessorNodeState::fromNode(node);

@@ -40,6 +40,17 @@ bool IconConverterState::sharpen(const Canvas::NodeEntity& node) {
 void IconConverterState::setSharpen(Canvas::NodeEntity& node, bool value) {
     node.setProperty("icon_sharpen", value ? "1" : "0");
 }
+QString IconConverterState::name(const Canvas::NodeEntity& node) {
+    return QString::fromStdString(node.getProperty("icon_name", "")).trimmed();
+}
+void IconConverterState::setName(Canvas::NodeEntity& node, const QString& name) {
+    node.setProperty("icon_name", name.trimmed().toStdString());
+}
+QString IconConverterState::fileSafeName(const QString& name) {
+    QString safe = name.trimmed();
+    for (const QChar c : QString("\\/:*?\"<>|")) safe.remove(c);
+    return safe.trimmed();
+}
 QString IconConverterState::lastPath(const Canvas::NodeEntity& node) {
     return QString::fromStdString(node.getProperty("icon_last_path", ""));
 }

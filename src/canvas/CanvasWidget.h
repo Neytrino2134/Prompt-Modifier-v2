@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "../rendering/PresentedFrameStatistics.h"
 
 #ifndef NOMINMAX
@@ -213,7 +213,7 @@ class CanvasWidget : public QWidget {
     void openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openIconConverterModalForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void saveIconForNode(const std::shared_ptr<Canvas::NodeEntity> &node);
-    bool handleIconConverterMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY);
+    bool handleIconConverterMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY, QMouseEvent *event = nullptr);
     void imageToTextForViewer(const std::shared_ptr<Canvas::NodeEntity> &node);
     bool loadIcoIntoNode(const std::shared_ptr<Canvas::NodeEntity> &node, const QString &path);
     void openIconPixelEditor(const std::shared_ptr<Canvas::NodeEntity> &node, int size);

@@ -66,14 +66,20 @@ void CanvasWidget::saveIconForNode(const std::shared_ptr<Canvas::NodeEntity> &no
     using Storage = Services::StoragePaths::Category;
     const QString iconsDirectory = Services::StoragePaths::directory(Storage::Icons);
     QString path = State::lastPath(*node);
+    // The file is named after the Name field (empty: the master or connected image).
+    QString base = State::fileSafeName(State::name(*node));
+    if (base.isEmpty())
+        base = QFileInfo(State::sourcePath(*node)).completeBaseName();
+    if (base.isEmpty() && !State::connected(*node).isEmpty())
+        base = QFileInfo(State::connected(*node).first()).completeBaseName();
+    if (base.isEmpty())
+        base = "icon";
+    // The node reuses its own previous file only while the name is unchanged; a new name makes a new file.
     const bool ownFile = !path.isEmpty() && !iconsDirectory.isEmpty() &&
-                         QDir::cleanPath(QFileInfo(path).absolutePath()) == QDir::cleanPath(iconsDirectory);
-    if (!ownFile) {
-        QString base = QFileInfo(State::sourcePath(*node)).completeBaseName();
-        if (base.isEmpty() && !State::connected(*node).isEmpty())
-            base = QFileInfo(State::connected(*node).first()).completeBaseName();
-        path = Services::StoragePaths::uniquePath(Storage::Icons, (base.isEmpty() ? QString("icon") : base) + ".ico");
-    }
+                         QDir::cleanPath(QFileInfo(path).absolutePath()) == QDir::cleanPath(iconsDirectory) &&
+                         QFileInfo(path).completeBaseName() == base;
+    if (!ownFile)
+        path = Services::StoragePaths::uniquePath(Storage::Icons, base + ".ico");
     QString error;
     if (path.isEmpty()) {
         emit statusMessageChanged(tr("Icon Converter: storage folder is not available"));
@@ -91,7 +97,7 @@ void CanvasWidget::saveIconForNode(const std::shared_ptr<Canvas::NodeEntity> &no
     emit statusMessageChanged(tr("Icon saved: ") + path);
 }
 
-bool CanvasWidget::handleIconConverterMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY) {
+bool CanvasWidget::handleIconConverterMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY, QMouseEvent *event) {
     refreshIconConverters();
     const Canvas::IconConverterLayout layout(*node);
     const auto sizes = Canvas::IconConverterLayout::displaySizes();
@@ -130,13 +136,29 @@ bool CanvasWidget::handleIconConverterMousePress(const std::shared_ptr<Canvas::N
         emit statusMessageChanged(State::exportPngs(*node, dir, &error) ? tr("PNG set saved: ") + dir
                                                                          : tr("Icon Converter: ") + error);
         return true;
+    } else if (layout.nameField.contains(localX, localY)) {
+        startInNodeTextEdit(node, "icon_name", QPointF(localX, localY));
+        return true;
     } else if (const int cell = layout.cellAt(localX, localY); cell >= 0) {
         const int size = sizes[cell];
+        const auto resolvedImage = State::resolveCached(*node).value(size).image;
+        if (!resolvedImage.isNull() && layout.copyRect(cell).contains(localX, localY)) {
+            QApplication::clipboard()->setImage(resolvedImage);
+            emit statusMessageChanged(tr("Icon Converter: %1 px image copied to clipboard").arg(size));
+            return true;
+        }
         if (!State::slotPath(*node, size).isEmpty() && layout.closeRect(cell).contains(localX, localY)) {
             State::setSlotPath(*node, size, {});
         } else {
-            // The editor starts from what the size currently shows (own image or generated).
-            openIconPixelEditor(node, size);
+            // The editor opens when the button is released (see mouseReleaseEvent); moving the mouse before that
+            // drags the picture out of the frame as a PNG instead.
+            finishInNodeTextEdit();
+            setProperty("iconPressNode", QVariant::fromValue(qulonglong(node->getId())));
+            setProperty("iconPressCell", cell);
+            if (event && !resolvedImage.isNull()) {
+                m_dragImageStartPos = event->pos();
+                m_dragImageCandidateNodeId = node->getId();
+            }
             return true;
         }
     } else
@@ -160,6 +182,7 @@ bool CanvasWidget::loadIcoIntoNode(const std::shared_ptr<Canvas::NodeEntity> &no
     node->markDirty();
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
     update();
+    State::setName(*node, QFileInfo(path).completeBaseName());
     emit statusMessageChanged(tr("Icon loaded: ") + QFileInfo(path).fileName());
     return true;
 }
@@ -205,6 +228,9 @@ void CanvasWidget::dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEnti
             images.removeAll(file);  // an .ico fills every frame by itself
             break;
         }
+    // A dropped picture names the icon after its file (the Name field can be edited afterwards).
+    if (!images.isEmpty() && !QFileInfo(images.first()).completeBaseName().isEmpty())
+        State::setName(*node, QFileInfo(images.first()).completeBaseName());
     QString master;
     for (int i = 0; i < images.size(); ++i) {
         if (i == 0 && cell >= 0) {

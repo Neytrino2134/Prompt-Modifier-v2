@@ -21,6 +21,10 @@ struct IconConverterState {
     static QStringList connected(const Canvas::NodeEntity& node);
     static bool sharpen(const Canvas::NodeEntity& node);
     static void setSharpen(Canvas::NodeEntity& node, bool value);
+    // Icon name (property icon_name): taken from a dropped file, editable by hand; the .ico is saved under it.
+    static QString name(const Canvas::NodeEntity& node);
+    static void setName(Canvas::NodeEntity& node, const QString& name);
+    static QString fileSafeName(const QString& name); // without characters that are invalid in file names
     static QString lastPath(const Canvas::NodeEntity& node);
     static void setLastPath(Canvas::NodeEntity& node, const QString& path);
     // True when at least one image (slot, source or connected) is available.

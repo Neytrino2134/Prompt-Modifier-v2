@@ -1,6 +1,7 @@
 #include "ImageOutputLayout.h"
 #include "ImageInputLayout.h"
 #include "ImageEditorLayout.h"
+#include "IconConverterLayout.h"
 #include "NodeLayoutFamilies.h"
 #include "core/text/TextNodeStates.h"
 #include <algorithm>
@@ -14,6 +15,17 @@ void appendImageInputFields(const Context &context) {
     spec.font = makeNodeFont(8.0f, QFont::DemiBold);
     spec.multiline = false;
     spec.placeholder = "Asset name";
+    context.fields.push_back(spec);
+}
+
+// Icon Converter: the editable icon name (the .ico file is saved under it).
+void appendIconConverterFields(const Context &context) {
+    NodeTextFieldSpec spec;
+    spec.fieldKey = "icon_name";
+    spec.bounds = IconConverterLayout(context.node).nameField;
+    spec.font = makeNodeFont(8.5f, QFont::DemiBold);
+    spec.multiline = false;
+    spec.placeholder = "Icon name";
     context.fields.push_back(spec);
 }
 

@@ -35,6 +35,7 @@ void appendDataReaderFields(const Context &context);
 void appendPromptSequenceEditorFields(const Context &context);
 void appendImageSequenceGeneratorFields(const Context &context);
 void appendGeminiChatFields(const Context &context);
+void appendIconConverterFields(const Context &context);
 void appendThreeDViewerFields(const Context &context);
 void appendThreeDGeneratorFields(const Context &context);
 void appendBatchPrepareFields(const Context &context);

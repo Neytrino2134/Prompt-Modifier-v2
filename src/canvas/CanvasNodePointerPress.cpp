@@ -205,7 +205,7 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
             return true;
         }
     } else if (hitNode->getKind() == Canvas::NodeKind::IconConverter) {
-        handleIconConverterMousePress(hitNode, localX, localY);
+        handleIconConverterMousePress(hitNode, localX, localY, event);
         return true;
     } else if (hitNode->getKind() == Canvas::NodeKind::ComfyWorkflow) {
         float nw = hitNode->getBounds().width;

@@ -363,7 +363,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                          layout.minusButton.contains(localX, localY) || layout.convertButton.contains(localX, localY) ||
                                          layout.reset.contains(localX, localY) || layout.saveIco.contains(localX, localY) ||
                                          layout.savePng.contains(localX, localY);
-                    setCursor(control ? Qt::PointingHandCursor : Qt::ArrowCursor);
+                    setCursor(control ? Qt::PointingHandCursor : layout.nameField.contains(localX, localY) ? Qt::IBeamCursor : Qt::ArrowCursor);
                 } else {
                     setCursor(Qt::IBeamCursor);
                 }

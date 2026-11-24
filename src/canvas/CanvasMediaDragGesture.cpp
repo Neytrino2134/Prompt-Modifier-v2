@@ -5,6 +5,9 @@
 #include "ImageInputLayout.h"
 #include "CanvasWidgetSupport.h"
 #include "rendering/NodeAppearance.h"
+#include "IconConverterLayout.h"
+#include "core/icon/IconConverterState.h"
+#include <QStandardPaths>
 
 namespace UI {
 namespace {
@@ -75,6 +78,7 @@ bool CanvasWidget::updateMediaDragGesture(QMouseEvent *event, const Canvas::Poin
             m_draggingInitialPositions.clear();
 
             auto candNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(dragNodeId));
+            setProperty("iconPressNode", QVariant()); // the press became a drag: the icon editor must not open on release
             if (candNode) {
                 std::string imgPath = !candNode->getOutputImagePath().empty() ? candNode->getOutputImagePath()
                                                                               : candNode->getImagePathA();
@@ -86,6 +90,23 @@ bool CanvasWidget::updateMediaDragGesture(QMouseEvent *event, const Canvas::Poin
                         const int index=source==sources.end()?0:int(source-sources.begin());
                         const auto root=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/input-assets";
                         imgPath=Services::ImageInputService::namedFile(*candNode,QString::fromStdString(imgPath),root,index+1).toStdString();
+                    }
+                }
+                if (candNode->getKind() == Canvas::NodeKind::IconConverter) {
+                    // The frame under the cursor leaves as a PNG named after the icon and its size.
+                    using State = Core::Icon::IconConverterState;
+                    const auto sizes = Canvas::IconConverterLayout::displaySizes();
+                    const int cell = property("iconPressCell").toInt();
+                    imgPath.clear();
+                    if (cell >= 0 && cell < int(sizes.size())) {
+                        const QImage image = State::resolveCached(*candNode).value(sizes[cell]).image;
+                        QString name = State::fileSafeName(State::name(*candNode));
+                        if (name.isEmpty()) name = "icon";
+                        const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/icon-drags";
+                        QDir().mkpath(directory);
+                        const QString file = QString("%1/%2_%3.png").arg(directory, name).arg(sizes[cell]);
+                        if (!image.isNull() && image.save(file, "PNG"))
+                            imgPath = file.toStdString();
                     }
                 }
                 if (candNode->getKind() == Canvas::NodeKind::ImageEditor) {

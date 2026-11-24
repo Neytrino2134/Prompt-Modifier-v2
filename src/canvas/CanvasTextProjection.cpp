@@ -82,6 +82,8 @@ void CanvasTextController::flushToNode(CanvasScene &scene) {
         state.saveToNode(*node);
     } else if (m_session->fieldKey == "asset_name") {
         node->setAssetName(currentText.toStdString());
+    } else if (m_session->fieldKey == "icon_name") {
+        node->setProperty("icon_name", currentText.toStdString());
     } else if (m_session->fieldKey == "content") {
         if (node->getKind() == NodeKind::PromptProcessor) {
             auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);

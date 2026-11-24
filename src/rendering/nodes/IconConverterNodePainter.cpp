@@ -111,8 +111,10 @@ void paintIconConverter(const NodePaintContext& context) {
             p.drawPixmap(QRectF(cell.center().x() - plus / 2, cell.center().y() - plus / 2, plus, plus).toRect(),
                          UI::VectorIcons::getPixmap(UI::IconType::Plus, int(plus), UI::Theme::primary().name()));
         }
-        const bool cellHover = dropHover == size || hovered == 100 + i;
-        if (hovered == 100 + i) {  // pointer over the frame: lift its background
+        // The copy button owns the frame corner; an empty frame treats that corner as the frame itself.
+        const bool overFrame = hovered == 100 + i || (slot.image.isNull() && hovered == Canvas::IconConverterLayout::CopyBase + i);
+        const bool cellHover = dropHover == size || overFrame;
+        if (overFrame) {  // pointer over the frame: lift its background
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(255, 255, 255, 22));
             p.drawRoundedRect(cell, 4.0, 4.0);
@@ -126,6 +128,14 @@ void paintIconConverter(const NodePaintContext& context) {
         p.setPen(UI::Theme::color(241, 245, 249));
         p.drawText(QRectF(cell.left() + 5, cell.bottom() - 15, cell.width() - 10, 12), Qt::AlignLeft | Qt::AlignVCenter,
                    QString("%1 px").arg(size));
+        if (!slot.image.isNull()) {  // copy this picture to the clipboard
+            const QRectF copy = layout.copyRect(i);
+            const bool copyHover = hovered == Canvas::IconConverterLayout::CopyBase + i;
+            p.setPen(Qt::NoPen);
+            p.setBrush(copyHover ? UI::Theme::color(29, 77, 101) : UI::Theme::color(18, 29, 43));
+            p.drawRoundedRect(copy, 3, 3);
+            p.drawPixmap(copy.adjusted(2, 2, -2, -2).toRect(), UI::VectorIcons::getPixmap(UI::IconType::Copy, 12, copyHover ? "#ffffff" : UI::Theme::primary().name()));
+        }
         if (explicitImage) {
             const QRectF close = layout.closeRect(i);
             p.setPen(Qt::NoPen);
@@ -194,6 +204,13 @@ void paintIconConverter(const NodePaintContext& context) {
                    p.fontMetrics().elidedText(last.isEmpty() ? UI::I18n::text("Not saved yet") : QFileInfo(last).fileName(),
                                               Qt::ElideMiddle, int(layout.rightView.width()) - 16));
     }
+
+    // ---- icon name (the .ico is saved under it) ----
+    p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
+    p.setPen(UI::Theme::color(167, 190, 218));
+    p.drawText(QRectF(layout.nameRow.left() + 2, layout.nameRow.top(), 48, layout.nameRow.height()), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text("Name"));
+    if (context.textController)
+        renderNodeTextField(p, node, "icon_name", context.textController);
 
     // ---- bottom bar ----
     QString status = hasImage ? QString::number(customCount) + " " + UI::I18n::text("custom") + " / " +

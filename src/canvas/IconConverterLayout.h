@@ -30,7 +30,10 @@ struct IconConverterLayout {
         const float gap = 10.0f;
         const float top = node.getHeaderHeight() + 6.0f;
         bar = QRectF(10, height - 10.0f - 36.0f, width - 20.0f, 36.0f);
-        const float panelsBottom = bar.top() - 8.0f;
+        // Name row above the bar: label + editable field (the .ico is saved under this name).
+        nameRow = QRectF(10, bar.top() - 8.0f - 28.0f, width - 20.0f, 28.0f);
+        nameField = QRectF(nameRow.left() + 52.0f, nameRow.top(), nameRow.width() - 52.0f, nameRow.height());
+        const float panelsBottom = nameRow.top() - 8.0f;
         const float usable = width - 20.0f - gap;
         const float leftW = std::floor(usable * 0.56f);
         const float rightW = usable - leftW;
@@ -73,6 +76,8 @@ struct IconConverterLayout {
     // Hover ids: 100 + cell index, otherwise one id per button; -1 over free space.
     enum Control { Plus = 1, Minus, Convert, Reset, SavePng, SaveIco, LoadIco };
     int hoverAt(float x, float y) const {
+        for (int i = 0; i < int(cells.size()); ++i)
+            if (copyRect(i).contains(x, y)) return CopyBase + i;
         if (const int cell = cellAt(x, y); cell >= 0) return 100 + cell;
         const std::pair<const QRectF*, int> buttons[] = {{&plusButton, Plus}, {&minusButton, Minus}, {&convertButton, Convert},
                                                          {&reset, Reset}, {&savePng, SavePng}, {&saveIco, SaveIco}, {&loadIco, LoadIco}};
@@ -84,7 +89,13 @@ struct IconConverterLayout {
         const QRectF& c = cells[index];
         return QRectF(c.right() - 19, c.top() + 3, 16, 16);
     }
-    QRectF bar, leftHeader, rightHeader, leftView, rightView;
+    // Copy button in the top-left corner of a frame (the close button sits in the top-right corner).
+    static constexpr int CopyBase = 200;
+    QRectF copyRect(int index) const {
+        const QRectF& c = cells[index];
+        return QRectF(c.left() + 3, c.top() + 3, 16, 16);
+    }
+    QRectF bar, nameRow, nameField, leftHeader, rightHeader, leftView, rightView;
     QRectF plusButton, minusButton, convertButton, saveIco, savePng, reset, loadIco, status;
     float dividerX = 0, cellSize = 96;
     int columns = 1;

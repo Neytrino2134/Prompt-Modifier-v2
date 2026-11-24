@@ -2,6 +2,7 @@
 #include <iostream>
 #include "../serialization/SceneSerializer.h"
 #include "CanvasWidgetSupport.h"
+#include "IconConverterLayout.h"
 #include <QTemporaryDir>
 #include "services/ImageDrop.h"
 #include <QTcpServer>
@@ -15,6 +16,25 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
         return;
     if (textFrameEditPointer(event, 2))
         return;
+    // Icon Converter: a click on a size frame opens the icon editor now, when the button is released.
+    if (event->button() == Qt::LeftButton && property("iconPressNode").toULongLong()) {
+        const auto id = property("iconPressNode").toULongLong();
+        const int pressedCell = property("iconPressCell").toInt();
+        setProperty("iconPressNode", QVariant());
+        setProperty("iconPressCell", QVariant());
+        const bool click = (event->pos() - m_dragImageStartPos).manhattanLength() < QApplication::startDragDistance();
+        m_dragImageCandidateNodeId = 0;
+        const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(id));
+        if (node && click) {
+            const auto world = m_camera.screenToWorld(float(event->position().x()), float(event->position().y()), float(width()), float(height()));
+            const Canvas::IconConverterLayout layout(*node);
+            const int cell = layout.cellAt(world.x - node->getBounds().x, world.y - node->getBounds().y);
+            if (cell == pressedCell && cell >= 0)
+                openIconPixelEditor(node, Canvas::IconConverterLayout::displaySizes()[cell]);
+        }
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::LeftButton && findChild<QPlainTextEdit *>("TextFrameEditor", Qt::FindDirectChildrenOnly)) {
         // A resize / move of the frame being edited must not leave the editor without keyboard focus.
         QTimer::singleShot(0, this, [this] {

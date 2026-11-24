@@ -63,6 +63,9 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity &node)
     case NodeKind::ImageInput:
         Layout::appendImageInputFields(context);
         break;
+    case NodeKind::IconConverter:
+        Layout::appendIconConverterFields(context);
+        break;
     case NodeKind::ImageViewer:
         if(ImageViewerLayout(node).details.height()>80){
             NodeTextFieldSpec spec;spec.fieldKey="viewer_prompt";spec.bounds=ImageViewerLayout(node).field;
