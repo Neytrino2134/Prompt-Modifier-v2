@@ -32,7 +32,8 @@ signals:
     // The project root the user chose here (Browse or typed); Media Gallery follows it.
     void projectRootChanged(const QString& root);
 private:
-    enum Column {ColInclude,ColType,ColSource,ColFiles,ColSize,ColStatus};
+    enum Column {ColInclude,ColType,ColSource,ColFiles,ColSize,ColStatus,ColCopy};
+    void copyArchive(const QString& category);
     QWidget* buildSourceBox();
     QWidget* buildPackagesBox();
     QWidget* buildSettingsBox();

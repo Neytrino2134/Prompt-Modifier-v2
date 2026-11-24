@@ -7,7 +7,10 @@
 #include "modules/PackageBuilder/PackagePresets.h"
 #include "modules/PackageBuilder/PackageScanner.h"
 #include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
+#include <QGuiApplication>
+#include <QMimeData>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
@@ -117,8 +120,8 @@ QWidget* PackageBuilderPage::buildSourceBox() {
 QWidget* PackageBuilderPage::buildPackagesBox() {
     auto* box=new QGroupBox("Detected Packages",this);
     auto* layout=new QVBoxLayout(box);
-    m_table=new QTableWidget(0,6,box);
-    m_table->setHorizontalHeaderLabels({"Include","Package Type","Source Folder","File Count","Total Size","Status"});
+    m_table=new QTableWidget(0,7,box);
+    m_table->setHorizontalHeaderLabels({"Include","Package Type","Source Folder","File Count","Total Size","Status","Copy"});
     m_table->verticalHeader()->hide();
     m_table->verticalHeader()->setDefaultSectionSize(34);
     m_table->setSelectionMode(QAbstractItemView::NoSelection);
@@ -133,6 +136,7 @@ QWidget* PackageBuilderPage::buildPackagesBox() {
     header->setSectionResizeMode(ColFiles,QHeaderView::ResizeToContents);
     header->setSectionResizeMode(ColSize,QHeaderView::ResizeToContents);
     header->setSectionResizeMode(ColStatus,QHeaderView::ResizeToContents);
+    header->setSectionResizeMode(ColCopy,QHeaderView::ResizeToContents);
     m_table->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
     layout->addWidget(m_table,1);
     m_scanSummary=makeMutedLabel("Choose a project folder and scan it.",box);
@@ -526,6 +530,17 @@ void PackageBuilderPage::fillTable(const ScanResult& result) {
         status->setForeground(!p.found?Theme::idle:p.status!=QLatin1String("Ready")?Theme::warning:p.warnings.isEmpty()?Theme::ok:Theme::warning);
         status->setToolTip(p.warnings.join('\n'));
         m_table->setItem(row,ColStatus,status);
+        // Copies this format's built ZIP (path + file) for Fab's file chooser or Explorer.
+        auto* copyCell=new QWidget(m_table);
+        auto* copyRow=new QHBoxLayout(copyCell);
+        copyRow->setContentsMargins(4,0,4,0);
+        auto* copyButton=new QToolButton(copyCell);
+        copyButton->setIcon(Theme::icon("document",14));
+        copyButton->setToolTip(QStringLiteral("Copy the built %1 archive (its path and the file) to the clipboard").arg(p.category));
+        copyButton->setCursor(Qt::PointingHandCursor);
+        connect(copyButton,&QToolButton::clicked,this,[this,category]{copyArchive(category);});
+        copyRow->addWidget(copyButton,0,Qt::AlignCenter);
+        m_table->setCellWidget(row,ColCopy,copyCell);
         for(const auto& w:p.warnings)appendLog(LogLevel::Warning,QStringLiteral("%1: %2").arg(p.category,w));
         if(p.found){++found;files+=p.fileCount;bytes+=p.totalBytes;}
     }
@@ -558,6 +573,22 @@ void PackageBuilderPage::resetSource(const QString& category) {
     m_overrides.remove(category);
     grantFolders();
     scan();
+}
+
+void PackageBuilderPage::copyArchive(const QString& category) {
+    const auto settings=BuildSettings::fromJson(settingsArguments());
+    const QString folder=settings.outputDirectory.trimmed().isEmpty()?outputDirectory():settings.outputDirectory;
+    const QString archive=QDir::cleanPath(QDir(folder).filePath(archiveName(settings,category)));
+    if(!QFileInfo(archive).isFile()) {
+        appendLog(LogLevel::Warning,QStringLiteral("%1 is not built yet: %2").arg(category,QDir::toNativeSeparators(archive)));
+        return;
+    }
+    // Text for a file chooser's name field, a file URL for pasting into Explorer.
+    auto* mime=new QMimeData;
+    mime->setText(QDir::toNativeSeparators(archive));
+    mime->setUrls({QUrl::fromLocalFile(archive)});
+    QGuiApplication::clipboard()->setMimeData(mime);
+    appendLog(LogLevel::Info,QStringLiteral("Copied %1 (%2)").arg(QDir::toNativeSeparators(archive),formatBytes(QFileInfo(archive).size())));
 }
 
 void PackageBuilderPage::build() {
