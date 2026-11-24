@@ -39,6 +39,8 @@
 #include <QStyledItemDelegate>
 #include <tuple>
 #include "LoadingSpinner.h"
+#include "../clipboardhub/PasteAsFileMenu.h"
+#include <QCheckBox>
 #ifdef _WIN32
 #include <windows.h>
 #include <shlobj.h>
@@ -143,6 +145,18 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     connect(m_retentionCount,&QSlider::valueChanged,this,[countLabel](int value){countLabel->setText(QString("%1 записей").arg(value));});
     connect(m_retentionDays,&QSlider::valueChanged,this,[daysLabel](int value){daysLabel->setText(QString("%1 дн.").arg(value));});
     retentionLayout->addLayout(retentionRow);auto* retentionNote=new QLabel("Старые записи удаляются автоматически. Закреплённые сохраняются, даже если превышен лимит.",m_retentionPanel);retentionNote->setWordWrap(true);retentionLayout->addWidget(retentionNote);
+    // Explorer folder menu verb, handled by the small launcher exe next to PromptModifier2.exe.
+    const auto pasteLauncher=QDir(QCoreApplication::applicationDirPath()).filePath(ClipboardHubTool::PasteAsFileMenu::LauncherName);
+    auto* explorerMenu=new QCheckBox("Пункт «Вставить как файл» в меню папки Проводника",m_retentionPanel);explorerMenu->setObjectName("clipboardExplorerPasteMenu");
+    explorerMenu->setToolTip("Сохраняет буфер обмена в папку готовым файлом: картинка — PNG, текст — TXT, ссылка — URL.\nПункт виден в классическом меню («Показать дополнительные параметры» в Windows 11).");
+    explorerMenu->setEnabled(QFileInfo::exists(pasteLauncher));explorerMenu->setChecked(ClipboardHubTool::PasteAsFileMenu::isRegistered(pasteLauncher));
+    retentionLayout->addWidget(explorerMenu);
+    connect(explorerMenu,&QCheckBox::toggled,this,[this,explorerMenu,pasteLauncher](bool on) {
+        QString error;
+        const bool ok=on?ClipboardHubTool::PasteAsFileMenu::registerMenu(pasteLauncher,&error):ClipboardHubTool::PasteAsFileMenu::unregisterMenu(&error);
+        if(!ok){const QSignalBlocker block(explorerMenu);explorerMenu->setChecked(!on);m_status->setText(error);return;}
+        showToast(on?"Пункт «Вставить как файл» добавлен в меню Проводника":"Пункт «Вставить как файл» убран из меню Проводника");
+    });
     auto* retentionActions=new QHBoxLayout;retentionActions->addStretch();
     auto* applyRetention=new QPushButton("Применить",m_retentionPanel);applyRetention->setObjectName("clipboardRetentionApply");retentionActions->addWidget(applyRetention);
     auto* clearHistory=new QPushButton("Очистить историю",m_retentionPanel);clearHistory->setObjectName("clipboardClearAll");retentionActions->addWidget(clearHistory);

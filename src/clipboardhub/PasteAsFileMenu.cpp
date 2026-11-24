@@ -1,0 +1,67 @@
+#include "PasteAsFileMenu.h"
+#include <QDir>
+#include <QFileInfo>
+#include <string>
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+namespace ClipboardHubTool::PasteAsFileMenu {
+#ifdef _WIN32
+namespace {
+const wchar_t* const Verb=L"PMPasteAsFile";
+const std::wstring Roots[]={L"Software\\Classes\\Directory\\Background\\shell\\",L"Software\\Classes\\Directory\\shell\\"};
+std::wstring exePath(const QString& executable) {return QDir::toNativeSeparators(QFileInfo(executable).absoluteFilePath()).toStdWString();}
+std::wstring command(const QString& executable) {
+    return L"\""+exePath(executable)+L"\" "+ArgumentPasteAsFile.toStdWString()+L" \"%V\"";
+}
+bool setString(const std::wstring& key,const wchar_t* name,const std::wstring& value,QString* error) {
+    const LSTATUS status=RegSetKeyValueW(HKEY_CURRENT_USER,key.c_str(),name,REG_SZ,value.c_str(),DWORD((value.size()+1)*sizeof(wchar_t)));
+    if(status!=ERROR_SUCCESS&&error)*error=QString::fromStdWString(key)+QStringLiteral(": Windows error %1").arg(status);
+    return status==ERROR_SUCCESS;
+}
+}
+
+bool registerMenu(const QString& executable,QString* error) {
+    const auto cmd=command(executable);
+    const auto icon=L"\""+exePath(executable)+L"\",0";
+    bool ok=true;
+    for(const auto& root:Roots) {
+        const auto key=root+Verb;
+        ok=ok&&setString(key,nullptr,L"Вставить как файл",error)
+            &&setString(key,L"MUIVerb",L"Вставить как файл",error)
+            &&setString(key,L"Icon",icon,error)
+            &&setString(key+L"\\command",nullptr,cmd,error);
+    }
+    if(!ok)unregisterMenu();
+    return ok;
+}
+
+bool unregisterMenu(QString* error) {
+    bool ok=true;
+    for(const auto& root:Roots) {
+        const auto key=root+Verb;
+        const LSTATUS status=RegDeleteTreeW(HKEY_CURRENT_USER,key.c_str());
+        if(status==ERROR_SUCCESS)RegDeleteKeyW(HKEY_CURRENT_USER,key.c_str());
+        ok=(status==ERROR_SUCCESS||status==ERROR_FILE_NOT_FOUND)&&ok;
+    }
+    if(!ok&&error)*error=QStringLiteral("Не удалось удалить пункт меню из реестра");
+    return ok;
+}
+
+bool isRegistered(const QString& executable) {
+    const auto expected=QString::fromStdWString(command(executable));
+    for(const auto& root:Roots) {
+        wchar_t buffer[2048]{};DWORD bytes=sizeof(buffer);
+        const auto key=root+Verb+L"\\command";
+        if(RegGetValueW(HKEY_CURRENT_USER,key.c_str(),nullptr,RRF_RT_REG_SZ,nullptr,buffer,&bytes)!=ERROR_SUCCESS)return false;
+        if(QString::fromWCharArray(buffer).compare(expected,Qt::CaseInsensitive)!=0)return false;
+    }
+    return true;
+}
+#else
+bool registerMenu(const QString&,QString* error){if(error)*error="Explorer integration is Windows-only";return false;}
+bool unregisterMenu(QString*){return true;}
+bool isRegistered(const QString&){return false;}
+#endif
+}

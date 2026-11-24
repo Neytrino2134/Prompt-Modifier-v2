@@ -54,7 +54,8 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
 target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasImageZoomProfile.cpp)
 target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasPanelCropProfile.cpp)
 target_sources(${PROJECT_NAME} PRIVATE src/app/ExternalImageBridge.cpp src/app/ExternalImageBridge.h src/imageviewer/ViewerBridgeProtocol.h
-    src/screenshot/ScreenshotSettings.h src/screenshot/ScreenshotSettingsPanel.h src/screenshot/ScreenshotSettingsPanel.cpp)
+    src/screenshot/ScreenshotSettings.h src/screenshot/ScreenshotSettingsPanel.h src/screenshot/ScreenshotSettingsPanel.cpp
+    src/clipboardhub/PasteAsFileMenu.h src/clipboardhub/PasteAsFileMenu.cpp)
 target_sources(${PROJECT_NAME} PRIVATE src/app/MeshFlowLauncher.cpp src/app/MeshFlowLauncher.h src/meshflow/MeshFlowIpc.h src/services/BatchMode.h)
 target_link_libraries(${PROJECT_NAME} PRIVATE PixFlowEditor)
 add_executable(ComfyWorkflowRunner tools/ComfyWorkflowRunner.cpp
