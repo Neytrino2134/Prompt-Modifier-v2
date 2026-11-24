@@ -266,7 +266,7 @@ const QList<UploadStep>& uploadSteps() {
         {"format_ue",4,"Unreal Engine","Unreal Engine",false},
         {"format_blender",4,"Blender","Blender",false},
         {"format_fbx",4,"FBX","FBX",true},
-        {"format_glb",4,"GLB","GLB",false},
+        {"format_glb",4,"GLB","GLB",true},
         {"format_uefn",4,"UEFN Source","UEFN Source",false},
         {"format_zbrush",4,"ZBrush","ZBrush",false},
         {"format_gltf",4,"glTF (from the GLB upload)","GLTF, GLB, USDZ",false},
