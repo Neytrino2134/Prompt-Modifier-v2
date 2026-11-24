@@ -317,7 +317,7 @@ protected:
             const Tool tool = m_altHeld ? m_altPrevious : m_tool;
             if (tool == Tool::Pencil || tool == Tool::Eraser) stepBrush(direction);
             else if (tool == Tool::Smudge) {
-                smudgeStrength = std::clamp(smudgeStrength + direction * 5, 50, 100);
+                smudgeStrength = std::clamp(smudgeStrength + direction * 5, 10, 100);
                 if (strengthChanged) strengthChanged(smudgeStrength);
             }
             e->accept();
@@ -341,7 +341,7 @@ private:
     // One finger step: every pixel under the brush becomes `strength` carried colour + the rest its own,
     // then the carried colour drifts towards what it passed over. Alpha is snapped so edges stay crisp.
     void smudgeStep(QPoint center) {
-        const double s = std::clamp(smudgeStrength, 50, 100) / 100.0;
+        const double s = std::clamp(smudgeStrength, 10, 100) / 100.0;
         const int first = -(brush / 2);
         double under[4] = {0, 0, 0, 0};
         int count = 0;
@@ -447,7 +447,7 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
                                    .arg(tc("#0f1a2a").name(), tc("#263b52").name());
     const QString toolStyle =
         QString("QToolButton{background:%1;border:1px solid %2;border-radius:8px;}"
-                "QToolButton:hover{background:%3;}QToolButton:checked{background:%4;border-color:%5;}"
+                "QToolButton:hover{background:%3;}QToolButton:checked{background:%4;border-color:%4;}"
                 "QToolButton:disabled{opacity:.4;}")
             .arg(tc("#101e30").name(), tc("#28374d").name(), tc("#172f46").name(), tc("#126391").name(), tc("#38bdf8").name());
 
@@ -635,10 +635,23 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
         brush->setFixedWidth(52);
         const auto arrow = [&](Qt::ArrowType type, int delta) {
             auto* button = new QToolButton(brushGroup);
-            button->setArrowType(type);
-            button->setAutoRaise(true);
+            QPixmap chevron(20, 20);   // small chevron, drawn at 2x for a crisp line
+            chevron.setDevicePixelRatio(2.0);
+            chevron.fill(Qt::transparent);
+            {
+                QPainter p(&chevron);
+                p.setRenderHint(QPainter::Antialiasing);
+                p.setPen(QPen(tc("#b8d2f0"), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                const bool left = type == Qt::LeftArrow;
+                p.drawPolyline(QPolygonF() << QPointF(left ? 6.5 : 3.5, 2.5) << QPointF(left ? 3.5 : 6.5, 5) << QPointF(left ? 6.5 : 3.5, 7.5));
+            }
+            button->setIcon(QIcon(chevron));
+            button->setIconSize(QSize(10, 10));
             button->setAutoRepeat(true);
-            button->setFixedSize(26, 26);
+            button->setFixedSize(24, 24);
+            button->setStyleSheet(QString("QToolButton{background:transparent;border:1px solid transparent;border-radius:6px;}"
+                                          "QToolButton:hover{background:%1;border-color:%2;}QToolButton:pressed{background:%3;}")
+                                      .arg(tc("#172f46").name(), tc("#28374d").name(), tc("#126391").name()));
             button->setCursor(Qt::PointingHandCursor);
             connect(button, &QToolButton::clicked, brush, [brush, delta] { brush->setValue(brush->value() + delta); });
             return button;
@@ -649,7 +662,7 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
         connect(brush, qOverload<int>(&QSpinBox::valueChanged), this, [this](int value) { m_canvas->brush = value; });
         m_canvas->brushChanged = [brush](int value) { brush->setValue(value); };
     }
-    sliderGroup(strengthGroup, "Finger strength", "How much of the dragged color stays in each pixel the finger passes", 50, 100,
+    sliderGroup(strengthGroup, "Finger strength", "How much of the dragged color stays in each pixel the finger passes", 10, 100,
                 m_canvas->smudgeStrength, [this](int v) { m_canvas->smudgeStrength = v; });
     if (auto* strengthSlider = strengthGroup->findChild<QSlider*>())
         m_canvas->strengthChanged = [strengthSlider](int value) { strengthSlider->setValue(value); };
