@@ -66,8 +66,10 @@ int main(int argc, char** argv) {
     Core::Icon::ReduceOptions smooth = plain; smooth.smoothing = 2;
     Core::Icon::ReduceOptions withMain = smooth; withMain.mainColor = main; withMain.priority = 70;
     Core::Icon::ReduceOptions strict = withMain; strict.threshold = 70;
+    Core::Icon::ReduceOptions cut; cut.smart = false; cut.alphaCut = true; cut.threshold = 50;
     const Case cases[] = {{"smooth_old", plain, false}, {"pixel_plain", plain, true}, {"pixel_smooth2", smooth, true},
-                          {"pixel_main", withMain, true}, {"pixel_main_thr70", strict, true}};
+                          {"pixel_main", withMain, true}, {"pixel_main_thr70", strict, true},
+                          {"plain_alpha_cut50", cut, true}};
     for (const auto& c : cases) {
         const QImage icon = Core::Icon::renderSize(source, size, c.pixel, c.options);
         magnify(icon, 512 / size).save(QDir(dir).filePath(QString("%1.png").arg(c.name)));

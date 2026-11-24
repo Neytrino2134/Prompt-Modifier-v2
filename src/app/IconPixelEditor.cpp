@@ -759,22 +759,57 @@ void IconPixelEditor::setConversion(const QImage& source, const Core::Icon::Redu
     const QString panelStyle = QString("QFrame#iconPanel{background:%1;border:1px solid %2;border-radius:10px;}")
                                    .arg(tc("#0f1a2a").name(), tc("#263b52").name());
     const QString muted = QString("color:%1;font-size:11px;").arg(tc("#7f93ad").name());
+    // Two stacked panels: CONVERSION (smart resizer, on/off per size) and TRANSPARENCY (threshold, independent of it).
     m_convPanel = new QFrame(this);
-    m_convPanel->setObjectName("iconPanel");
-    m_convPanel->setStyleSheet(panelStyle);
     m_convPanel->setFixedWidth(236);
-    auto* column = new QVBoxLayout(m_convPanel);
-    column->setContentsMargins(12, 12, 12, 12);
-    column->setSpacing(8);
-    const auto caption = [&](const QString& text) {
-        auto* label = new QLabel(I18n::text(text), m_convPanel);
+    auto* stack = new QVBoxLayout(m_convPanel);
+    stack->setContentsMargins(0, 0, 0, 0);
+    stack->setSpacing(10);
+    const auto makeFrame = [&]() {
+        auto* frame = new QFrame(m_convPanel);
+        frame->setObjectName("iconPanel");
+        frame->setStyleSheet(panelStyle);
+        auto* layout = new QVBoxLayout(frame);
+        layout->setContentsMargins(12, 12, 12, 12);
+        layout->setSpacing(8);
+        stack->addWidget(frame);
+        return layout;
+    };
+    const auto caption = [&](const QString& text, QWidget* parent) {
+        auto* label = new QLabel(I18n::text(text), parent);
         label->setStyleSheet(QString("color:%1;font-weight:700;font-size:11px;").arg(tc("#7f93ad").name()));
         return label;
     };
-    column->addWidget(caption("CONVERSION"));
+    const auto addSlider = [&](QVBoxLayout* into, QWidget* parent, const QString& title, int min, int max, QSlider*& out, QLabel*& value, const QString& tip) {
+        auto* head = new QHBoxLayout;
+        head->addWidget(new QLabel(I18n::text(title), parent));
+        value = new QLabel(parent);
+        value->setStyleSheet(muted);
+        head->addStretch(1);
+        head->addWidget(value);
+        into->addLayout(head);
+        out = new QSlider(Qt::Horizontal, parent);
+        out->setRange(min, max);
+        out->setToolTip(I18n::text(tip));
+        into->addWidget(out);
+    };
+
+    // ---- CONVERSION ----
+    auto* column = makeFrame();
+    auto* convFrame = qobject_cast<QWidget*>(column->parentWidget());
+    column->addWidget(caption("CONVERSION", convFrame));
+    m_smartCheck = new QCheckBox(I18n::text("Smart conversion"), convFrame);
+    m_smartCheck->setCursor(Qt::PointingHandCursor);
+    m_smartCheck->setToolTip(I18n::text("Off: this size is resized the plain smooth way. The setting is per size."));
+    column->addWidget(m_smartCheck);
+    m_convBody = new QWidget(convFrame);
+    auto* body = new QVBoxLayout(m_convBody);
+    body->setContentsMargins(0, 0, 0, 0);
+    body->setSpacing(8);
+    column->addWidget(m_convBody);
 
     // Source picture: click it to pick the icon's main colour from the original pixels.
-    auto* view = new SourceLabel(m_convPanel);
+    auto* view = new SourceLabel(m_convBody);
     m_sourceView = view;
     view->setFixedSize(210, 210);
     view->setAlignment(Qt::AlignCenter);
@@ -804,19 +839,19 @@ void IconPixelEditor::setConversion(const QImage& source, const Core::Icon::Redu
         syncConversionControls();
         reconvert();
     };
-    column->addWidget(view, 0, Qt::AlignHCenter);
+    body->addWidget(view, 0, Qt::AlignHCenter);
 
-    column->addWidget(new QLabel(I18n::text("Main color"), m_convPanel));
+    body->addWidget(new QLabel(I18n::text("Main color"), m_convBody));
     auto* colorRow = new QHBoxLayout;
-    m_mainSwatch = new QPushButton(m_convPanel);
+    m_mainSwatch = new QPushButton(m_convBody);
     m_mainSwatch->setFixedHeight(28);
     m_mainSwatch->setCursor(Qt::PointingHandCursor);
     m_mainSwatch->setToolTip(I18n::text("Choose color"));
-    auto* clear = new QPushButton(I18n::text("None"), m_convPanel);
+    auto* clear = new QPushButton(I18n::text("None"), m_convBody);
     clear->setCursor(Qt::PointingHandCursor);
     colorRow->addWidget(m_mainSwatch, 1);
     colorRow->addWidget(clear);
-    column->addLayout(colorRow);
+    body->addLayout(colorRow);
     connect(m_mainSwatch, &QPushButton::clicked, this, [this] {
         const QColor chosen = QColorDialog::getColor(m_options.mainColor.isValid() ? m_options.mainColor : QColor(0, 200, 255), this, I18n::text("Choose color"));
         if (!chosen.isValid()) return;
@@ -829,23 +864,24 @@ void IconPixelEditor::setConversion(const QImage& source, const Core::Icon::Redu
         syncConversionControls();
         reconvert();
     });
+    addSlider(body, m_convBody, "Main color priority", 0, 100, m_prioritySlider, m_priorityValue, "How strongly pixels take the main color when a block holds several colors");
+    addSlider(body, m_convBody, "Smoothing", 0, 3, m_smoothSlider, m_smoothValue, "Removes bumps, dents and stray pixels on flat areas");
+    auto* note = new QLabel(I18n::text("Applies to every generated size up to 128 px when you press Apply. Re-converting replaces pencil edits of this size (Ctrl+Z restores them)."), convFrame);
+    note->setWordWrap(true);
+    note->setStyleSheet(muted);
+    column->addWidget(note);
 
-    const auto slider = [&](const QString& title, int min, int max, QSlider*& out, QLabel*& value, const QString& tip) {
-        auto* head = new QHBoxLayout;
-        head->addWidget(new QLabel(I18n::text(title), m_convPanel));
-        value = new QLabel(m_convPanel);
-        value->setStyleSheet(muted);
-        head->addStretch(1);
-        head->addWidget(value);
-        column->addLayout(head);
-        out = new QSlider(Qt::Horizontal, m_convPanel);
-        out->setRange(min, max);
-        out->setToolTip(I18n::text(tip));
-        column->addWidget(out);
-    };
-    slider("Main color priority", 0, 100, m_prioritySlider, m_priorityValue, "How strongly pixels take the main color when a block holds several colors");
-    slider("Threshold", 1, 100, m_thresholdSlider, m_thresholdValue, "How much of a block must be filled for the pixel to be opaque");
-    slider("Smoothing", 0, 3, m_smoothSlider, m_smoothValue, "Removes bumps, dents and stray pixels on flat areas");
+    // ---- TRANSPARENCY (works with or without the smart conversion) ----
+    auto* alpha = makeFrame();
+    auto* alphaFrame = alpha->parentWidget();
+    alpha->addWidget(caption("TRANSPARENCY", alphaFrame));
+    m_alphaCheck = new QCheckBox(I18n::text("Cut transparency"), alphaFrame);
+    m_alphaCheck->setCursor(Qt::PointingHandCursor);
+    m_alphaCheck->setToolTip(I18n::text("Makes every pixel fully opaque or fully transparent, so edges have no semi-transparent fringe. The setting is per size."));
+    alpha->addWidget(m_alphaCheck);
+    addSlider(alpha, alphaFrame, "Threshold", 1, 100, m_thresholdSlider, m_thresholdValue, "Pixels that are at least this opaque become fully opaque, the rest fully transparent");
+    stack->addStretch(1);
+
     const auto changed = [this] {
         m_options.priority = m_prioritySlider->value();
         m_options.threshold = m_thresholdSlider->value();
@@ -856,11 +892,8 @@ void IconPixelEditor::setConversion(const QImage& source, const Core::Icon::Redu
     connect(m_prioritySlider, &QSlider::valueChanged, this, changed);
     connect(m_thresholdSlider, &QSlider::valueChanged, this, changed);
     connect(m_smoothSlider, &QSlider::valueChanged, this, changed);
-    auto* note = new QLabel(I18n::text("Applies to every generated size up to 128 px when you press Apply. Re-converting replaces pencil edits of this size (Ctrl+Z restores them)."), m_convPanel);
-    note->setWordWrap(true);
-    note->setStyleSheet(muted);
-    column->addWidget(note);
-    column->addStretch(1);
+    connect(m_smartCheck, &QCheckBox::toggled, this, [this](bool on) { m_options.smart = on; syncConversionControls(); reconvert(); });
+    connect(m_alphaCheck, &QCheckBox::toggled, this, [this](bool on) { m_options.alphaCut = on; syncConversionControls(); reconvert(); });
 
     m_rowLayout->addWidget(m_convPanel);
     resize(width() + 248, height());
@@ -880,17 +913,21 @@ void IconPixelEditor::syncConversionControls() {
     m_mainSwatch->setIcon(QIcon(swatch));
     m_mainSwatch->setIconSize(swatch.size());
     m_mainSwatch->setStyleSheet("QPushButton{padding:0;border:0;background:transparent;}");
-    for (QSlider* s : {m_prioritySlider, m_thresholdSlider, m_smoothSlider}) s->blockSignals(true);
+    const QList<QWidget*> blocked{m_prioritySlider, m_thresholdSlider, m_smoothSlider, m_smartCheck, m_alphaCheck};
+    for (QWidget* w : blocked) w->blockSignals(true);
     m_prioritySlider->setValue(m_options.priority);
     m_thresholdSlider->setValue(m_options.threshold);
     m_smoothSlider->setValue(m_options.smoothing);
-    for (QSlider* s : {m_prioritySlider, m_thresholdSlider, m_smoothSlider}) s->blockSignals(false);
+    m_smartCheck->setChecked(m_options.smart);
+    m_alphaCheck->setChecked(m_options.alphaCut);
+    for (QWidget* w : blocked) w->blockSignals(false);
+    m_convBody->setEnabled(m_options.smart);
     m_prioritySlider->setEnabled(m_options.mainColor.isValid());
+    m_thresholdSlider->setEnabled(m_options.alphaCut);
     m_priorityValue->setText(m_options.mainColor.isValid() ? QString::number(m_options.priority) : QString("-"));
-    m_thresholdValue->setText(QString::number(m_options.threshold) + " %");
+    m_thresholdValue->setText(m_options.alphaCut ? QString::number(m_options.threshold) + " %" : I18n::text("off"));
     m_smoothValue->setText(m_options.smoothing == 0 ? I18n::text("off") : QString::number(m_options.smoothing));
 }
-
 void IconPixelEditor::reconvert() {
     if (m_source.isNull()) return;
     m_canvas->setImage(Core::Icon::renderSize(m_source, m_size, true, m_options), true);

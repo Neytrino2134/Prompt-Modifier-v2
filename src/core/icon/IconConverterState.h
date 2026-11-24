@@ -22,8 +22,10 @@ struct IconConverterState {
     static bool sharpen(const Canvas::NodeEntity& node);
     static void setSharpen(Canvas::NodeEntity& node, bool value);
     // Pixel-art reduction settings (icon_main_color, icon_priority, icon_threshold, icon_smooth).
-    static ReduceOptions reduceOptions(const Canvas::NodeEntity& node);
-    static void setReduceOptions(Canvas::NodeEntity& node, const ReduceOptions& options);
+    // Colour, priority and smoothing are shared by the node; smart on/off and the transparency threshold are per size
+    // (icon_smart_<size> default on, icon_alpha_on_<size> default off, icon_alpha_<size> default 50).
+    static ReduceOptions reduceOptions(const Canvas::NodeEntity& node, int size);
+    static void setReduceOptions(Canvas::NodeEntity& node, int size, const ReduceOptions& options);
     // Output smoothing, applied to the selected sizes on the way out (icon_aa_sizes "16,24,...", icon_aa_strength 1-100).
     static QList<int> smoothSizes(const Canvas::NodeEntity& node);
     static void setSmoothSizes(Canvas::NodeEntity& node, const QList<int>& sizes);

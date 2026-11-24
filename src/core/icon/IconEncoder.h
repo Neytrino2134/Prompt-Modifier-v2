@@ -14,10 +14,12 @@ inline const QVector<int> Sizes{16, 24, 32, 48, 64, 128, 256};
 struct ReduceOptions {
     QColor mainColor;     // invalid = none: the icon's main colour, preferred when a block holds several colours
     int priority = 60;    // 0-100: how strongly the main colour wins
-    int threshold = 50;   // 1-100 %: how much of a block must be filled for the pixel to be opaque
+    int threshold = 50;   // 1-100 %: how filled a pixel must be to stay opaque (used when alphaCut is on)
+    bool alphaCut = false; // transparency threshold on/off, independent of the smart conversion
+    bool smart = true;     // smart (pixel-art) conversion on/off for this size
     int smoothing = 1;    // 0-3: removes bumps, dents and stray pixels on flat areas
     QString key() const {
-        return QString("%1/%2/%3/%4").arg(mainColor.isValid() ? mainColor.name() : QString("-")).arg(priority).arg(threshold).arg(smoothing);
+        return QString("%1/%2/%3/%4/%5/%6").arg(mainColor.isValid() ? mainColor.name() : QString("-")).arg(priority).arg(threshold).arg(smoothing).arg(alphaCut ? 1 : 0).arg(smart ? 1 : 0);
     }
     bool operator==(const ReduceOptions& o) const { return key() == o.key(); }
 };

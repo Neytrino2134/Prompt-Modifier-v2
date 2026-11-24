@@ -259,7 +259,7 @@ void CanvasWidget::openIconPixelEditor(const std::shared_ptr<Canvas::NodeEntity>
         return;
     }
     auto *editor = new IconPixelEditor(size, State::resolveCached(*node).value(size).image, this);
-    editor->setConversion(State::conversionSource(*node, size), State::reduceOptions(*node));
+    editor->setConversion(State::conversionSource(*node, size), State::reduceOptions(*node, size));
     editor->setObjectName(name);
     editor->setAttribute(Qt::WA_DeleteOnClose);
     editor->setWindowModality(Qt::NonModal);
@@ -272,7 +272,7 @@ void CanvasWidget::openIconPixelEditor(const std::shared_ptr<Canvas::NodeEntity>
             return;
         }
         State::setSlotPath(*node, size, file);
-        if (editor->hasConversion()) State::setReduceOptions(*node, editor->options());
+        if (editor->hasConversion()) State::setReduceOptions(*node, size, editor->options());
         node->markDirty();
         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
         update();

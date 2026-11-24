@@ -2202,3 +2202,9 @@ Smooth:	Сглаживание:
 sizes	размеров
 Smooth sizes	Сглаживать размеры
 All sizes	Все размеры
+TRANSPARENCY	ПРОЗРАЧНОСТЬ
+Smart conversion	Умная конвертация
+Off: this size is resized the plain smooth way. The setting is per size.	Выкл: размер уменьшается обычным плавным способом. Настройка отдельная для каждого размера.
+Cut transparency	Отсечь прозрачность
+Makes every pixel fully opaque or fully transparent, so edges have no semi-transparent fringe. The setting is per size.	Делает каждый пиксель полностью непрозрачным или полностью прозрачным, без полупрозрачной каймы. Настройка отдельная для каждого размера.
+Pixels that are at least this opaque become fully opaque, the rest fully transparent	Пиксели не прозрачнее этого порога становятся полностью непрозрачными, остальные - полностью прозрачными

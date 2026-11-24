@@ -56,6 +56,9 @@ private:
     QLabel* m_thresholdValue = nullptr;
     QLabel* m_smoothValue = nullptr;
     QHBoxLayout* m_rowLayout = nullptr;
+    QCheckBox* m_smartCheck = nullptr;
+    QCheckBox* m_alphaCheck = nullptr;
+    QWidget* m_convBody = nullptr;
     std::function<void(int)> m_toolOptions;   // shows the option widgets of a tool in the bar above the canvas
     IconPixelCanvas* m_canvas = nullptr;
     QLabel* m_preview = nullptr;

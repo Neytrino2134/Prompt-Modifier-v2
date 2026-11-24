@@ -103,7 +103,7 @@ void smoothPixels(QImage& image, int level) {
 }
 
 QImage pixelReduce(const QImage& source, int width, int height, const ReduceOptions& options) {
-    const double coverage = std::clamp(options.threshold, 1, 100) / 100.0;
+    const double coverage = options.alphaCut ? std::clamp(options.threshold, 1, 100) / 100.0 : 0.5;
     const bool hasMain = options.mainColor.isValid();
     const double mainWeight = std::clamp(options.priority, 0, 100) / 100.0 * 6.0;
     const QImage src = source.convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -200,7 +200,8 @@ QImage renderSize(const QImage& source, int size, bool sharpen, const ReduceOpti
         return canvas;
     QImage current = source.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     const int longSide = std::max(current.width(), current.height());
-    if (sharpen && size <= 128 && longSide > size) {
+    const bool smart = sharpen && options.smart && size <= 128 && longSide > size;
+    if (smart) {
         const double fit = double(size) / longSide;
         current = pixelReduce(current, std::max(1, int(std::lround(current.width() * fit))),
                               std::max(1, int(std::lround(current.height() * fit))), options);
@@ -218,7 +219,16 @@ QImage renderSize(const QImage& source, int size, bool sharpen, const ReduceOpti
     }
     if (sharpen && size <= 48 && longSide < size)
         canvas = unsharp(canvas, size <= 32 ? 0.45f : 0.3f);
-    return canvas.convertToFormat(QImage::Format_ARGB32);
+    QImage result = canvas.convertToFormat(QImage::Format_ARGB32);
+    if (options.alphaCut) {   // transparency threshold: every pixel becomes fully opaque or fully transparent
+        const int limit = std::clamp(int(std::lround(std::clamp(options.threshold, 1, 100) * 2.55)), 1, 255);
+        for (int y = 0; y < result.height(); ++y) {
+            auto* line = reinterpret_cast<QRgb*>(result.scanLine(y));
+            for (int x = 0; x < result.width(); ++x)
+                line[x] = qAlpha(line[x]) >= limit ? (line[x] | 0xff000000u) : 0u;
+        }
+    }
+    return result;
 }
 
 QImage smoothResult(const QImage& image, int strength) {
