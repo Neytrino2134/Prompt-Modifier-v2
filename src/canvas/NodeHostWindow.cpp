@@ -18,6 +18,7 @@ NodeHostWindow::NodeHostWindow(CanvasWidget *canvas, Canvas::EntityId nodeId)
     setAttribute(Qt::WA_QuitOnClose, false); // closing the main window still quits the app
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
+    setAcceptDrops(true); // files, images and text dropped on the window go to its node
     setMinimumSize(240, 160);
     if (canvas && canvas->window())
         setWindowIcon(canvas->window()->windowIcon());
@@ -84,6 +85,15 @@ bool NodeHostWindow::event(QEvent *event) {
         if (m_canvas)
             m_canvas->routeHostWindowEvent(this, event);
         event->accept();
+        return true;
+    case QEvent::DragEnter:
+    case QEvent::DragMove:
+    case QEvent::DragLeave:
+    case QEvent::Drop:
+        if (m_canvas)
+            m_canvas->routeHostWindowDrag(this, event);
+        else
+            event->ignore();
         return true;
     case QEvent::ShortcutOverride:
         event->accept(); // Typing in the node must not trigger application shortcuts.

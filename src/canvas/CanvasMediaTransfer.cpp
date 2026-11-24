@@ -182,7 +182,8 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
         const bool link=!trimmed.contains(QRegularExpression("\\s"))&&(trimmed.startsWith("http://",Qt::CaseInsensitive)||trimmed.startsWith("https://",Qt::CaseInsensitive));
         return !mimeData->hasHtml()&&!link;
     };
-    if(files.isEmpty()&&mimeData->hasText()&&!mimeData->hasImage()&&!mimeData->text().trimmed().isEmpty()&&onlyTextFiles()) {
+    // Not inside a node's own window: the frame would land in the node's hidden world column.
+    if(files.isEmpty()&&!m_hostScopeId&&mimeData->hasText()&&!mimeData->hasImage()&&!mimeData->text().trimmed().isEmpty()&&onlyTextFiles()) {
         const auto text=mimeData->text();
         const auto lines=text.split('\n');int longest=0;for(const auto& line:lines)longest=std::max(longest,int(line.size()));
         const float frameWidth=std::clamp(float(longest)*8.5f+24.f,280.f,640.f);

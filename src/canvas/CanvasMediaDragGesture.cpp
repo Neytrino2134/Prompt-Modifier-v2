@@ -7,6 +7,16 @@
 #include "rendering/NodeAppearance.h"
 
 namespace UI {
+namespace {
+// A press inside a node's own window runs under that window's camera (HostScope). A drag
+// started right there would keep that camera for its whole modal loop, so drops on the main
+// canvas or on other nodes landed in the wrong place. Start it once the scope has ended.
+void execDrag(QDrag* drag,Qt::DropActions actions,Qt::DropAction defaultAction,bool hostScoped) {
+    if(!hostScoped){drag->exec(actions,defaultAction);drag->deleteLater();return;}
+    QPointer<QDrag> guard(drag);
+    QTimer::singleShot(0,drag->source(),[guard,actions,defaultAction]{if(guard){guard->exec(actions,defaultAction);guard->deleteLater();}});
+}
+}
 
 bool CanvasWidget::updateMediaDragGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
     if(property("noteDragNode").toULongLong()&&(event->buttons()&Qt::LeftButton)) {
@@ -19,10 +29,10 @@ bool CanvasWidget::updateMediaDragGesture(QMouseEvent *event, const Canvas::Poin
             auto* mime=new QMimeData;const auto path=QString::fromStdString(item.image);
             mime->setUrls({QUrl::fromLocalFile(path)});
             mime->setData("application/x-promptmodifier-note-reference",QJsonDocument(QJsonObject{{"document",m_documentId},{"node",QString::number(id)},{"reference",ref}}).toJson(QJsonDocument::Compact));
-            QDrag drag(this);drag.setMimeData(mime);
+            auto* drag=new QDrag(this);drag->setMimeData(mime);
             const auto preview=Services::PreviewImageCache::instance().getAsync(path,256);
-            if(!preview.isNull())drag.setPixmap(QPixmap::fromImage(preview.scaled(120,120,Qt::KeepAspectRatio,Qt::SmoothTransformation)));
-            drag.exec(Qt::CopyAction|Qt::MoveAction,Qt::CopyAction);return true;
+            if(!preview.isNull())drag->setPixmap(QPixmap::fromImage(preview.scaled(120,120,Qt::KeepAspectRatio,Qt::SmoothTransformation)));
+            execDrag(drag,Qt::CopyAction|Qt::MoveAction,Qt::CopyAction,m_hostScopeId!=0);return true;
         }return true;
     }
     if (m_isOrbiting3D && (event->buttons() & Qt::LeftButton)) {
@@ -117,7 +127,7 @@ bool CanvasWidget::updateMediaDragGesture(QMouseEvent *event, const Canvas::Poin
                     }
 
                     drag->setMimeData(mimeData);
-                    drag->exec(Qt::CopyAction | Qt::MoveAction);
+                    execDrag(drag, Qt::CopyAction | Qt::MoveAction, Qt::IgnoreAction, m_hostScopeId != 0);
                     return true;
                 }
             }

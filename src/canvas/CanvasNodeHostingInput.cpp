@@ -1,6 +1,7 @@
 #include "CanvasWidgetSupport.h"
 #include "NodeHostWindow.h"
 #include "app/Localization.h"
+#include "services/ImageDrop.h"
 #include <QGuiApplication>
 #include <QWindow>
 
@@ -472,6 +473,46 @@ void CanvasWidget::routeHostWindowEvent(NodeHostWindow *window, QEvent *event) {
     }
     default:
         break;
+    }
+    update();
+}
+
+void CanvasWidget::routeHostWindowDrag(NodeHostWindow *window, QEvent *event) {
+    auto node = hostedNode(m_scene, window->nodeId());
+    if (!node || !node->isInWindow()) {
+        event->ignore();
+        return;
+    }
+    if (event->type() == QEvent::DragLeave) {
+        stopImageDropHover();
+        event->accept();
+        return;
+    }
+    auto *drop = static_cast<QDropEvent *>(event);
+    const QPointF origin = mapFromGlobal(window->mapToGlobal(QPoint()));
+    const QPointF position = origin + drop->position();
+    if (event->type() == QEvent::DragEnter) {
+        // Same test as the canvas; the hover highlight follows with the moves below.
+        if (!drop->mimeData() || !Services::ImageDrop::canAccept(*drop->mimeData())) {
+            event->ignore();
+            return;
+        }
+        drop->setDropAction(Qt::CopyAction);
+        drop->accept();
+        return;
+    }
+    HostScope scope(*this, *node, origin);
+    if (event->type() == QEvent::DragMove) {
+        QDragMoveEvent mapped(position.toPoint(), drop->possibleActions(), drop->mimeData(), drop->buttons(), drop->modifiers());
+        dragMoveEvent(&mapped);
+        drop->setDropAction(mapped.dropAction());
+        drop->setAccepted(mapped.isAccepted());
+    } else if (event->type() == QEvent::Drop) {
+        QDropEvent mapped(position, drop->possibleActions(), drop->mimeData(), drop->buttons(), drop->modifiers());
+        dropEvent(&mapped);
+        drop->setDropAction(mapped.dropAction());
+        drop->setAccepted(mapped.isAccepted());
+        window->activateWindow();
     }
     update();
 }

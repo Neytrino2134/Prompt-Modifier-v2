@@ -236,6 +236,8 @@ class CanvasWidget : public QWidget {
     Canvas::EntityId m_focusNodeId{0};
     QString m_focusFromSlot; // slot key the node came from; empty = the canvas
     void routeHostWindowEvent(NodeHostWindow *window, QEvent *event);
+    // Drag and drop over a node's own window: handled as a drop on that node.
+    void routeHostWindowDrag(NodeHostWindow *window, QEvent *event);
     QVariant hostWindowInputQuery(NodeHostWindow *window, Qt::InputMethodQuery query) const;
     // Live resize of a mini-app window: redraw only the windows, with the node rastered at screen
     // scale until the resize settles (then once more at full quality).
