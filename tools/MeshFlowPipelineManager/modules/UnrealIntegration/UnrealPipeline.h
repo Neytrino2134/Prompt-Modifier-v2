@@ -8,19 +8,24 @@
 namespace MeshFlow { class ToolRegistry; }
 
 // Unreal Integration stage: MeshFlow drives the MESHFLOW Asset Pack Pipeline Unreal plugin
-// (AssetPackPipeline, D:/Documents/Unreal Projects/MCP_Setup_Projects 5.9) through Unreal MCP:
-//   MeshFlow -> HTTP JSON-RPC 127.0.0.1:8000/mcp -> call_tool(asset_pack_pipeline.mcp_tools.AssetPackTools, ...)
+// (AssetPackPipeline, Fab delivery host UE 5.8: D:/UnrealProjects/FAB_Projects_5_8) through Unreal MCP:
+//   MeshFlow -> HTTP JSON-RPC 127.0.0.1:8008/mcp -> call_tool(asset_pack_pipeline.mcp_tools.AssetPackTools, ...)
 // UE workflow: plan_ue_workflow / start_ue_workflow / workflow_status / cancel_ue_workflow.
 // UEFN Source: plan_uefn_export / start_uefn_export on the UE side; the plugin drives UEFN on port 8001.
+// UEFN uses one reusable hub project (MeshFlow_AssetPack): before each export MeshFlow backs it up and
+// removes the previous pack's folders and demo actors through UEFN MCP.
 namespace MeshFlow::Unreal {
 
 constexpr const char* kToolset="asset_pack_pipeline.mcp_tools.AssetPackTools";
+QString defaultHubProject();               // D:/Documents/Fortnite Projects/MeshFlow_AssetPack/MeshFlow_AssetPack.uefnproject
+// Content folders of a UEFN project that are not template folders: Pack_* folders and anything else.
+QStringList hubPackFolders(const QString& projectFile,QStringList* other=nullptr);
 
 // Connection and the Quick Start defaults (QSettings "unreal/").
 struct UnrealConfig {
-    int uePort=8000;
+    int uePort=8008;           // UE 5.8 Fab delivery host
     int uefnPort=8001;
-    QString uefnProject;       // dedicated .uefnproject for the pack's UEFN Source
+    QString uefnProject;       // UEFN hub (.uefnproject) re-used for every pack's UEFN Source
     // Quick Start options (plan_ue_workflow keys)
     QString format=QStringLiteral("FBX");       // FBX | GLB
     QString variants=QStringLiteral("both");    // both | LOD | Nanite
@@ -41,6 +46,7 @@ struct UnrealConfig {
 class McpClient {
 public:
     explicit McpClient(int port);
+    int port() const {return m_port;}
     bool initialize(QString* error,int timeoutMs=8000);
     QJsonObject request(const QString& method,const QJsonObject& params,int timeoutMs,QString* error);
     // call_tool of the Unreal toolset registry; returns the tool's JSON (parsed returnValue).

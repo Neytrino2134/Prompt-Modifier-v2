@@ -560,6 +560,18 @@ private slots:
         QCOMPARE(latest.value("project_info").toArray(),QJsonArray{"ProjectInfoUE.json"});
         QVERIFY(exports.value("latest").toObject().value("UEFN").toObject().isEmpty());
         QSettings().remove("unreal");
+        // Empty settings: UE 5.8 port and the MeshFlow_AssetPack hub.
+        QCOMPARE(UnrealConfig::load().uePort,8008);
+        QVERIFY(UnrealConfig::load().uefnProject.endsWith("MeshFlow_AssetPack/MeshFlow_AssetPack.uefnproject"));
+
+        // Hub folders: template folders stay, Pack_* are removable, anything else blocks the export.
+        const QString hub=temp.path()+"/Hub";
+        for(const auto& f:{"Collections","Developers","__ExternalActors__","__ExternalObjects__","Pack_01_Rocks","Pack_02_Red","Mine"})
+            QVERIFY(QDir().mkpath(hub+"/Content/"+f));
+        QStringList other;
+        QCOMPARE(MeshFlow::Unreal::hubPackFolders(hub+"/Hub.uefnproject",&other),(QStringList{"Pack_01_Rocks","Pack_02_Red"}));
+        QCOMPARE(other,QStringList{"Mine"});
+        QVERIFY(MeshFlow::Unreal::hubPackFolders(QString()).isEmpty());
     }
 
     void mediaGallery() {

@@ -1,8 +1,10 @@
 #include "UnrealPipeline.h"
 #include "core/ToolRegistry.h"
 #include "modules/PackageBuilder/PackageTypes.h"
+#include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
+#include <QFile>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFileInfo>
@@ -28,13 +30,33 @@ QStringList listSetting(QSettings& s,const char* key,const QStringList& fallback
 }
 }
 
+QString defaultHubProject() {
+    const QString env=qEnvironmentVariable("MESHFLOW_UEFN_PROJECT").trimmed();
+    return env.isEmpty()?QStringLiteral("D:/Documents/Fortnite Projects/MeshFlow_AssetPack/MeshFlow_AssetPack.uefnproject"):QDir::fromNativeSeparators(env);
+}
+
+QStringList hubPackFolders(const QString& projectFile,QStringList* other) {
+    static const QStringList keep{"Collections","Developers","__ExternalActors__","__ExternalObjects__"};
+    QStringList packs;
+    if(other)other->clear();
+    if(projectFile.isEmpty())return packs;
+    for(const auto& f:QDir(QFileInfo(projectFile).absolutePath()+"/Content").entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot,QDir::Name)) {
+        if(keep.contains(f.fileName()))continue;
+        if(f.fileName().startsWith(QLatin1String("Pack_")))packs<<f.fileName();
+        else if(other)*other<<f.fileName();
+    }
+    return packs;
+}
+
 UnrealConfig UnrealConfig::load() {
     UnrealConfig c;
     QSettings s;
     s.beginGroup(QStringLiteral("unreal"));
-    c.uePort=s.value("ue_port",c.uePort).toInt();
+    // "ue_port_58": the Fab delivery host moved to UE 5.8 on 8008; the old "ue_port" (5.9, 8000) is not carried over.
+    c.uePort=s.value("ue_port_58",c.uePort).toInt();
     c.uefnPort=s.value("uefn_port",c.uefnPort).toInt();
     c.uefnProject=QDir::fromNativeSeparators(s.value("uefn_project").toString().trimmed());
+    if(c.uefnProject.isEmpty())c.uefnProject=defaultHubProject();
     c.format=s.value("format",c.format).toString();
     c.variants=s.value("variants",c.variants).toString();
     c.images=listSetting(s,"images",c.images);
@@ -43,14 +65,14 @@ UnrealConfig UnrealConfig::load() {
     c.diagnosticTargets=listSetting(s,"diagnostic_targets",c.diagnosticTargets);
     c.finalize=s.value("finalize",c.finalize).toBool();
     c.smartNormals=s.value("smart_normals",c.smartNormals).toBool();
-    if(c.uePort<1 || c.uePort>65535)c.uePort=8000;
+    if(c.uePort<1 || c.uePort>65535)c.uePort=8008;
     if(c.uefnPort<1 || c.uefnPort>65535)c.uefnPort=8001;
     return c;
 }
 void UnrealConfig::save() const {
     QSettings s;
     s.beginGroup(QStringLiteral("unreal"));
-    s.setValue("ue_port",uePort);
+    s.setValue("ue_port_58",uePort);
     s.setValue("uefn_port",uefnPort);
     s.setValue("uefn_project",uefnProject);
     s.setValue("format",format);
@@ -199,8 +221,8 @@ QJsonObject stringProperty(const QString& d) {return {{"type","string"},{"descri
 
 bool connectUe(McpClient& client,ToolContext& context,QString* error) {
     if(!client.initialize(error)) {
-        *error=QStringLiteral("Unreal Editor is not reachable over MCP (%1). Open the UE 5.9 project with Asset Pack Pipeline, Unreal MCP and "
-                              "Toolset Registry enabled; if MCP does not start by itself, run ModelContextProtocol.StartServer 8000 in its console.").arg(*error);
+        *error=QStringLiteral("Unreal Editor is not reachable over MCP (%1). Open the UE 5.8 project FAB_Projects_5_8 with Asset Pack Pipeline, Unreal MCP and "
+                              "Toolset Registry enabled; if MCP does not start by itself, run ModelContextProtocol.StartServer %2 in its console.").arg(*error).arg(client.port());
         return false;
     }
     Q_UNUSED(context);
@@ -237,7 +259,7 @@ ToolResult planTool(const QJsonObject& args,ToolContext& context) {
     QString error;
     if(!connectUe(ue,context,&error))return ToolResult::failure(error);
     QJsonObject options=uefnPlan?config.uefnOptions(pack):config.ueOptions(pack,args.value("operation").toString(QStringLiteral("prepare")));
-    if(uefnPlan && config.uefnProject.isEmpty())return ToolResult::failure(QStringLiteral("Choose the dedicated .uefnproject for this pack first."));
+    if(uefnPlan && config.uefnProject.isEmpty())return ToolResult::failure(QStringLiteral("Choose the UEFN hub .uefnproject first."));
     context.info(QStringLiteral("Preflight %1: %2").arg(uefnPlan?QStringLiteral("UEFN Source"):QStringLiteral("UE workflow"),
                                                         QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact))));
     const auto plan=ue.pipeline(uefnPlan?QStringLiteral("plan_uefn_export"):QStringLiteral("plan_ue_workflow"),
@@ -341,23 +363,36 @@ ToolResult runUeTool(const QJsonObject& args,ToolContext& context) {
     return result;
 }
 
+ToolResult clearHub(const UnrealConfig& config,ToolContext& context);
+
 ToolResult runUefnTool(const QJsonObject& args,ToolContext& context) {
     const auto config=UnrealConfig::load();
     const QString pack=args.value("pack_root").toString();
     if(pack.isEmpty() || !QFileInfo(pack).isDir())return ToolResult::failure(QStringLiteral("Pack folder not found: %1").arg(pack));
     if(config.uefnProject.isEmpty() || !QFileInfo(config.uefnProject).isFile())
-        return ToolResult::failure(QStringLiteral("Choose the dedicated .uefnproject for this pack (UEFN project: %1).")
+        return ToolResult::failure(QStringLiteral("UEFN hub project not found: %1. Choose its .uefnproject in Quick Start.")
                                        .arg(config.uefnProject.isEmpty()?QStringLiteral("not set"):QDir::toNativeSeparators(config.uefnProject)));
     McpClient ue(config.uePort);
     QString error;
     if(!connectUe(ue,context,&error))return ToolResult::failure(error);
+    // The hub is re-used: the previous pack goes first (backup, folders, demo actors).
+    const auto cleared=clearHub(config,context);
+    if(!cleared.ok || cleared.cancelled)return cleared;
     context.info(QStringLiteral("UEFN Source into %1; the exporter starts UEFN if port %2 is closed and waits for the project's map.")
                      .arg(QDir::toNativeSeparators(config.uefnProject)).arg(config.uefnPort));
     if(context.isCancelled())return ToolResult::cancel();
     // UEFN exports run in a separate process and have no cancel command.
     auto result=runWorkflow(ue,QStringLiteral("start_uefn_export"),config.uefnOptions(pack),false,context);
+    result.data.insert("hub",cleared.data);
     result.data.insert("exports",inspectExports(pack));
     return result;
+}
+
+ToolResult clearHubTool(const QJsonObject&,ToolContext& context) {
+    const auto config=UnrealConfig::load();
+    if(config.uefnProject.isEmpty() || !QFileInfo(config.uefnProject).isFile())
+        return ToolResult::failure(QStringLiteral("UEFN hub project not found: %1").arg(QDir::toNativeSeparators(config.uefnProject)));
+    return clearHub(config,context);
 }
 
 ToolResult exportsTool(const QJsonObject& args,ToolContext&) {return ToolResult::success(inspectExports(args.value("pack_root").toString()));}
@@ -371,6 +406,24 @@ QString sessionCall(McpClient& uefn,const QString& tool,const QJsonObject& args,
     return value.isString()?value.toString():QString::fromUtf8(QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact));
 }
 
+// Runs a Python script in UEFN; the script prints one JSON object as its last line.
+QJsonObject runUefnPython(McpClient& uefn,const QString& script,int timeoutMs,QString* error) {
+    QString e;
+    uefn.callTool(kPythonToolset,QStringLiteral("read_me"),{},15000,&e);
+    const auto value=uefn.callTool(kPythonToolset,QStringLiteral("execute_python"),
+                                   {{"script",QJsonObject{{"language","Python"},{"content",script}}}},timeoutMs,error);
+    if(!error->isEmpty())return {};
+    QString text=value.isString()?value.toString():QString::fromUtf8(QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact));
+    const auto lines=text.split('\n',Qt::SkipEmptyParts);
+    for(auto it=lines.crbegin();it!=lines.crend();++it) {
+        const auto doc=QJsonDocument::fromJson(it->trimmed().toUtf8());
+        if(doc.isObject())return doc.object();
+    }
+    if(value.isObject() && !value.toObject().isEmpty())return value.toObject();
+    *error=QStringLiteral("no JSON result: %1").arg(text.left(300));
+    return {};
+}
+
 // The project and map open in UEFN, read through its Python scripting tool.
 QJsonObject openUefnProject(McpClient& uefn,QString* error) {
     static const QString probe=QStringLiteral(
@@ -379,21 +432,9 @@ QJsonObject openUefnProject(McpClient& uefn,QString* error) {
         "world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()\n"
         "print(json.dumps({'file': library.get_project_file_name(handle) if library and library.is_project_handle_valid(handle) else '', "
         "'world': world.get_path_name() if world else ''}))\n");
-    QString e;
-    uefn.callTool(kPythonToolset,QStringLiteral("read_me"),{},15000,&e);
-    const auto value=uefn.callTool(kPythonToolset,QStringLiteral("execute_python"),
-                                   {{"script",QJsonObject{{"language","Python"},{"content",probe}}}},30000,error);
-    if(!error->isEmpty())return {};
-    // execute_python returns the printed text; the JSON is its last line.
-    QString text=value.isString()?value.toString():QString::fromUtf8(QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact));
-    const auto lines=text.split('\n',Qt::SkipEmptyParts);
-    for(auto it=lines.crbegin();it!=lines.crend();++it) {
-        const auto doc=QJsonDocument::fromJson(it->trimmed().toUtf8());
-        if(doc.isObject())return doc.object();
-    }
-    if(value.isObject() && value.toObject().contains("file"))return value.toObject();
-    *error=QStringLiteral("Could not read the open UEFN project: %1").arg(text.left(200));
-    return {};
+    const auto result=runUefnPython(uefn,probe,30000,error);
+    if(!error->isEmpty())*error=QStringLiteral("Could not read the open UEFN project: %1").arg(*error);
+    return result;
 }
 
 bool connectUefn(McpClient& uefn,int port,QString* error) {
@@ -401,6 +442,132 @@ bool connectUefn(McpClient& uefn,int port,QString* error) {
     *error=QStringLiteral("UEFN is not reachable over MCP on port %1 (%2). Open the pack's UEFN project and type "
                           "ModelContextProtocol.StartServer %1 in the UEFN console.").arg(port).arg(*error);
     return false;
+}
+
+// Removes the previous pack from the UEFN hub. Runs in UEFN (it must have the hub and its map open):
+// demo actors (tag MESHFLOW.UEFNDemo or a mesh from a removed folder) are destroyed and the map saved,
+// then each Content/Pack_* folder is deleted through the editor. Template content stays.
+const char* kClearHubScript=R"PY(import json, os, unreal
+from pathlib import Path
+PROJECT = %1[0]
+DRY = %2
+KEEP = {'Collections', 'Developers', '__ExternalActors__', '__ExternalObjects__'}
+library = getattr(unreal, 'ValkyrieProjectLibrary', None)
+if library is None:
+    raise RuntimeError('This MCP port belongs to Unreal Editor rather than UEFN')
+handle = library.get_main_project()
+active = library.get_project_file_name(handle) if library.is_project_handle_valid(handle) else ''
+if not active or os.path.normcase(os.path.abspath(active)) != os.path.normcase(os.path.abspath(PROJECT)):
+    raise RuntimeError('UEFN has ' + (active or 'no project') + ' open, not the hub ' + PROJECT)
+descriptor = json.loads(Path(PROJECT).read_text(encoding='utf-8-sig'))
+mount = '/' + [p['name'] for p in descriptor.get('plugins', []) if p.get('bIsRoot')][0]
+content = Path(PROJECT).parent / 'Content'
+world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+world_path = world.get_path_name() if world else ''
+if not world_path.startswith(mount + '/'):
+    raise RuntimeError('Open the hub map in UEFN first (open world: ' + (world_path or 'none') + ')')
+folders = sorted(p.name for p in content.iterdir() if p.is_dir() and p.name not in KEEP)
+packs = [f for f in folders if f.startswith('Pack_')]
+other = [f for f in folders if not f.startswith('Pack_')]
+prefixes = tuple(mount + '/' + f + '/' for f in packs)
+actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+def is_demo(actor):
+    if 'MESHFLOW.UEFNDemo' in [str(t) for t in actor.tags]:
+        return True
+    component = getattr(actor, 'static_mesh_component', None)
+    mesh = component.static_mesh if component else None
+    return bool(prefixes and mesh and mesh.get_path_name().startswith(prefixes))
+demo = [a for a in actors.get_all_level_actors() if is_demo(a)]
+result = {'mount': mount, 'map': world_path, 'packs': packs, 'other': other, 'demo_actors': len(demo)}
+if not DRY:
+    if other:
+        raise RuntimeError('The hub holds folders MeshFlow does not remove: ' + ', '.join(other))
+    for actor in demo:
+        actors.destroy_actor(actor)
+    if demo and not unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level():
+        raise RuntimeError('Could not save the hub map after removing the demo actors')
+    for folder in packs:
+        if unreal.EditorAssetLibrary.does_directory_exist(mount + '/' + folder):
+            unreal.EditorAssetLibrary.delete_directory(mount + '/' + folder)
+    for folder in packs:
+        path = content / folder
+        if path.is_dir() and not any(p.is_file() for p in path.rglob('*')):
+            for sub in sorted((p for p in path.rglob('*') if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+                sub.rmdir()
+            path.rmdir()
+    result['remaining'] = [f for f in packs if (content / f).is_dir()]
+    result['demo_left'] = sum(1 for a in actors.get_all_level_actors() if is_demo(a))
+    result['dirty_maps'] = [p.get_name() for p in unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages()]
+print(json.dumps(result))
+)PY";
+
+// Copies the hub's source files (no Saved/Intermediate/DerivedDataCache/.lore) to a stamped backup folder.
+bool backupHub(const QString& projectFile,QString* backupDir,qint64* bytes,QString* error) {
+    const QDir root(QFileInfo(projectFile).absolutePath());
+    const QString stamp=QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss"));
+    QDir base(root.absolutePath());
+    base.cdUp();base.cdUp();   // D:/Documents
+    *backupDir=QDir::cleanPath(base.absolutePath()+QStringLiteral("/MeshFlow/UEFNHubBackups/%1_%2").arg(root.dirName(),stamp));
+    *bytes=0;
+    static const QStringList skip{"Saved","Intermediate","DerivedDataCache",".lore"};
+    QDirIterator it(root.absolutePath(),QDir::Files|QDir::Hidden|QDir::NoDotAndDotDot,QDirIterator::Subdirectories);
+    while(it.hasNext()) {
+        const QString file=it.next();
+        const QString rel=root.relativeFilePath(file);
+        if(skip.contains(rel.section('/',0,0)))continue;
+        const QString target=*backupDir+"/"+rel;
+        if(!QDir().mkpath(QFileInfo(target).absolutePath()) || !QFile::copy(file,target)) {
+            *error=QStringLiteral("Could not back up %1 to %2").arg(QDir::toNativeSeparators(file),QDir::toNativeSeparators(target));
+            return false;
+        }
+        *bytes+=QFileInfo(file).size();
+    }
+    return true;
+}
+
+ToolResult clearHub(const UnrealConfig& config,ToolContext& context) {
+    QStringList other;
+    const QStringList packs=hubPackFolders(config.uefnProject,&other);
+    QJsonObject data{{"project",QDir::toNativeSeparators(config.uefnProject)},{"packs",QJsonArray::fromStringList(packs)},{"other",QJsonArray::fromStringList(other)}};
+    if(!other.isEmpty())
+        return ToolResult::failure(QStringLiteral("The UEFN hub holds folders that are not MeshFlow packs: %1. Remove or move them in UEFN first.").arg(other.join(", ")),data);
+    if(packs.isEmpty()) {context.info(QStringLiteral("UEFN hub is clear (no Pack_* folders)."));data.insert("cleared",false);return ToolResult::success(data);}
+    context.info(QStringLiteral("UEFN hub holds %1; removing it before the export.").arg(packs.join(", ")));
+    McpClient uefn(config.uefnPort);
+    QString error;
+    if(!uefn.initialize(&error,5000))
+        return ToolResult::failure(QStringLiteral("Open the UEFN hub %1 with its map (UEFN MCP on port %2 does not answer: %3), then retry.")
+                                       .arg(QDir::toNativeSeparators(config.uefnProject)).arg(config.uefnPort).arg(error),data);
+    const QString project=QString::fromUtf8(QJsonDocument(QJsonArray{QDir::fromNativeSeparators(config.uefnProject)}).toJson(QJsonDocument::Compact));
+    const auto plan=runUefnPython(uefn,QString::fromLatin1(kClearHubScript).arg(project,QStringLiteral("True")),60000,&error);
+    if(!error.isEmpty())return ToolResult::failure(QStringLiteral("UEFN hub check failed: %1").arg(error),data);
+    context.info(QStringLiteral("Hub map %1: %2 demo actor(s) to remove.").arg(plan.value("map").toString()).arg(plan.value("demo_actors").toInt()));
+    if(context.isCancelled())return ToolResult::cancel(data);
+    QString backup;
+    qint64 bytes=0;
+    ToolProgress step;
+    step.current=QStringLiteral("Backing up the UEFN hub");
+    context.progress(step);
+    if(!backupHub(config.uefnProject,&backup,&bytes,&error))return ToolResult::failure(error,data);
+    data.insert("backup",QDir::toNativeSeparators(backup));
+    context.info(QStringLiteral("Hub backup: %1 (%2 MB)").arg(QDir::toNativeSeparators(backup)).arg(bytes/1048576));
+    if(context.isCancelled())return ToolResult::cancel(data);
+    step.current=QStringLiteral("Removing the previous pack from the UEFN hub");
+    context.progress(step);
+    const auto done=runUefnPython(uefn,QString::fromLatin1(kClearHubScript).arg(project,QStringLiteral("False")),600000,&error);
+    // A timeout is not proof of failure: the disk tells what is left.
+    const QStringList left=hubPackFolders(config.uefnProject);
+    data.insert("result",done);
+    data.insert("remaining",QJsonArray::fromStringList(left));
+    if(!left.isEmpty())
+        return ToolResult::failure(QStringLiteral("The UEFN hub still holds %1%2. The backup is in %3.").arg(left.join(", "),
+            error.isEmpty()?QString():QStringLiteral(" (%1)").arg(error),QDir::toNativeSeparators(backup)),data);
+    if(!error.isEmpty())context.warning(QStringLiteral("UEFN did not answer the cleanup (%1), but the pack folders are gone.").arg(error));
+    if(done.value("demo_left").toInt()>0)return ToolResult::failure(QStringLiteral("%1 demo actor(s) are still on the hub map.").arg(done.value("demo_left").toInt()),data);
+    if(!done.value("dirty_maps").toArray().isEmpty())context.warning(QStringLiteral("The hub map has unsaved changes; the export saves it again."));
+    context.info(QStringLiteral("UEFN hub cleared: %1 folder(s), %2 demo actor(s).").arg(packs.size()).arg(done.value("demo_actors").toInt()));
+    data.insert("cleared",true);
+    return ToolResult::success(data);
 }
 
 ToolResult fortniteStatusTool(const QJsonObject&,ToolContext&) {
@@ -520,7 +687,7 @@ void registerTools(ToolRegistry& registry) {
 
     ToolDescriptor ready;
     ready.id="unreal.readiness";ready.module="unreal";ready.title="Unreal Connection";
-    ready.description="Checks Unreal MCP (port 8000), the MESHFLOW Asset Pack Pipeline toolset, the active job and whether UEFN MCP (port 8001) answers. Read-only.";
+    ready.description="Checks Unreal MCP (UE 5.8, port 8008), the MESHFLOW Asset Pack Pipeline toolset, the active job and whether UEFN MCP (port 8001) answers. Read-only.";
     ready.inputSchema={{"type","object"},{"properties",QJsonObject{}}};
     registry.registerTool(ready,readinessTool);
 
@@ -547,11 +714,19 @@ void registerTools(ToolRegistry& registry) {
 
     ToolDescriptor uefn;
     uefn.id="unreal.run_uefn";uefn.module="unreal";uefn.title="Export UEFN Source";
-    uefn.description="Imports the pack into the dedicated UEFN project (opening UEFN if needed), builds and validates the demo map and packages the UEFN Source ZIP + ProjectInfoUEFN."+settingsNote;
+    uefn.description="Clears the previous pack from the UEFN hub (backup first), imports the pack into it (opening UEFN if needed), builds and validates the demo map and packages the UEFN Source ZIP + ProjectInfoUEFN."+settingsNote;
     uefn.inputSchema={{"type","object"},{"properties",pack},{"required",QJsonArray{"pack_root"}}};
     uefn.pathArguments={"pack_root"};
     uefn.writesFiles=true;uefn.requiresConfirmation=true;
     registry.registerTool(uefn,runUefnTool);
+
+    ToolDescriptor clear;
+    clear.id="unreal.clear_uefn_hub";clear.module="unreal";clear.title="Clear UEFN Hub";
+    clear.description="Backs up the UEFN hub project, then removes its Content/Pack_* folders and MeshFlow demo actors through UEFN (port 8001); "
+                      "template content stays. UEFN must have the hub and its map open.";
+    clear.inputSchema={{"type","object"},{"properties",QJsonObject{}}};
+    clear.writesFiles=true;clear.requiresConfirmation=true;
+    registry.registerTool(clear,clearHubTool);
 
     ToolDescriptor exports;
     exports.id="unreal.list_exports";exports.module="unreal";exports.title="Unreal Exports";

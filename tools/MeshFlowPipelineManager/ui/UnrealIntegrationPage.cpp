@@ -196,15 +196,16 @@ QWidget* UnrealIntegrationPage::createQuickStartBox() {
     deliveryForm->addRow(m_finalize);
     auto* uefnRow=new QHBoxLayout;
     m_uefnProject=new QLineEdit(delivery);
-    m_uefnProject->setPlaceholderText("Dedicated .uefnproject for this pack (UEFN Source)");
+    m_uefnProject->setPlaceholderText("UEFN hub .uefnproject (empty: MeshFlow_AssetPack)");
     m_uefnProject->setClearButtonEnabled(true);
     connect(m_uefnProject,&QLineEdit::editingFinished,this,changed);
     uefnRow->addWidget(m_uefnProject,1);
     auto* browse=actionButton("Browse…","folder",delivery);
     connect(browse,&QPushButton::clicked,this,&UnrealIntegrationPage::chooseUefnProject);
     uefnRow->addWidget(browse);
-    deliveryForm->addRow("UEFN project",uefnRow);
-    deliveryForm->addRow(makeMutedLabel("Use a separate blank UEFN project per pack: a project that already holds another pack is rejected.",delivery));
+    deliveryForm->addRow("UEFN hub",uefnRow);
+    deliveryForm->addRow(makeMutedLabel("One UEFN hub serves every pack: before each UEFN export MeshFlow backs it up (Documents\\MeshFlow\\UEFNHubBackups) "
+                                        "and removes the previous pack's Pack_* folders and demo actors.",delivery));
     layout->addWidget(delivery);
     return box;
 }
@@ -247,12 +248,12 @@ QWidget* UnrealIntegrationPage::createConnectionBox() {
     auto* help=actionButton("How to Connect","document",box);
     connect(help,&QPushButton::clicked,this,[this]{
         QMessageBox::information(this,"Connect Unreal",
-            "1. Open the UE 5.9 project (MCP_Setup_Projects 5.9) with Asset Pack Pipeline, Unreal MCP and Toolset Registry enabled; "
-            "Unreal MCP Tool Search must be on.\n\n"
-            "2. Unreal MCP listens on http://127.0.0.1:8000/mcp. If it does not start by itself, type ModelContextProtocol.StartServer 8000 "
+            "1. Open the UE 5.8 project FAB_Projects_5_8 (D:\\UnrealProjects\\FAB_Projects_5_8) with Asset Pack Pipeline, Unreal MCP and "
+            "Toolset Registry enabled; Unreal MCP Tool Search must be on.\n\n"
+            "2. Unreal MCP listens on http://127.0.0.1:8008/mcp. If it does not start by itself, type ModelContextProtocol.StartServer 8008 "
             "in the Unreal console.\n\n"
-            "3. For UEFN Source create a blank UEFN project for the pack and choose its .uefnproject here. The exporter opens UEFN on "
-            "port 8001 when it is not running and waits for that project with its map.\n\n"
+            "3. UEFN Source goes through the hub project MeshFlow_AssetPack (D:\\Documents\\Fortnite Projects). Keep it open in UEFN "
+            "with its map (MCP port 8001): MeshFlow clears the previous pack there before each export.\n\n"
             "4. Click Check Connection. Renders and videos need Unreal with a graphical renderer (not minimized for long).");
     });
     buttons->addWidget(help);
@@ -273,7 +274,8 @@ QWidget* UnrealIntegrationPage::createStepsBox() {
         {"prepare","Prepare + Final UE Project","import, scenes, renders; with Final delivery: verified UE ZIP"},
         {"render","Render Only","PNGs from already prepared meshes"},
         {"delivery","UE Delivery Only","UE ZIP from prepared meshes and scenes"},
-        {"uefn","Export UEFN Source","import into the UEFN project, demo map, Source ZIP"},
+        {"clear_hub","Clear UEFN Hub","backup, then remove the previous pack's folders and demo actors"},
+        {"uefn","Export UEFN Source","clear the hub, import into it, demo map, Source ZIP"},
         {"fortnite","Launch in Fortnite","private play-test session of the open UEFN project, match started"},
         {"fortnite_stop","Stop Session","end the match and the play-test session"},
     };
@@ -435,7 +437,7 @@ void UnrealIntegrationPage::choosePack() {
 void UnrealIntegrationPage::chooseUefnProject() {
     QString start=m_uefnProject->text().trimmed();
     if(start.isEmpty())start=QStringLiteral("D:/Documents/Fortnite Projects");
-    const auto file=QFileDialog::getOpenFileName(this,"Choose the dedicated UEFN project",start,"UEFN project (*.uefnproject)");
+    const auto file=QFileDialog::getOpenFileName(this,"Choose the UEFN hub project",start,"UEFN project (*.uefnproject)");
     if(file.isEmpty())return;
     m_uefnProject->setText(QDir::toNativeSeparators(file));
     saveSettings();
@@ -528,6 +530,18 @@ void UnrealIntegrationPage::showReadiness(const QJsonObject& info,const QString&
     else if(!info.isEmpty() || !error.isEmpty())setChip(m_chip,"Unreal offline",ChipState::Error);
 }
 
+namespace {
+QString hubText(const QString& project) {
+    QStringList other;
+    const auto packs=Unreal::hubPackFolders(project,&other);
+    QString text=packs.isEmpty()?QStringLiteral("The hub holds no previous pack.\n"):
+        QStringLiteral("MeshFlow first backs it up to Documents\\MeshFlow\\UEFNHubBackups, then removes %1 and its demo actors in UEFN "
+                       "(UEFN must have the hub and its map open).\n").arg(packs.join(", "));
+    if(!other.isEmpty())text+=QStringLiteral("It also holds %1, which MeshFlow does not remove: the export stops.\n").arg(other.join(", "));
+    return text;
+}
+}
+
 bool UnrealIntegrationPage::confirm(const QString& step) {
     const auto c=Unreal::UnrealConfig::load();
     QString text;
@@ -539,8 +553,10 @@ bool UnrealIntegrationPage::confirm(const QString& step) {
     else if(step=="render")text=QStringLiteral("Render PNGs from the meshes already prepared in Unreal? Output goes to the pack's !Unreal\\FinalProject.");
     else if(step=="delivery")text=QStringLiteral("Build and verify the UE ZIP from the meshes and scenes already prepared in Unreal?");
     else if(step=="uefn")
-        text=QStringLiteral("Export UEFN Source imports the pack into\n%1\n(opening UEFN if needed), saves the demo map and packages the Source ZIP into the pack's !Unreal\\FinalProject.\n\n"
-                            "The project must be dedicated to this pack. A running UEFN export cannot be cancelled from MeshFlow. Continue?").arg(QDir::toNativeSeparators(c.uefnProject));
+        text=QStringLiteral("Export UEFN Source uses the hub\n%1\n%2It then imports the pack, saves the demo map and packages the Source ZIP into the pack's !Unreal\\FinalProject.\n\n"
+                            "A running UEFN export cannot be cancelled from MeshFlow. Continue?").arg(QDir::toNativeSeparators(c.uefnProject),hubText(c.uefnProject));
+    else if(step=="clear_hub")
+        text=QStringLiteral("Clear the UEFN hub\n%1?\n\n%2").arg(QDir::toNativeSeparators(c.uefnProject),hubText(c.uefnProject));
     else if(step=="fortnite")
         text=QStringLiteral("Launch in Fortnite uploads the UEFN project open in UEFN (it must be\n%1)\nto a private play-in-client session, waits for it to "
                             "connect and starts the match. Nothing is published. Continue?").arg(QDir::toNativeSeparators(c.uefnProject));
@@ -554,8 +570,8 @@ void UnrealIntegrationPage::runSteps(const QStringList& steps) {
     const bool needsPack=steps.contains("plan") || steps.contains("prepare") || steps.contains("render") || steps.contains("delivery") || steps.contains("uefn");
     if(needsPack && (packRoot().isEmpty() || !QFileInfo(packRoot()).isDir())) {choosePack();return;}
     saveSettings();
-    if((steps.contains("uefn") || steps.contains("fortnite")) && Unreal::UnrealConfig::load().uefnProject.isEmpty()) {
-        QMessageBox::information(this,"Unreal Integration","Choose the dedicated .uefnproject for this pack first (Quick Start → Final delivery).");
+    if((steps.contains("uefn") || steps.contains("fortnite") || steps.contains("clear_hub")) && !QFileInfo(Unreal::UnrealConfig::load().uefnProject).isFile()) {
+        QMessageBox::information(this,"Unreal Integration","The UEFN hub project was not found; choose its .uefnproject (Quick Start → Final delivery).");
         return;
     }
     // One confirmation for the whole run, naming every step that changes Unreal or the pack.
@@ -573,6 +589,7 @@ void UnrealIntegrationPage::runNext() {
     else if(step=="plan") {tool="unreal.plan";title="Preflight";args.insert("operation","prepare");}
     else if(step=="prepare"||step=="render"||step=="delivery") {tool="unreal.run_ue";title=step=="prepare"?"Preparing in Unreal":step=="render"?"Rendering":"Building the UE delivery";args.insert("operation",step);}
     else if(step=="uefn") {tool="unreal.run_uefn";title="Exporting UEFN Source";}
+    else if(step=="clear_hub") {tool="unreal.clear_uefn_hub";title="Clearing the UEFN hub";args={};}
     else if(step=="window") {tool="unreal.open_window";title="Opening the plugin window";args={};}
     else if(step=="fortnite") {tool="unreal.fortnite_session";title="Launching in Fortnite";args={{"action","start"}};}
     else if(step=="fortnite_stop") {tool="unreal.fortnite_session";title="Stopping the session";args={{"action","stop"}};}
