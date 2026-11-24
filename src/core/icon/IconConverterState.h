@@ -45,6 +45,9 @@ struct IconConverterState {
     static QMap<int, Slot> resolve(const Canvas::NodeEntity& node);
     // Same as resolve(), reused until a source file, slot or setting changes (the painter calls it often).
     static QMap<int, Slot> resolveCached(const Canvas::NodeEntity& node);
+    // What leaves the node: resolveCached() with the output smoothing applied to the selected sizes.
+    // Only exports and the Output preview use it; the frames and the icon editor always see the unsmoothed pixels.
+    static QMap<int, Slot> outputSlots(const Canvas::NodeEntity& node);
     // The loaded 256 px image (slot, exact connected image, else the master); empty if none.
     static QString path256(const Canvas::NodeEntity& node);
     // Drops every explicit image below 256 px and makes the 256 px image the master,

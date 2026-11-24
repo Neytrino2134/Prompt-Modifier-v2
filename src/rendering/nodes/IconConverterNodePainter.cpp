@@ -164,12 +164,13 @@ void paintIconConverter(const NodePaintContext& context) {
     p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
     p.drawLine(QPointF(layout.dividerX, layout.leftHeader.top()), QPointF(layout.dividerX, layout.leftView.bottom()));
 
-    // ---- Output ----
+    // ---- Output ---- (what an export writes: includes the output smoothing)
+    const auto output = State::outputSlots(node);
     headerStrip(p, layout.rightHeader, UI::I18n::text("Output"));
     p.setFont(makeNodeFont(7.0f));
     p.setPen(UI::Theme::color(148, 172, 196));
     p.drawText(layout.rightHeader.adjusted(0, 0, -8, 0), Qt::AlignVCenter | Qt::AlignRight,
-               QString("%1 %2").arg(resolved.size()).arg(UI::I18n::text("sizes")));
+               QString("%1 %2").arg(output.size()).arg(UI::I18n::text("sizes")));
     panel(p, layout.rightView);
     if (!hasImage) {
         p.setFont(makeNodeFont(8.0f));
@@ -180,9 +181,9 @@ void paintIconConverter(const NodePaintContext& context) {
         const float side = std::min(layout.rightView.width() - 16.0f, (layout.rightView.height() - 34.0f) * 0.56f);
         const QRectF big(layout.rightView.center().x() - side / 2, layout.rightView.top() + 8.0f, side, side);
         drawChecker(p, big, 8.0f);
-        const int largest = resolved.isEmpty() ? 0 : resolved.lastKey();
+        const int largest = output.isEmpty() ? 0 : output.lastKey();
         if (largest)
-            drawIcon(p, resolved.value(largest).image, big.adjusted(4, 4, -4, -4));
+            drawIcon(p, output.value(largest).image, big.adjusted(4, 4, -4, -4));
         p.setBrush(Qt::NoBrush);
         p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
         p.drawRoundedRect(big, 4.0, 4.0);
@@ -195,11 +196,11 @@ void paintIconConverter(const NodePaintContext& context) {
         const float baseline = big.bottom() + 12.0f + 64.0f;
         for (int s : strip) {
             const QRectF box(x, baseline - s, s, s);
-            if (resolved.contains(s)) {
+            if (output.contains(s)) {
                 drawChecker(p, box, 4.0f);
                 p.save();
                 p.setRenderHint(QPainter::SmoothPixmapTransform, false);
-                p.drawImage(box, resolved.value(s).image);
+                p.drawImage(box, output.value(s).image);
                 p.restore();
             }
             p.setFont(makeNodeFont(6.0f));

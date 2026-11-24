@@ -158,8 +158,6 @@ QMap<int, IconConverterState::Slot> IconConverterState::resolve(const Canvas::No
             const auto fit = std::find_if(pool.cbegin(), pool.cend(), [size](const QImage& image) { return longSide(image) >= size; });
             slot.image = renderSize(fit != pool.cend() ? *fit : pool.last(), size, sharpen, reduce);
         }
-        if (!slot.image.isNull() && smoothingOn(node, size))
-            slot.image = smoothResult(slot.image, smoothingStrength(node));
         if (!slot.image.isNull())
             result.insert(size, slot);
     }
@@ -178,7 +176,6 @@ QMap<int, IconConverterState::Slot> IconConverterState::resolveCached(const Canv
     QStringList parts{sharpen(node) ? "1" : "0", reduceOptions(node).key(), stamp(sourcePath(node))};
     for (int size : Sizes)
         parts << stamp(slotPath(node, size));
-    parts << QString::number(smoothingStrength(node)) << QString::fromStdString(node.getProperty("icon_aa_sizes", ""));
     for (const auto& path : connected(node))
         parts << stamp(path);
     const QString key = parts.join('\n');
@@ -260,8 +257,17 @@ void IconConverterState::clearAll(Canvas::NodeEntity& node) {
     setSourcePath(node, {});
 }
 
+QMap<int, IconConverterState::Slot> IconConverterState::outputSlots(const Canvas::NodeEntity& node) {
+    auto smoothed = resolveCached(node);
+    const int strength = smoothingStrength(node);
+    for (auto it = smoothed.begin(); it != smoothed.end(); ++it)
+        if (smoothingOn(node, it.key()) && !it->image.isNull())
+            it->image = smoothResult(it->image, strength);
+    return smoothed;
+}
+
 bool IconConverterState::exportPngs(const Canvas::NodeEntity& node, const QString& directory, QString* error) {
-    const auto resolved = resolveCached(node);
+    const auto resolved = outputSlots(node);
     if (resolved.isEmpty()) {
         if (error) *error = "Add at least one image first";
         return false;
@@ -277,7 +283,7 @@ bool IconConverterState::exportPngs(const Canvas::NodeEntity& node, const QStrin
 
 bool IconConverterState::exportIco(const Canvas::NodeEntity& node, const QString& path, QString* error) {
     QMap<int, QImage> images;
-    const auto resolved = resolveCached(node);
+    const auto resolved = outputSlots(node);
     for (auto it = resolved.cbegin(); it != resolved.cend(); ++it)
         images.insert(it.key(), it.value().image);
     if (images.isEmpty()) {
