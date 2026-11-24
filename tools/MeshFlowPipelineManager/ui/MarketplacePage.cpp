@@ -72,7 +72,7 @@ MarketplacePage::MarketplacePage(ToolDispatcher& dispatcher,QWidget* parent):QWi
     layout->setSpacing(0);
     layout->addWidget(makePageHeader("link","Marketplace Publishing",
         "Fills the Fab listing through the FAB Publisher Assistant Chrome extension: pack reports → Included formats, listing fields, "
-        "validation. Nothing is ever submitted for review.",&m_chip));
+        "validation, Submit for review only on your confirmation here and in the side panel.",&m_chip));
     setChip(m_chip,"Not checked",ChipState::Idle);
     auto* body=new QWidget(this);
     auto* bodyLayout=new QVBoxLayout(body);
@@ -228,6 +228,16 @@ QWidget* MarketplacePage::createStepsBox() {
     m_stepFormats=actionButton("Fill Included Formats","play",box,"primary");
     connect(m_stepFormats,&QPushButton::clicked,this,[this]{runSteps({"formats"});});
     addStep("5",m_stepFormats,"Technical details of every format attached to the listing. Fab stays on the last format's page.");
+    m_stepSubmit=actionButton("Submit for Review","link",box,"danger");
+    connect(m_stepSubmit,&QPushButton::clicked,this,&MarketplacePage::submitForReview);
+    m_publication=new QComboBox(box);
+    m_publication->addItem("Automatic publication","automatic");
+    m_publication->addItem("Manual publication","manual");
+    m_publication->setToolTip("After Fab's review: automatic = Fab publishes as soon as it passes; manual = you publish it yourself");
+    m_publication->setCurrentIndex(qMax(0,m_publication->findData(QSettings().value("marketplace/publication","automatic"))));
+    connect(m_publication,&QComboBox::activated,this,[this]{QSettings().setValue("marketplace/publication",m_publication->currentData());});
+    addStep("6",m_stepSubmit,"Fab's Submit for review on the listing open in Chrome, then its dialog with the publication choice. "
+                             "You confirm here and approve once more in the side panel. Never part of Run Steps.",m_publication);
     auto* runRow=new QHBoxLayout;
     m_runAll=actionButton("Run Steps 1–5","play",box,"primary");
     connect(m_runAll,&QPushButton::clicked,this,[this]{
@@ -623,6 +633,48 @@ void MarketplacePage::replaceFormatFile(const QString& format) {
     });
 }
 
+void MarketplacePage::submitForReview() {
+    if(isBusy())return;
+    const bool manual=m_publication->currentData().toString()==QLatin1String("manual");
+    const auto page=m_status.value("page").toObject();
+    const QString title=page.value("title").toString();
+    const QString id=m_status.value("listing_id").toString();
+    QMessageBox box(this);
+    box.setWindowTitle("Submit for Review");
+    box.setIcon(QMessageBox::Warning);
+    box.setText(QStringLiteral("Submit the Fab listing open in Chrome%1 for review?").arg(
+        id.isEmpty()?QString():QStringLiteral(" (%1%2)").arg(title.isEmpty()?QString():title+QStringLiteral(" · "),id.left(8))));
+    box.setInformativeText(QStringLiteral("After Fab's review: %1.\n\nFab reviews the listing (usually 1–2 business days). The submission cannot be "
+                                          "withdrawn from MeshFlow. The FAB Publisher side panel asks you once more before anything is pressed.")
+                               .arg(manual?QStringLiteral("manual publication — you publish it yourself")
+                                          :QStringLiteral("automatic publication — Fab publishes it as soon as it passes")));
+    auto* submit=box.addButton("Submit for Review",QMessageBox::AcceptRole);
+    box.addButton(QMessageBox::Cancel);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.exec();
+    if(box.clickedButton()!=submit)return;
+    QJsonObject args{{"publication",manual?QStringLiteral("manual"):QStringLiteral("automatic")}};
+    if(!id.isEmpty())args.insert("listing_id",id);   // refuse if another listing is open by now
+    const QString step=QStringLiteral("Submit for review");
+    m_current->setText(QStringLiteral("Approve in the Chrome side panel…"));
+    setChip(m_chip,"Waiting for approval…",ChipState::Busy);
+    appendLog(LogLevel::Info,QStringLiteral("%1 (%2 publication): approve it in the FAB Publisher side panel within 5 minutes.").arg(step,manual?"manual":"automatic"));
+    m_call=m_dispatcher.invokeAsync("market.submit_for_review",args,Caller::Ui);
+    setBusy(true);
+    connect(m_call,&ToolCall::logMessage,this,&MarketplacePage::appendLog);
+    connect(m_call,&ToolCall::finished,this,[this,step](const ToolResult& result){
+        m_call=nullptr;
+        if(result.cancelled) {appendLog(LogLevel::Warning,step+": cancelled. Check the listing status in Fab.");setChip(m_chip,"Cancelled",ChipState::Warning);}
+        else if(!result.ok) {appendLog(LogLevel::Error,result.error);setChip(m_chip,"Not submitted",ChipState::Error);}
+        else {
+            appendLog(LogLevel::Info,result.data.value("message").toString(step+": done."));
+            setChip(m_chip,"Submitted for review",ChipState::Ready);
+        }
+        m_current->setText(result.ok?QStringLiteral("Submitted for review"):QStringLiteral("Stopped"));
+        setBusy(false);
+    });
+}
+
 void MarketplacePage::startBridge() {
     const auto config=Market::BridgeConfig::load();
     if(!QFileInfo(QDir(config.extensionDir).filePath("bridge/server.ts")).isFile()) {
@@ -661,8 +713,8 @@ void MarketplacePage::showInstructions() {
         "<b>5.</b> Keep the side panel open while MeshFlow works, then click <i>Check Connection</i>.<br><br>"
         "Tick <b>Connect automatically when the panel opens</b> as well: the panel then reconnects by itself after every reload of "
         "the panel or the extension. Without it, Allow Agent Control is off after a reload and has to be ticked again. "
-        "MeshFlow finds a bridge on ports 47821–47830 by itself. Nothing is ever submitted for review: "
-        "Submit stays a manual step in Fab.").arg(QDir::toNativeSeparators(config.extensionDir).toHtmlEscaped()).arg(port));
+        "MeshFlow finds a bridge on ports 47821–47830 by itself. Steps 1–5 never submit the listing; step 6 "
+        "(Submit for Review) asks you here and then in the side panel.").arg(QDir::toNativeSeparators(config.extensionDir).toHtmlEscaped()).arg(port));
     box.exec();
 }
 
@@ -676,6 +728,8 @@ void MarketplacePage::setBusy(bool busy) {
     m_stepFormats->setEnabled(!busy);
     m_stepListing->setEnabled(!busy);
     m_stepValidate->setEnabled(!busy);
+    m_stepSubmit->setEnabled(!busy);
+    m_publication->setEnabled(!busy);
     m_runAll->setEnabled(!busy && hasOutput);
     m_mode->setEnabled(!busy);
     m_reportMode->setEnabled(!busy);

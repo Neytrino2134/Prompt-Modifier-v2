@@ -427,6 +427,34 @@ ToolResult replaceFileTool(const QJsonObject& args,ToolContext& context) {
     return result;
 }
 
+// Submits the listing open in Chrome for review. The extension asks the person at the side panel
+// to approve this call before it presses anything in Fab.
+ToolResult submitTool(const QJsonObject& args,ToolContext& context) {
+    const QString publication=args.value("publication").toString(QStringLiteral("automatic"));
+    if(publication!=QLatin1String("automatic") && publication!=QLatin1String("manual"))
+        return ToolResult::failure(QStringLiteral("publication must be automatic or manual."));
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    const auto read=client.execute(QStringLiteral("fab_get_page_state"),{},context.cancelFlag,&error,60000);
+    if(!error.isEmpty())return ToolResult::failure(error);
+    const QString path=read.value("result").toObject().value("page").toObject().value("path").toString();
+    const QString id=listingId(path);
+    if(id.isEmpty() || !path.endsWith(QLatin1String("/edit")))
+        return ToolResult::failure(QStringLiteral("Open the listing editor (…/edit) in the active Chrome tab first (page: %1).").arg(path.isEmpty()?QStringLiteral("unknown"):path));
+    const QString expected=args.value("listing_id").toString().trimmed();
+    if(!expected.isEmpty() && expected!=id)
+        return ToolResult::failure(QStringLiteral("The open listing is %1, not %2. Nothing was submitted.").arg(id,expected));
+    context.info(QStringLiteral("Listing %1: approve Submit for review in the Chrome side panel (5 minutes), %2 publication.").arg(id.left(8),publication));
+    const auto outcome=client.execute(QStringLiteral("fab_submit_for_review"),{{"listingId",id},{"publication",publication}},context.cancelFlag,&error,480000);
+    auto result=outcomeResult(QStringLiteral("fab_submit_for_review"),outcome,error,context);
+    result.data.insert("listing_id",id);
+    result.data.insert("publication",publication);
+    result.data.insert("message",outcome.value("result").toObject().value("message").toString());
+    return result;
+}
+
 ToolResult validateTool(const QJsonObject&,ToolContext& context) {
     BridgeClient client(BridgeConfig::load());
     QString error;
@@ -445,7 +473,7 @@ ToolResult validateTool(const QJsonObject&,ToolContext& context) {
 
 void registerTools(ToolRegistry& registry) {
     const QJsonObject packProperty{{"pack_root",stringProperty("Finished asset pack with an Output folder, e.g. D:/Work/3D Stocks/3D Asset Packs/!FinalAssetPacks/01_Desert_Rocks")}};
-    const QString bridgeNote=QStringLiteral(" Runs through the FAB Publisher Assistant bridge; nothing is ever submitted for review.");
+    const QString bridgeNote=QStringLiteral(" Runs through the FAB Publisher Assistant bridge; it never submits the listing for review.");
 
     ToolDescriptor inspect;
     inspect.id="market.inspect_output";
@@ -510,6 +538,19 @@ void registerTools(ToolRegistry& registry) {
     replace.pathArguments={"file"};
     replace.requiresConfirmation=true;
     registry.registerTool(replace,replaceFileTool);
+
+    ToolDescriptor submit;
+    submit.id="market.submit_for_review";
+    submit.module="marketplace";
+    submit.title="Submit Listing for Review";
+    submit.description="Presses Fab's Submit for review on the listing open in Chrome and confirms Fab's dialog with the chosen publication "
+                       "(automatic: Fab publishes when it passes review; manual: you publish). Runs only after a person approves it in the "
+                       "FAB Publisher side panel.";
+    submit.inputSchema={{"type","object"},{"properties",QJsonObject{
+        {"publication",QJsonObject{{"type","string"},{"enum",QJsonArray{"automatic","manual"}},{"description","After the review (default automatic, as Fab)"}}},
+        {"listing_id",stringProperty("Optional: the listing id that must be open; anything else is refused")}}}};
+    submit.requiresConfirmation=true;
+    registry.registerTool(submit,submitTool);
 
     ToolDescriptor validate;
     validate.id="market.validate_listing";

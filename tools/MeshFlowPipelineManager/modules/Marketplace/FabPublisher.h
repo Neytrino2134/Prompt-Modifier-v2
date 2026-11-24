@@ -10,7 +10,7 @@ namespace MeshFlow { class ToolRegistry; }
 // Marketplace Publishing stage: MeshFlow drives the FAB Publisher Assistant Chrome extension
 // (D:/Projects/Fab-Publisher-Assistant-Chrome) through its local Agent Bridge:
 //   MeshFlow -> HTTP 127.0.0.1:<port> (Bearer token) -> bridge -> WebSocket -> side panel -> Fab tab.
-// The extension has no submit or publish command; neither has MeshFlow.
+// Submit for review (market.submit_for_review) runs only after approval in MeshFlow and in the side panel.
 namespace MeshFlow::Market {
 
 struct BridgeConfig {

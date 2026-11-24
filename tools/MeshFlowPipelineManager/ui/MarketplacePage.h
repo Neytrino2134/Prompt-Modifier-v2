@@ -47,6 +47,7 @@ private:
     bool confirmPageChange(const QStringList& steps);
     void startBridge();
     void replaceFormatFile(const QString& format);   // "Replace on Fab" of one formats row
+    void submitForReview();                          // step 6, confirmed here and in the side panel
     void showInstructions();
     void showStatus(const QJsonObject& info,const QString& error);
     void updateFormats();
@@ -81,6 +82,8 @@ private:
     QPushButton* m_stepListing=nullptr;
     QPushButton* m_stepValidate=nullptr;
     QPushButton* m_runAll=nullptr;
+    QPushButton* m_stepSubmit=nullptr;
+    QComboBox* m_publication=nullptr;
     QCheckBox* m_includeListing=nullptr;
     QCheckBox* m_replaceTags=nullptr;
     QTableWidget* m_formats=nullptr;
