@@ -2192,3 +2192,7 @@ Click a pixel to take its color. Alt switches to this tool while held.	Клик 
 Right click erases, Shift + click draws a straight line, Ctrl + wheel changes the brush size.	Правый клик стирает, Shift + клик рисует прямую линию, Ctrl + колесо меняет размер кисти.
 Makes pixels transparent.	Делает пиксели прозрачными.
 Drag to pull the neighbouring pixels along the stroke. Ctrl + wheel changes the strength.	Перетаскивайте, чтобы тянуть соседние пиксели по ходу мазка. Ctrl + колесо меняет силу.
+SMOOTHING	СГЛАЖИВАНИЕ
+Smooth the result	Сгладить результат
+Strength	Сила
+Softens the stair steps of this size with a light blend between pixels. The pixels you edit stay untouched; smoothing is applied to the saved icon.	Смягчает ступеньки этого размера лёгким смешиванием между пикселями. Ваши пиксели не меняются, сглаживание применяется к сохранённой иконке.

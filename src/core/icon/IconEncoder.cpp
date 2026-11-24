@@ -221,6 +221,37 @@ QImage renderSize(const QImage& source, int size, bool sharpen, const ReduceOpti
     return canvas.convertToFormat(QImage::Format_ARGB32);
 }
 
+QImage smoothResult(const QImage& image, int strength) {
+    if (image.isNull() || strength <= 0) return image;
+    const double mix = std::clamp(strength, 1, 100) / 100.0;
+    const QImage src = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    QImage out = src;
+    const int w = src.width(), h = src.height();
+    static const int kernel[3] = {1, 2, 1};
+    for (int y = 0; y < h; ++y) {
+        auto* dst = reinterpret_cast<QRgb*>(out.scanLine(y));
+        const auto* mid = reinterpret_cast<const QRgb*>(src.constScanLine(y));
+        for (int x = 0; x < w; ++x) {
+            double acc[4] = {0, 0, 0, 0}, total = 0;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const int xx = std::clamp(x + dx, 0, w - 1), yy = std::clamp(y + dy, 0, h - 1);
+                    const QRgb p = reinterpret_cast<const QRgb*>(src.constScanLine(yy))[xx];
+                    const double weight = kernel[dx + 1] * kernel[dy + 1];
+                    acc[0] += qAlpha(p) * weight; acc[1] += qRed(p) * weight; acc[2] += qGreen(p) * weight; acc[3] += qBlue(p) * weight;
+                    total += weight;
+                }
+            const QRgb p = mid[x];
+            const int a = int(qAlpha(p) + (acc[0] / total - qAlpha(p)) * mix + 0.5);
+            const auto channel = [&](int original, double sum) {
+                return std::clamp(int(original + (sum / total - original) * mix + 0.5), 0, a);
+            };
+            dst[x] = qRgba(channel(qRed(p), acc[1]), channel(qGreen(p), acc[2]), channel(qBlue(p), acc[3]), a);
+        }
+    }
+    return out.convertToFormat(QImage::Format_ARGB32);
+}
+
 QByteArray encodeIco(const QMap<int, QImage>& images) {
     QList<QPair<int, QByteArray>> entries;
     for (auto it = images.cbegin(); it != images.cend(); ++it) {

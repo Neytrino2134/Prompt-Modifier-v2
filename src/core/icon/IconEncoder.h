@@ -27,6 +27,10 @@ struct ReduceOptions {
 // pixel-art reduction (real block colours, binary alpha) tuned by `options`.
 QImage renderSize(const QImage& source, int size, bool sharpen, const ReduceOptions& options = ReduceOptions());
 
+// Light anti-aliasing for finished pixel icons: blends every pixel towards a 3x3 weighted average
+// (premultiplied, so transparent edges soften too). `strength` 1-100; stair steps get less jagged.
+QImage smoothResult(const QImage& image, int strength);
+
 // Writes one directory entry per image: 32-bit BMP data below 256 px (accepted by
 // every Windows loader and the resource compiler) and PNG data at 256 px.
 QByteArray encodeIco(const QMap<int, QImage>& images);

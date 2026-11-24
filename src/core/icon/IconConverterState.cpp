@@ -1,4 +1,4 @@
-#include "IconConverterState.h"
+﻿#include "IconConverterState.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
@@ -54,6 +54,16 @@ void IconConverterState::setReduceOptions(Canvas::NodeEntity& node, const Reduce
     node.setProperty("icon_priority", std::to_string(options.priority));
     node.setProperty("icon_threshold", std::to_string(options.threshold));
     node.setProperty("icon_smooth", std::to_string(options.smoothing));
+}
+bool IconConverterState::smoothingOn(const Canvas::NodeEntity& node, int size) {
+    return node.getProperty("icon_aa_" + std::to_string(size), "0") == "1";
+}
+int IconConverterState::smoothingStrength(const Canvas::NodeEntity& node, int size) {
+    return std::clamp(QString::fromStdString(node.getProperty("icon_aa_strength_" + std::to_string(size), "40")).toInt(), 1, 100);
+}
+void IconConverterState::setSmoothing(Canvas::NodeEntity& node, int size, bool on, int strength) {
+    node.setProperty("icon_aa_" + std::to_string(size), on ? "1" : "0");
+    node.setProperty("icon_aa_strength_" + std::to_string(size), std::to_string(std::clamp(strength, 1, 100)));
 }
 QImage IconConverterState::conversionSource(const Canvas::NodeEntity& node, int size) {
     QList<QImage> pool;
@@ -138,6 +148,8 @@ QMap<int, IconConverterState::Slot> IconConverterState::resolve(const Canvas::No
             const auto fit = std::find_if(pool.cbegin(), pool.cend(), [size](const QImage& image) { return longSide(image) >= size; });
             slot.image = renderSize(fit != pool.cend() ? *fit : pool.last(), size, sharpen, reduce);
         }
+        if (!slot.image.isNull() && smoothingOn(node, size))
+            slot.image = smoothResult(slot.image, smoothingStrength(node, size));
         if (!slot.image.isNull())
             result.insert(size, slot);
     }
@@ -154,8 +166,10 @@ QMap<int, IconConverterState::Slot> IconConverterState::resolveCached(const Canv
         return path.isEmpty() ? QString() : path + "|" + QString::number(QFileInfo(path).lastModified().toMSecsSinceEpoch());
     };
     QStringList parts{sharpen(node) ? "1" : "0", reduceOptions(node).key(), stamp(sourcePath(node))};
-    for (int size : Sizes)
+    for (int size : Sizes) {
         parts << stamp(slotPath(node, size));
+        parts << (smoothingOn(node, size) ? QString::number(smoothingStrength(node, size)) : QString("-"));
+    }
     for (const auto& path : connected(node))
         parts << stamp(path);
     const QString key = parts.join('\n');

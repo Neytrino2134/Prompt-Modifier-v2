@@ -1,4 +1,4 @@
-// Reduces an image to a small icon size with the pixel-art reducer and writes a magnified PNG per setting.
+﻿// Reduces an image to a small icon size with the pixel-art reducer and writes a magnified PNG per setting.
 // Usage: IconReduceTool <source.png|draw> <size> <outDir> [#mainColor]
 // With "draw" a clipboard-like test icon with gradients and soft edges is generated.
 #include "core/icon/IconEncoder.h"
@@ -71,6 +71,8 @@ int main(int argc, char** argv) {
     for (const auto& c : cases) {
         const QImage icon = Core::Icon::renderSize(source, size, c.pixel, c.options);
         magnify(icon, 512 / size).save(QDir(dir).filePath(QString("%1.png").arg(c.name)));
+        if (c.pixel && c.options.mainColor.isValid())
+            magnify(Core::Icon::smoothResult(icon, 45), 512 / size).save(QDir(dir).filePath(QString("%1_aa45.png").arg(c.name)));
         std::printf("%s %s\n", c.name, c.options.key().toLocal8Bit().constData());
     }
     return 0;

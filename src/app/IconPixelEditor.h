@@ -5,6 +5,7 @@
 #include <functional>
 #include "core/icon/IconEncoder.h"
 
+class QCheckBox;
 class QFrame;
 class QHBoxLayout;
 
@@ -28,6 +29,10 @@ public:
     // Shows the conversion panel (main colour, priority, threshold, smoothing) for re-reducing `source`
     // to this size. Only meaningful for sizes up to 48 px; otherwise the call does nothing.
     void setConversion(const QImage& source, const Core::Icon::ReduceOptions& options);
+    // Output smoothing of this size: applied to the preview and, by the caller, to the saved icon.
+    void setOutputSmoothing(bool on, int strength);
+    bool outputSmoothingOn() const { return m_aaOn; }
+    int outputSmoothingStrength() const { return m_aaStrength; }
     bool hasConversion() const { return !m_source.isNull(); }
     Core::Icon::ReduceOptions options() const { return m_options; }
 protected:
@@ -55,6 +60,11 @@ private:
     QLabel* m_thresholdValue = nullptr;
     QLabel* m_smoothValue = nullptr;
     QHBoxLayout* m_rowLayout = nullptr;
+    bool m_aaOn = false;
+    int m_aaStrength = 40;
+    QCheckBox* m_aaCheck = nullptr;
+    QSlider* m_aaSlider = nullptr;
+    QLabel* m_aaValue = nullptr;
     std::function<void(int)> m_toolOptions;   // shows the option widgets of a tool in the bar above the canvas
     IconPixelCanvas* m_canvas = nullptr;
     QLabel* m_preview = nullptr;
