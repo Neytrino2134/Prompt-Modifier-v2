@@ -245,8 +245,12 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 }
             } else if (node->getKind() == Canvas::NodeKind::ImageViewer) {
                 const Canvas::ImageViewerLayout layout(*node);
-                const int control=node->isCollapsed()?-1:layout.ocr.contains(localX,localY)?9104:layout.copy.contains(localX,localY)?9101:layout.toggle.contains(localX,localY)?9102:layout.image.contains(localX,localY)?9103:-1;
-                if(node->getHoveredEditorControl()!=control){node->setHoveredEditorControl(control);requestFrame();}
+                const int control=node->isCollapsed()?-1:layout.vector.contains(localX,localY)?9105:layout.ocr.contains(localX,localY)?9104:layout.copy.contains(localX,localY)?9101:layout.toggle.contains(localX,localY)?9102:layout.image.contains(localX,localY)?9103:-1;
+                if(node->getHoveredEditorControl()!=control){
+                    node->setHoveredEditorControl(control);requestFrame();
+                    if(control==9105){const auto b=node->getBounds();
+                        StyledTooltip::showTooltip(I18n::text("Copy vector (paste into Photoshop as a shape)"),globalAnchor(b.x+float(layout.vector.center().x()),b.y+float(layout.vector.top())),TooltipPlacement::Top);}
+                }
             } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
                 int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
                                         ? -1

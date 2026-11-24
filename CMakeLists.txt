@@ -51,13 +51,16 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::Core> $<TARGET_FILE:Qt6::Gui> $<TARGET_FILE:Qt6::Widgets> $<TARGET_FILE:Qt6::Network> $<TARGET_FILE:Qt6::Svg> "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
     COMMAND ${CMAKE_COMMAND} -E ${PM_COPY_PLUGIN_DIRECTORY} "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/plugins" "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::Multimedia> $<TARGET_FILE:Qt6::MultimediaWidgets> ${PM_MEDIA_DLLS} "$<TARGET_FILE_DIR:${PROJECT_NAME}>")
-target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasImageZoomProfile.cpp)
+target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasImageZoomProfile.cpp src/services/VectorClipboard.cpp src/services/VectorClipboard.h)
 target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasPanelCropProfile.cpp)
 target_sources(${PROJECT_NAME} PRIVATE src/app/ExternalImageBridge.cpp src/app/ExternalImageBridge.h src/imageviewer/ViewerBridgeProtocol.h
     src/screenshot/ScreenshotSettings.h src/screenshot/ScreenshotSettingsPanel.h src/screenshot/ScreenshotSettingsPanel.cpp
     src/clipboardhub/PasteAsFileMenu.h src/clipboardhub/PasteAsFileMenu.cpp)
 target_sources(${PROJECT_NAME} PRIVATE src/app/MeshFlowLauncher.cpp src/app/MeshFlowLauncher.h src/meshflow/MeshFlowIpc.h src/services/BatchMode.h)
 target_link_libraries(${PROJECT_NAME} PRIVATE PixFlowEditor)
+add_executable(VectorClipboardTests tests/VectorClipboardTests.cpp src/services/VectorClipboard.cpp)
+target_include_directories(VectorClipboardTests PRIVATE src)
+target_link_libraries(VectorClipboardTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg)
 add_executable(ComfyWorkflowRunner tools/ComfyWorkflowRunner.cpp
     ${COMFY_PROVIDER_SOURCES} src/services/ImageEditorPlan.cpp src/services/ImageExecutionService.cpp src/services/GenerationQueue.cpp src/services/GenerationQueue.h
     src/canvas/CanvasEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}

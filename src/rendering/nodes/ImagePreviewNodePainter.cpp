@@ -29,8 +29,16 @@ void paintImageViewer(const NodePaintContext& context) {
     p.drawText(layout.heading,Qt::AlignLeft|Qt::AlignVCenter,UI::I18n::text(node.getProperty("viewer_ocr_text","").empty()?"Original prompt":"Recognized text"));
     p.setPen(Qt::NoPen);
     const int hoveredControl=node.getHoveredEditorControl();
-    if(hoveredControl==9101||hoveredControl==9102||hoveredControl==9104){
-        p.setBrush(UI::Theme::color(40,76,96));p.drawRoundedRect(hoveredControl==9101?layout.copy:hoveredControl==9102?layout.toggle:layout.ocr,4,4);
+    if(hoveredControl==9101||hoveredControl==9102||hoveredControl==9104||hoveredControl==9105){
+        p.setBrush(UI::Theme::color(40,76,96));p.drawRoundedRect(hoveredControl==9101?layout.copy:hoveredControl==9102?layout.toggle:hoveredControl==9105?layout.vector:layout.ocr,4,4);
+    }
+    if(!layout.vector.isEmpty()) { // copy vector: a curve with its two anchor points
+        const QPointF c=layout.vector.center();
+        p.save();p.setPen(QPen(UI::Theme::color(180,205,230),1.4,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
+        QPainterPath curve;curve.moveTo(c+QPointF(-6,4));curve.cubicTo(c+QPointF(-3,-8),c+QPointF(3,8),c+QPointF(6,-4));p.drawPath(curve);
+        p.setBrush(UI::Theme::color(180,205,230));p.setPen(Qt::NoPen);
+        p.drawRect(QRectF(c.x()-8,c.y()+2.5,3.2,3.2));p.drawRect(QRectF(c.x()+4.8,c.y()-5.7,3.2,3.2));
+        p.restore();
     }
     p.setPen(UI::Theme::color(180,205,230));
     {   // Image to text: a "T" inside scan corners; dots while the model is working.

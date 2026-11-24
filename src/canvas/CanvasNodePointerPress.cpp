@@ -26,6 +26,13 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
         }
         if(layout.ocr.contains(localX,localY)){imageToTextForViewer(hitNode);return true;}
+        if(!layout.vector.isEmpty()&&layout.vector.contains(localX,localY)){
+            QString error;
+            if(Services::VectorClipboard::copySvgFile(QString::fromStdString(hitNode->getImagePathA()),&error))
+                emit statusMessageChanged(tr("Vector copied: paste it into Photoshop with Ctrl+V and choose Shape Layer"));
+            else emit statusMessageChanged(tr("Copy vector: ")+error);
+            return true;
+        }
         if(layout.copy.contains(localX,localY)){
             QApplication::clipboard()->setText(Canvas::CanvasTextController::fieldText(*hitNode,"viewer_prompt"));return true;
         }

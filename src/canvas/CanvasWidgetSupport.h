@@ -4,6 +4,7 @@
 #include "../app/PromptLibraryDialog.h"
 #include "../services/FrameExport.h"
 #include "../services/BatchMode.h"
+#include "../services/VectorClipboard.h"
 #include "ChatNodeLayout.h"
 #ifndef NOMINMAX
 #define NOMINMAX
