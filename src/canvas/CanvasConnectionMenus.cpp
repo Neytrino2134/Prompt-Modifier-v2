@@ -384,7 +384,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
         quickOptions = {
             {"&1. ", "⚡ AI Image Editor", "Shift+I", Canvas::NodeKind::ImageEditor},
             {"&2. ", "Image Input", "I", Canvas::NodeKind::ImageInput},
-            {"&3. ", "🔍 Image Analyzer", "Shift+A", Canvas::NodeKind::ImageAnalyzer},
+            {"&3. ", "🔍 Image Analyzer", "", Canvas::NodeKind::ImageAnalyzer},
             {"&4. ", "🗂️ Batch Prepare (3D)", "Shift+B", Canvas::NodeKind::BatchPrepare},
             {"&5. ", "🧊 3D Generation", "Shift+T", Canvas::NodeKind::ThreeDGenerator},
             {"&6. ", "🎞️ Image Sequence Generator", "", Canvas::NodeKind::ImageSequenceGenerator},
@@ -550,7 +550,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
             auto text=action->text();text.replace(symbols,"\\1");action->setText(text);
             const QHash<QString,QString> shortcuts={
                 {"AI Image Editor","Shift+I"},{"Image Input","I"},{"Image Output","O"},
-                {"Image Analyzer","Shift+A"},{"Batch Prepare","Shift+B"},{"3D Generation","Shift+T"},
+                {"Icon Converter","Shift+C"},{"Batch Prepare","Shift+B"},{"3D Generation","Shift+T"},
                 {"3D Viewer","Shift+D"},{"Prompt Processor","P"},{"Prompt Analyzer","A"},
                 {"Prompt Sanitizer","Ctrl+Alt+S"},{"Translator","L"},{"AI Chat","G"},
                 {"Prompt Sequence Editor","Shift+Q"},{"ComfyUI Workflow","Shift+U"},{"Data Reader","Shift+R"},

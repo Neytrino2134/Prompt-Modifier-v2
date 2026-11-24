@@ -283,14 +283,14 @@ void CanvasWidget::registerShortcuts() {
         keyPressEvent(&event);
         setProperty("shortcutBypass", false);
     });
-    registry.add("canvas.imageAnalyzer", "Холст", "Image Analyzer", {QKeySequence("Shift+A")}, this, [this] {
+    registry.add("canvas.imageAnalyzer", "Холст", "Quick Search Nodes", {QKeySequence("Shift+A")}, this, [this] {
         setProperty("shortcutBypass", true);
         QKeyEvent event(QEvent::KeyPress, QKeySequence("Shift+A")[0].key(),
                         QKeySequence("Shift+A")[0].keyboardModifiers());
         keyPressEvent(&event);
         setProperty("shortcutBypass", false);
     });
-    registry.add("canvas.character", "Холст", "Character Generator", {QKeySequence("Shift+C")}, this, [this] {
+    registry.add("canvas.character", "Холст", "Icon Converter", {QKeySequence("Shift+C")}, this, [this] {
         setProperty("shortcutBypass", true);
         QKeyEvent event(QEvent::KeyPress, QKeySequence("Shift+C")[0].key(),
                         QKeySequence("Shift+C")[0].keyboardModifiers());

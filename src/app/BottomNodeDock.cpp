@@ -523,7 +523,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // 4. PROCESSING Group
     auto* imgEdBtn = createNodeBtn(IconType::Camera, "Image Editor", Canvas::NodeKind::ImageEditor, "Image Inpainting & Brush Editor", "Shift+I");
-    auto* cropBtn = createNodeBtn(IconType::CropPen, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Deep image analysis & prompt extraction", "Shift+A");
+    auto* cropBtn = createNodeBtn(IconType::CropPen, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Deep image analysis & prompt extraction", "");
     auto* promptProcBtn = createNodeBtn(IconType::Stack, "Prompt Processor", Canvas::NodeKind::PromptProcessor, "Enhance & process prompt", "P");
     auto* promptAnaBtn = createNodeBtn(IconType::LetterA, "Prompt Analyzer", Canvas::NodeKind::PromptAnalyzer, "Token & sentiment analysis", "");
     auto* promptSanBtn = createNodeBtn(IconType::LetterA, "Prompt Sanitizer", Canvas::NodeKind::PromptSanitizer, "Policy & safety prompt sanitizer", "Ctrl+Alt+S");
@@ -533,7 +533,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // 5. CHARACTER Group
     auto* charCardBtn = createNodeBtn(IconType::LetterA, "Character Card", Canvas::NodeKind::CharacterCard, "Define character traits & appearance", "Ctrl+Shift+C");
     auto* charAnaBtn = createNodeBtn(IconType::MoreDots, "Character Analyzer", Canvas::NodeKind::CharacterAnalyzer, "Extract traits & consistency features", "Ctrl+Shift+A");
-    auto* charGenBtn = createNodeBtn(IconType::User, "Character Generator", Canvas::NodeKind::CharacterGenerator, "Generate consistent characters", "Shift+C");
+    auto* charGenBtn = createNodeBtn(IconType::User, "Character Generator", Canvas::NodeKind::CharacterGenerator, "Generate consistent characters", "");
     auto* poseBtn = createNodeBtn(IconType::Camera, "Pose Creator", Canvas::NodeKind::PoseCreator, "Pose and skeleton generator", "Shift+K");
     addGroupWithSeparator(DockGroupType::Character, "Character", {charCardBtn, charAnaBtn, charGenBtn, poseBtn}, mainLayout);
 
@@ -545,7 +545,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // 7. AI TOOLS Group
     auto* geminiBtn = createNodeBtn(IconType::LetterA, "AI Chat", Canvas::NodeKind::GeminiChat, "Conversational AI assistant (Google and OpenAI)", "G");
-    auto* imgAnaBtn = createNodeBtn(IconType::Camera, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Vision AI & OCR Analysis", "Shift+A");
+    auto* imgAnaBtn = createNodeBtn(IconType::Camera, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Vision AI & OCR Analysis", "");
     auto* transBtn = createNodeBtn(IconType::MoreDots, "Translator", Canvas::NodeKind::Translator, "Translate & localize prompts", "L");
     auto* comfyBtn = createNodeBtn(IconType::Stack, "ComfyUI", Canvas::NodeKind::ComfyWorkflow, "ComfyUI Workflow Runner & Inspector", "Shift+U");
     addGroupWithSeparator(DockGroupType::AiTools, "AI Tools", {geminiBtn, imgAnaBtn, transBtn, comfyBtn}, mainLayout);

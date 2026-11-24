@@ -44,12 +44,12 @@ bool CanvasWidget::handleCreationKeys(QKeyEvent *event, int key, const Canvas::P
             spawnNode(Canvas::NodeKind::ImageEditor, cursorWorld);
             return true;
         }
-        if (key == Qt::Key_A) {
-            spawnNode(Canvas::NodeKind::ImageAnalyzer, cursorWorld);
+        if (key == Qt::Key_A) { // Shift+A opens the node search (Image Analyzer stays in the dock and the search)
+            emit quickSearchRequested(mapToGlobal(m_lastMousePos), cursorWorld);
             return true;
         }
-        if (key == Qt::Key_C) {
-            spawnNode(Canvas::NodeKind::CharacterGenerator, cursorWorld);
+        if (key == Qt::Key_C) { // Shift+C: Icon Converter (Character Generator stays in the dock and the search)
+            spawnNode(Canvas::NodeKind::IconConverter, cursorWorld);
             return true;
         }
         if (key == Qt::Key_R) {
