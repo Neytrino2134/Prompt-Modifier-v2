@@ -262,9 +262,11 @@ QWidget* MarketplacePage::createFormatsBox() {
     m_formats->setFocusPolicy(Qt::NoFocus);
     m_formats->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     m_formats->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);
-    m_formats->setFixedHeight(m_formats->horizontalHeader()->sizeHint().height()+int(Market::formatSlots().size())*28+4);
+    // Rows fit the Replace on Fab buttons.
+    constexpr int rowHeight=38;
+    m_formats->setFixedHeight(m_formats->horizontalHeader()->sizeHint().height()+int(Market::formatSlots().size())*rowHeight+4);
     for(int r=0;r<m_formats->rowCount();++r) {
-        m_formats->setRowHeight(r,28);
+        m_formats->setRowHeight(r,rowHeight);
         for(int c=0;c<5;++c)m_formats->setItem(r,c,new QTableWidgetItem);
         const QString format=Market::formatSlots().at(r).fabName;
         m_formats->item(r,0)->setText(format);
@@ -276,7 +278,8 @@ QWidget* MarketplacePage::createFormatsBox() {
         connect(replace,&QPushButton::clicked,this,[this,format]{replaceFormatFile(format);});
         m_formats->setCellWidget(r,5,replace);
     }
-    m_formats->horizontalHeader()->setSectionResizeMode(5,QHeaderView::ResizeToContents);
+    m_formats->horizontalHeader()->setSectionResizeMode(5,QHeaderView::Fixed);
+    if(auto* first=m_formats->cellWidget(0,5))m_formats->setColumnWidth(5,first->sizeHint().width()+24);
     layout->addWidget(m_formats);
     auto* note=new QLabel("Replace on Fab uploads the format's ZIP from Output in place of the file on the open listing (Fab's Replace file). "
                           "The side panel must stay open until Fab lists the new file.",box);
@@ -387,7 +390,13 @@ void MarketplacePage::updateFormats() {
         QStringList zips;
         for(const auto& z:f.value("archives").toArray())zips<<z.toString();
         const int expected=f.value("expected_archives").toInt();
-        set(2,zips.isEmpty()?QStringLiteral("missing"):zips.join(", "),zips.size()>=expected?kGood:(zips.isEmpty()?kBad:kWarn));
+        if(zips.isEmpty()) {
+            // A renamed copy (e.g. ..._UE_Project_5_8.zip) is not the standard name but can still be uploaded.
+            QStringList renamed;
+            for(const auto& path:Market::formatArchives(packRoot(),name))renamed<<QFileInfo(path).fileName();
+            set(2,renamed.isEmpty()?QStringLiteral("missing"):renamed.join(", "),renamed.isEmpty()?kBad:kWarn,
+                renamed.isEmpty()?QString():QStringLiteral("Not the standard Package Builder name; Replace on Fab can still upload it."));
+        } else set(2,zips.join(", "),zips.size()>=expected?kGood:kWarn);
         if(!connected)set(3,"—",kMuted,"Check the connection first");
         else set(3,withData.contains(name)?QStringLiteral("has data"):QStringLiteral("no data"),withData.contains(name)?kGood:kWarn);
         if(auto* replace=m_formats->cellWidget(r,5)) {

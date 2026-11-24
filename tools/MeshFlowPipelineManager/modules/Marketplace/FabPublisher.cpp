@@ -405,12 +405,19 @@ ToolResult replaceFileTool(const QJsonObject& args,ToolContext& context) {
     BridgeClient client(BridgeConfig::load());
     QString error;
     if(!connectBridge(client,context,&error))return ToolResult::failure(error);
-    if(const auto problem=checkEditor(client);!problem.isEmpty())return ToolResult::failure(problem);
+    if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    // The panel forgets its last page check whenever the tab reloads: read the open tab now.
+    const auto read=client.execute(QStringLiteral("fab_get_page_state"),{},context.cancelFlag,&error,60000);
+    if(!error.isEmpty())return ToolResult::failure(error);
+    const auto page=read.value("result").toObject().value("page").toObject();
+    if(!isListingEditor(page.value("path").toString()))
+        return ToolResult::failure(QStringLiteral("No Fab listing editor is open in the active Chrome tab (page: %1).")
+                                       .arg(page.value("path").toString().isEmpty()?QStringLiteral("unknown"):page.value("path").toString()));
     QJsonObject arguments{{"format",format},{"path",QDir::toNativeSeparators(file.absoluteFilePath())}};
     const QString version=args.value("version_title").toString().trimmed();
     if(!version.isEmpty())arguments.insert("versionTitle",version);
-    context.info(QStringLiteral("Replacing the %1 file of \"%2\" with %3 (%4). Keep the Fab tab and the side panel open until Fab lists the new file.")
-                     .arg(format,client.status().value("page").toObject().value("title").toString(),file.fileName(),Package::formatBytes(file.size())));
+    context.info(QStringLiteral("Replacing the %1 file of listing %2 with %3 (%4). Keep the Fab tab and the side panel open until Fab lists the new file.")
+                     .arg(format,listingId(page.value("path").toString()).left(8),file.fileName(),Package::formatBytes(file.size())));
     // Upload time depends on the connection: allow an hour.
     const auto outcome=client.execute(QStringLiteral("fab_replace_format_file"),arguments,context.cancelFlag,&error,3600000);
     auto result=outcomeResult(QStringLiteral("fab_replace_format_file"),outcome,error,context);
