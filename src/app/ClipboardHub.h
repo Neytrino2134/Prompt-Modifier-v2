@@ -3,6 +3,7 @@
 #include <QJsonObject>
 #include <QHash>
 #include <QIcon>
+#include <QPersistentModelIndex>
 #include <functional>
 class QSlider;class QTreeWidget;class QTreeWidgetItem;class QLineEdit;class QComboBox;class QPlainTextEdit;class QLabel;class QPushButton;class QSplitter;class QTabWidget;
 namespace Services {class ClipboardHistory;}
@@ -21,7 +22,7 @@ protected:
     bool eventFilter(QObject* watched,QEvent* event) override;
 private:
     Services::ClipboardHistory* m_history;
-    QTreeWidget* m_list;QLineEdit* m_search;QComboBox *m_type,*m_group;QPlainTextEdit* m_text;QLabel *m_image,*m_status;QPushButton* m_more;int m_limit=100;
+    QTreeWidget* m_list{};QLineEdit* m_search;QComboBox *m_type,*m_group;QPlainTextEdit* m_text;QLabel *m_image,*m_status;QPushButton* m_more;int m_limit=100;
     QWidget *m_detail{},*m_actions{},*m_filterBar{};QSplitter* m_split{};QPushButton* m_compactToggle{};QPushButton* m_pinToggle{};QPushButton* m_settingsToggle{};
     QWidget* m_retentionPanel{};QSlider *m_retentionCount{},*m_retentionDays{};
     bool m_settingsOpen=false;
@@ -38,5 +39,9 @@ private:
     void showRowActions(QTreeWidgetItem* item);QTreeWidgetItem* m_actionItem{};int m_actionColumn{2};
     QHash<QString,QIcon> m_thumbs;bool m_loaded=false;QWidget* m_loading{};
     void refresh();void preview();QJsonObject selected() const;
+    // Dragging rows out of the list: each entry travels as a ready file (PNG / TXT / URL)
+    // to the canvas, browsers and Explorer. Copy only, the history storage is never moved.
+    QPoint m_dragStart;QPersistentModelIndex m_dragIndex;
+    void startEntryDrag();QString dragFile(const QJsonObject& entry) const;
 };
 }

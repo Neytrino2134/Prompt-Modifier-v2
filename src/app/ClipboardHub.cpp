@@ -42,6 +42,10 @@
 #include "../clipboardhub/PasteAsFileMenu.h"
 #include <QCheckBox>
 #include <QProcess>
+#include <QDrag>
+#include <QMimeData>
+#include <QRegularExpression>
+#include <QUrl>
 #ifdef _WIN32
 #include <windows.h>
 #include <shlobj.h>
@@ -307,6 +311,16 @@ Qt::Edges ClipboardHub::edgesAt(const QPoint& global) const {
 }
 bool ClipboardHub::eventFilter(QObject* watched,QEvent* event){
     const auto type=event->type();
+    if(m_list&&watched==m_list->viewport()) {
+        const auto* mouse=static_cast<QMouseEvent*>(event);
+        if(type==QEvent::MouseButtonPress&&mouse->button()==Qt::LeftButton) {
+            m_dragStart=mouse->position().toPoint();m_dragIndex=m_list->indexAt(m_dragStart);
+        } else if(type==QEvent::MouseMove&&(mouse->buttons()&Qt::LeftButton)&&m_dragIndex.isValid()
+            &&(mouse->position().toPoint()-m_dragStart).manhattanLength()>=QApplication::startDragDistance()) {
+            startEntryDrag();
+            return true;
+        } else if(type==QEvent::MouseButtonRelease)m_dragIndex=QPersistentModelIndex();
+    }
     if((type==QEvent::MouseMove||type==QEvent::MouseButtonPress) && isVisible()){
         auto* widget=qobject_cast<QWidget*>(watched);
         if(widget && widget->window()==this){
@@ -402,6 +416,51 @@ void ClipboardHub::showRowActions(QTreeWidgetItem* item) {
     auto* remove=button(IconType::TrashCan,"clipboardEntryDelete","Удалить запись");Design::role(remove,"danger");
     connect(remove,&QPushButton::clicked,this,[this,id]{QTimer::singleShot(0,this,[this,id]{m_history->remove({id});});});
     m_list->setItemWidget(item,2,row);m_actionItem=item;
+}
+QString ClipboardHub::dragFile(const QJsonObject& entry) const {
+    const auto id=entry["id"].toString();if(id.isEmpty())return {};
+    QDir root(QDir::temp().filePath("PromptModifier2/ClipboardDrag"));
+    // Leftovers of earlier drags: drop targets copy the file during the drop, a day is plenty.
+    for(const auto& old:root.entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot))
+        if(old.lastModified().secsTo(QDateTime::currentDateTime())>86400)QDir(old.absoluteFilePath()).removeRecursively();
+    // One folder per entry keeps the readable name unique.
+    if(!root.mkpath(id))return {};const QDir dir(root.filePath(id));
+    const auto time=QDateTime::fromString(entry["timestamp"].toString(),Qt::ISODateWithMs).toLocalTime();
+    const auto base="Clipboard "+(time.isValid()?time:QDateTime::currentDateTime()).toString("yyyy-MM-dd HH-mm-ss");
+    if(entry["type"]=="image") {
+        const auto source=m_history->filePath(entry);if(!QFileInfo::exists(source))return {};
+        const auto target=dir.filePath(base+"."+(QFileInfo(source).suffix().isEmpty()?QString("png"):QFileInfo(source).suffix().toLower()));
+        if(!QFileInfo::exists(target)&&!QFile::copy(source,target))return {};
+        return target;
+    }
+    const auto text=entry["text"].toString();if(text.isEmpty())return {};
+    // A lone link becomes an Internet shortcut, like "Вставить как файл" in Explorer.
+    const auto trimmed=text.trimmed();const QUrl url(trimmed,QUrl::StrictMode);const auto scheme=url.scheme().toLower();
+    const bool link=!trimmed.contains(QRegularExpression("\\s"))&&url.isValid()&&!url.host().isEmpty()&&(scheme=="http"||scheme=="https"||scheme=="ftp");
+    const auto target=dir.filePath(base+(link?".url":".txt"));
+    QSaveFile file(target);if(!file.open(QIODevice::WriteOnly))return {};
+    file.write(link?"[InternetShortcut]\r\nURL="+url.toEncoded()+"\r\n":text.toUtf8());
+    return file.commit()?target:QString();
+}
+void ClipboardHub::startEntryDrag() {
+    auto* pressed=m_list->itemFromIndex(m_dragIndex.sibling(m_dragIndex.row(),0));m_dragIndex=QPersistentModelIndex();
+    if(!pressed||pressed->data(0,Qt::UserRole).toString().isEmpty())return;
+    // Pressed on a selected row: carry the whole selection, otherwise just that row.
+    QSet<QString> ids;if(pressed->isSelected())for(auto* item:m_list->selectedItems())ids<<item->data(0,Qt::UserRole).toString();
+    ids<<pressed->data(0,Qt::UserRole).toString();ids.remove(QString());
+    QList<QUrl> urls;QStringList texts;
+    for(const auto& value:m_history->entries()) {
+        const auto entry=value.toObject();if(!ids.contains(entry["id"].toString()))continue;
+        const auto path=dragFile(entry);if(!path.isEmpty())urls<<QUrl::fromLocalFile(path);
+        if(entry["type"]=="text")texts<<entry["text"].toString();
+    }
+    if(urls.isEmpty()){m_status->setText("Не удалось подготовить файл для перетаскивания");return;}
+    auto* mime=new QMimeData;mime->setUrls(urls);
+    // Text fields (browsers, editors) take the text itself; Explorer and the canvas take the files.
+    if(!texts.isEmpty())mime->setText(texts.join("\n"));
+    auto* drag=new QDrag(m_list);drag->setMimeData(mime);
+    const auto icon=pressed->icon(m_compact?0:1);if(!icon.isNull())drag->setPixmap(icon.pixmap(m_list->iconSize()));
+    drag->exec(Qt::CopyAction,Qt::CopyAction);
 }
 QJsonObject ClipboardHub::selected() const {auto* item=m_list->currentItem();if(!item)return {};const auto id=item->data(0,Qt::UserRole).toString();for(const auto& value:m_history->entries())if(value.toObject()["id"]==id)return value.toObject();return {};}
 void ClipboardHub::refresh() {
