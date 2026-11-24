@@ -9,6 +9,7 @@
 #include "app/Localization.h"
 #include "app/LiveImageDropMenu.h"
 #include "app/CatalogDragMime.h"
+#include <QRegularExpression>
 #include <QSettings>
 #include <QTimer>
 
@@ -166,6 +167,30 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
                 files.append(txt);
             }
         }
+    }
+
+    // Plain text (Clipboard HUB rows, text editors) becomes a Text tool frame at the drop point.
+    // Clipboard HUB also attaches the text as a .txt / .url file for Explorer; those files do not count as media.
+    const auto onlyTextFiles=[mimeData]{
+        for(const auto& url:mimeData->urls()) {
+            const auto suffix=QFileInfo(url.toLocalFile()).suffix().toLower();
+            if(!url.isLocalFile()||(suffix!="txt"&&suffix!="md"&&suffix!="url"))return false;
+        }
+        if(mimeData->hasUrls())return true;
+        // A bare web link from elsewhere may point at an image: ImageDrop below still tries to fetch it.
+        const auto trimmed=mimeData->text().trimmed();
+        const bool link=!trimmed.contains(QRegularExpression("\\s"))&&(trimmed.startsWith("http://",Qt::CaseInsensitive)||trimmed.startsWith("https://",Qt::CaseInsensitive));
+        return !mimeData->hasHtml()&&!link;
+    };
+    if(files.isEmpty()&&mimeData->hasText()&&!mimeData->hasImage()&&!mimeData->text().trimmed().isEmpty()&&onlyTextFiles()) {
+        const auto text=mimeData->text();
+        const auto lines=text.split('\n');int longest=0;for(const auto& line:lines)longest=std::max(longest,int(line.size()));
+        const float frameWidth=std::clamp(float(longest)*8.5f+24.f,280.f,640.f);
+        const float frameHeight=std::clamp(float(lines.size())*22.f+24.f,140.f,800.f);
+        const auto at=m_camera.screenToWorld(float(event->position().x()),float(event->position().y()),float(width()),float(height()));
+        createTextFrame(text,Canvas::Rect{at.x,at.y,frameWidth,frameHeight});
+        event->setDropAction(Qt::CopyAction);event->accept();
+        return;
     }
 
     if(files.isEmpty()) {
