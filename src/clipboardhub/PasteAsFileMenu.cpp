@@ -1,6 +1,7 @@
 #include "PasteAsFileMenu.h"
 #include <QDir>
 #include <QFileInfo>
+#include <QStringList>
 #include <string>
 #ifdef _WIN32
 #include <windows.h>
@@ -59,7 +60,42 @@ bool isRegistered(const QString& executable) {
     }
     return true;
 }
+
+bool isPackageInstalled() {
+    // Per-user package repository: one subkey per installed package full name.
+    HKEY key=nullptr;
+    if(RegOpenKeyExW(HKEY_CURRENT_USER,L"Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages",0,KEY_READ,&key)!=ERROR_SUCCESS)return false;
+    const auto prefix=PackageName+"_";
+    bool found=false;
+    wchar_t name[512];
+    for(DWORD index=0;!found;++index) {
+        DWORD length=ARRAYSIZE(name);
+        if(RegEnumKeyExW(key,index,name,&length,nullptr,nullptr,nullptr,nullptr)!=ERROR_SUCCESS)break;
+        found=QString::fromWCharArray(name,int(length)).startsWith(prefix,Qt::CaseInsensitive);
+    }
+    RegCloseKey(key);
+    return found;
+}
 #else
+bool isPackageInstalled(){return false;}
+#endif
+
+namespace {
+QString quoted(QString text) {return "'"+text.replace("'","''")+"'";}
+QStringList powershell(const QString& script) {
+    return {"-NoProfile","-NonInteractive","-Command","$ErrorActionPreference='Stop';"+script};
+}
+}
+QStringList installPackageArguments(const QString& msix,const QString& appDirectory) {
+    // Remove first: the same version with new content cannot be added over itself.
+    return powershell(QStringLiteral("Get-AppxPackage -Name %1 | Remove-AppxPackage; Add-AppxPackage -Path %2 -ExternalLocation %3")
+        .arg(quoted(PackageName),quoted(QDir::toNativeSeparators(msix)),quoted(QDir::toNativeSeparators(appDirectory))));
+}
+QStringList removePackageArguments() {
+    return powershell(QStringLiteral("Get-AppxPackage -Name %1 | Remove-AppxPackage").arg(quoted(PackageName)));
+}
+
+#ifndef _WIN32
 bool registerMenu(const QString&,QString* error){if(error)*error="Explorer integration is Windows-only";return false;}
 bool unregisterMenu(QString*){return true;}
 bool isRegistered(const QString&){return false;}

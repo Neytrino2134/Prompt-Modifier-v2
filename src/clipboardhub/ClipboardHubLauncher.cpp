@@ -25,7 +25,12 @@ int main(int argc,char* argv[]) {
     // Explorer folder menu "Вставить как файл": save the clipboard and exit, PromptModifier2 is not needed.
     const auto arguments=app.arguments();
     const auto paste=arguments.indexOf(ClipboardHubTool::PasteAsFileMenu::ArgumentPasteAsFile);
-    if(paste>=0)return ClipboardHubTool::pasteClipboardAsFile(arguments.value(paste+1));
+    if(paste>=0) {
+        // A drive root from the registry verb ("%V" -> "C:\") arrives as C:" after argv parsing.
+        auto folder=arguments.value(paste+1);
+        if(folder.endsWith('"'))folder.chop(1);
+        return ClipboardHubTool::pasteClipboardAsFile(folder);
+    }
 
     ImageViewerApp::PromptModifierBridgeClient client;
     int exitCode=0;

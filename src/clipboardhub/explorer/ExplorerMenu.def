@@ -1,0 +1,4 @@
+LIBRARY PromptModifierExplorerMenu
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

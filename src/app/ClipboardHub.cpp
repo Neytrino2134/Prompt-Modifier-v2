@@ -41,6 +41,7 @@
 #include "LoadingSpinner.h"
 #include "../clipboardhub/PasteAsFileMenu.h"
 #include <QCheckBox>
+#include <QProcess>
 #ifdef _WIN32
 #include <windows.h>
 #include <shlobj.h>
@@ -148,14 +149,55 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     // Explorer folder menu verb, handled by the small launcher exe next to PromptModifier2.exe.
     const auto pasteLauncher=QDir(QCoreApplication::applicationDirPath()).filePath(ClipboardHubTool::PasteAsFileMenu::LauncherName);
     auto* explorerMenu=new QCheckBox("Пункт «Вставить как файл» в меню папки Проводника",m_retentionPanel);explorerMenu->setObjectName("clipboardExplorerPasteMenu");
-    explorerMenu->setToolTip("Сохраняет буфер обмена в папку готовым файлом: картинка — PNG, текст — TXT, ссылка — URL.\nПункт виден в классическом меню («Показать дополнительные параметры» в Windows 11).");
-    explorerMenu->setEnabled(QFileInfo::exists(pasteLauncher));explorerMenu->setChecked(ClipboardHubTool::PasteAsFileMenu::isRegistered(pasteLauncher));
+    explorerMenu->setToolTip("Сохраняет буфер обмена в папку готовым файлом: картинка — PNG, текст — TXT, ссылка — URL.\nВ Windows 11 пункт ставится пакетом и прячется, когда буфер пуст.");
+    explorerMenu->setEnabled(QFileInfo::exists(pasteLauncher));
+    explorerMenu->setChecked(ClipboardHubTool::PasteAsFileMenu::isRegistered(pasteLauncher)||ClipboardHubTool::PasteAsFileMenu::isPackageInstalled());
     retentionLayout->addWidget(explorerMenu);
     connect(explorerMenu,&QCheckBox::toggled,this,[this,explorerMenu,pasteLauncher](bool on) {
+        namespace Menu=ClipboardHubTool::PasteAsFileMenu;
+        const auto appDir=QFileInfo(pasteLauncher).absolutePath();
+        const auto msix=QDir(appDir).filePath(Menu::PackageFileName);
+        // Package install / removal takes a few seconds in PowerShell; keep the box locked meanwhile.
+        const auto runPowerShell=[this,explorerMenu](const QStringList& arguments,std::function<void(bool,const QString&)> done) {
+            explorerMenu->setEnabled(false);
+            auto* process=new QProcess(this);
+            connect(process,&QProcess::finished,this,[process,explorerMenu,done](int code,QProcess::ExitStatus status) {
+                explorerMenu->setEnabled(true);
+                const auto error=QString::fromLocal8Bit(process->readAllStandardError()).trimmed();
+                process->deleteLater();
+                done(status==QProcess::NormalExit&&code==0,error);
+            });
+            process->start("powershell.exe",arguments);
+        };
+        if(!on) {
+            QString error;
+            if(!Menu::unregisterMenu(&error))m_status->setText(error);
+            if(!Menu::isPackageInstalled()){showToast("Пункт «Вставить как файл» убран из меню Проводника");return;}
+            runPowerShell(Menu::removePackageArguments(),[this](bool ok,const QString& error) {
+                if(ok)showToast("Пункт «Вставить как файл» убран из меню Проводника");
+                else m_status->setText("Не удалось удалить пакет меню Windows 11: "+error);
+            });
+            return;
+        }
         QString error;
-        const bool ok=on?ClipboardHubTool::PasteAsFileMenu::registerMenu(pasteLauncher,&error):ClipboardHubTool::PasteAsFileMenu::unregisterMenu(&error);
-        if(!ok){const QSignalBlocker block(explorerMenu);explorerMenu->setChecked(!on);m_status->setText(error);return;}
-        showToast(on?"Пункт «Вставить как файл» добавлен в меню Проводника":"Пункт «Вставить как файл» убран из меню Проводника");
+        if(!QFileInfo::exists(msix)) {
+            if(!Menu::registerMenu(pasteLauncher,&error)){const QSignalBlocker block(explorerMenu);explorerMenu->setChecked(false);m_status->setText(error);return;}
+            showToast("Пункт «Вставить как файл» добавлен в классическое меню Проводника");
+            return;
+        }
+        runPowerShell(Menu::installPackageArguments(msix,appDir),[this,explorerMenu,pasteLauncher,appDir](bool ok,const QString& installError) {
+            QString error;
+            if(ok) {
+                Menu::unregisterMenu(&error);
+                showToast("Пункт «Вставить как файл» добавлен в меню Проводника Windows 11");
+                return;
+            }
+            // Usually the signing certificate is not trusted yet: keep the classic item meanwhile.
+            if(!Menu::registerMenu(pasteLauncher,&error)){const QSignalBlocker block(explorerMenu);explorerMenu->setChecked(false);}
+            const auto cer=QDir::toNativeSeparators(QDir(appDir).filePath("PromptModifierExplorerMenu.cer"));
+            m_status->setText("Пункт добавлен только в классическое меню (Shift + правый клик). Пакет Windows 11 не установился: "+installError.section('\n',0,1)
+                +"\nЕсли сертификат не доверен, один раз от администратора: Import-Certificate -FilePath \""+cer+"\" -CertStoreLocation Cert:\\LocalMachine\\TrustedPeople");
+        });
     });
     auto* retentionActions=new QHBoxLayout;retentionActions->addStretch();
     auto* applyRetention=new QPushButton("Применить",m_retentionPanel);applyRetention->setObjectName("clipboardRetentionApply");retentionActions->addWidget(applyRetention);
