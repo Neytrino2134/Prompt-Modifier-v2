@@ -372,6 +372,14 @@ private slots:
             if(o.value("format").toString()=="UEFN Source")QCOMPARE(o.value("report").toString(),QStringLiteral("Pack_01_Desert_Rocks_ProjectInfoUEFN.json"));
             if(o.value("format").toString()=="Blender")QCOMPARE(o.value("archives").toArray().size(),2);
         }
+        // Replace on Fab: the format's archives, renamed copies included, nothing of other formats.
+        writeFile(out+"/Pack_01_Desert_Rocks_UE_Project_5_8.zip","zip");
+        const auto ue=formatArchives(pack,"Unreal Engine");
+        QCOMPARE(ue.size(),2);
+        for(const auto& path:ue)QVERIFY(QFileInfo(path).fileName().contains("_UE_Project"));
+        QCOMPARE(formatArchives(pack,"UEFN Source").size(),1);
+        QCOMPARE(formatArchives(pack,"Blender").size(),2);
+        QVERIFY(formatArchives(pack,"Unknown").isEmpty());
         QCOMPARE(listingId("/portal/listings/9a0d81b2-594a-477d-9621-bf8199e9436c/edit"),QStringLiteral("9a0d81b2-594a-477d-9621-bf8199e9436c"));
         QVERIFY(isListingEditor("/portal/listings/9a0d81b2-594a-477d-9621-bf8199e9436c"));
         QVERIFY(!isListingEditor("/portal/listings"));

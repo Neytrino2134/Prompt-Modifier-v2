@@ -120,6 +120,23 @@ QJsonObject inspectOutput(const QString& packRoot) {
     return data;
 }
 
+QStringList formatArchives(const QString& packRoot,const QString& format) {
+    const QString output=outputFolder(packRoot);
+    QStringList found;
+    if(output.isEmpty() || !QFileInfo(output).isDir())return found;
+    for(const auto& slot:formatSlots()) {
+        if(slot.fabName!=format)continue;
+        // "_UE_Project.zip" also matches renamed copies such as Pack_01_X_UE_Project_5_8.zip.
+        for(const auto& info:QDir(output).entryInfoList({"*.zip"},QDir::Files,QDir::Time)) {
+            for(const auto& suffix:slot.zipSuffixes) {
+                const QString stem=suffix.chopped(4);
+                if(info.fileName().contains(stem,Qt::CaseInsensitive) && !found.contains(info.absoluteFilePath()))found<<info.absoluteFilePath();
+            }
+        }
+    }
+    return found;
+}
+
 bool isListingEditor(const QString& path) {return !listingId(path).isEmpty();}
 QString listingId(const QString& path) {
     static const QRegularExpression editor(QStringLiteral(R"(^/portal/listings/([0-9a-fA-F-]{8,})(/|$))"));
@@ -377,6 +394,32 @@ ToolResult fillListingTool(const QJsonObject& args,ToolContext& context) {
     return outcomeResult(QStringLiteral("fab_fill_all"),outcome,error,context);
 }
 
+ToolResult replaceFileTool(const QJsonObject& args,ToolContext& context) {
+    const QString format=args.value("format").toString();
+    bool known=false;
+    for(const auto& slot:formatSlots())known=known || slot.fabName==format;
+    if(!known)return ToolResult::failure(QStringLiteral("Unknown Fab format \"%1\".").arg(format));
+    const QFileInfo file(clean(args.value("file").toString()));
+    if(!file.isFile() || file.suffix().compare("zip",Qt::CaseInsensitive)!=0)
+        return ToolResult::failure(QStringLiteral("Not a .zip file: %1").arg(QDir::toNativeSeparators(file.absoluteFilePath())));
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(const auto problem=checkEditor(client);!problem.isEmpty())return ToolResult::failure(problem);
+    QJsonObject arguments{{"format",format},{"path",QDir::toNativeSeparators(file.absoluteFilePath())}};
+    const QString version=args.value("version_title").toString().trimmed();
+    if(!version.isEmpty())arguments.insert("versionTitle",version);
+    context.info(QStringLiteral("Replacing the %1 file of \"%2\" with %3 (%4). Keep the Fab tab and the side panel open until Fab lists the new file.")
+                     .arg(format,client.status().value("page").toObject().value("title").toString(),file.fileName(),Package::formatBytes(file.size())));
+    // Upload time depends on the connection: allow an hour.
+    const auto outcome=client.execute(QStringLiteral("fab_replace_format_file"),arguments,context.cancelFlag,&error,3600000);
+    auto result=outcomeResult(QStringLiteral("fab_replace_format_file"),outcome,error,context);
+    result.data.insert("format",format);
+    result.data.insert("file",QDir::toNativeSeparators(file.absoluteFilePath()));
+    result.data.insert("message",outcome.value("result").toObject().value("message").toString());
+    return result;
+}
+
 ToolResult validateTool(const QJsonObject&,ToolContext& context) {
     BridgeClient client(BridgeConfig::load());
     QString error;
@@ -445,6 +488,21 @@ void registerTools(ToolRegistry& registry) {
     listing.inputSchema={{"type","object"},{"properties",QJsonObject{{"replace_tags",boolProperty("Remove the listing's current tags first (default: add)")}}}};
     listing.requiresConfirmation=true;
     registry.registerTool(listing,fillListingTool);
+
+    ToolDescriptor replace;
+    replace.id="market.replace_format_file";
+    replace.module="marketplace";
+    replace.title="Replace Format File on Fab";
+    replace.description="Uploads a local .zip in place of the file of one Included format of the open Fab listing (Fab's Replace file), "
+                        "e.g. the rebuilt Unreal Engine project. Finishes when Fab lists the new file name."+bridgeNote;
+    replace.inputSchema={{"type","object"},{"properties",QJsonObject{
+        {"format",QJsonObject{{"type","string"},{"description","Fab format: Unreal Engine, UEFN Source, Blender, FBX, GLB or ZBrush"}}},
+        {"file",stringProperty("Absolute path of the .zip, usually in <pack>/Output")},
+        {"version_title",stringProperty("Unreal Engine only: Version Title of the project version, needed when the listing has several")}}},
+        {"required",QJsonArray{"format","file"}}};
+    replace.pathArguments={"file"};
+    replace.requiresConfirmation=true;
+    registry.registerTool(replace,replaceFileTool);
 
     ToolDescriptor validate;
     validate.id="market.validate_listing";

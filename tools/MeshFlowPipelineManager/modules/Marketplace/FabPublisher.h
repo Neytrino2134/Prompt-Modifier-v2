@@ -33,6 +33,8 @@ struct FormatSlot {
 const QList<FormatSlot>& formatSlots();
 QString outputFolder(const QString& packRoot);   // <pack>/Output
 
+// The Output archives that belong to one Fab format, newest first (renamed copies included).
+QStringList formatArchives(const QString& packRoot,const QString& format);
 // Local view of <pack>/Output: archives, info JSON per format, media gallery images.
 QJsonObject inspectOutput(const QString& packRoot);
 

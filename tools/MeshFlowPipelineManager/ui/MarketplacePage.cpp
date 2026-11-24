@@ -254,8 +254,8 @@ QWidget* MarketplacePage::createStepsBox() {
 QWidget* MarketplacePage::createFormatsBox() {
     auto* box=new QGroupBox("Included Formats",this);
     auto* layout=new QVBoxLayout(box);
-    m_formats=new QTableWidget(int(Market::formatSlots().size()),5,box);
-    m_formats->setHorizontalHeaderLabels({"Format","Info JSON (Output)","ZIP (Output)","Panel data","Fab result"});
+    m_formats=new QTableWidget(int(Market::formatSlots().size()),6,box);
+    m_formats->setHorizontalHeaderLabels({"Format","Info JSON (Output)","ZIP (Output)","Panel data","Fab result","Fab file"});
     m_formats->verticalHeader()->hide();
     m_formats->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_formats->setSelectionMode(QAbstractItemView::NoSelection);
@@ -266,9 +266,23 @@ QWidget* MarketplacePage::createFormatsBox() {
     for(int r=0;r<m_formats->rowCount();++r) {
         m_formats->setRowHeight(r,28);
         for(int c=0;c<5;++c)m_formats->setItem(r,c,new QTableWidgetItem);
-        m_formats->item(r,0)->setText(Market::formatSlots().at(r).fabName);
+        const QString format=Market::formatSlots().at(r).fabName;
+        m_formats->item(r,0)->setText(format);
+        // Uploads the Output archive in place of the format's file on Fab ("Replace file").
+        auto* replace=new QPushButton("Replace on Fab",m_formats);
+        replace->setObjectName(QStringLiteral("replace_%1").arg(r));
+        replace->setAccessibleName(QStringLiteral("Replace %1 file on Fab").arg(format));
+        replace->setCursor(Qt::PointingHandCursor);
+        connect(replace,&QPushButton::clicked,this,[this,format]{replaceFormatFile(format);});
+        m_formats->setCellWidget(r,5,replace);
     }
+    m_formats->horizontalHeader()->setSectionResizeMode(5,QHeaderView::ResizeToContents);
     layout->addWidget(m_formats);
+    auto* note=new QLabel("Replace on Fab uploads the format's ZIP from Output in place of the file on the open listing (Fab's Replace file). "
+                          "The side panel must stay open until Fab lists the new file.",box);
+    note->setObjectName("cardText");
+    note->setWordWrap(true);
+    layout->addWidget(note);
     return box;
 }
 
@@ -376,8 +390,21 @@ void MarketplacePage::updateFormats() {
         set(2,zips.isEmpty()?QStringLiteral("missing"):zips.join(", "),zips.size()>=expected?kGood:(zips.isEmpty()?kBad:kWarn));
         if(!connected)set(3,"—",kMuted,"Check the connection first");
         else set(3,withData.contains(name)?QStringLiteral("has data"):QStringLiteral("no data"),withData.contains(name)?kGood:kWarn);
+        if(auto* replace=m_formats->cellWidget(r,5)) {
+            const auto file=m_fileResults.value(name).toObject();
+            const auto archives=Market::formatArchives(packRoot(),name);
+            QString tip=archives.size()==1?QStringLiteral("Uploads %1 in place of the %2 file on Fab.").arg(QFileInfo(archives.first()).fileName(),name)
+                       :archives.isEmpty()?QStringLiteral("No ZIP for %1 in Output: choose one when you click.").arg(name)
+                                          :QStringLiteral("%1 ZIPs match %2 in Output: choose one when you click.").arg(archives.size()).arg(name);
+            if(!file.isEmpty())tip+=QStringLiteral("\n\nLast run: %1").arg(file.value("text").toString());
+            replace->setToolTip(tip);
+            replace->setStyleSheet(file.isEmpty()?QString():QStringLiteral("color:%1").arg(QLatin1String(file.value("ok").toBool()?kGood:kBad)));
+        }
+        const auto file=m_fileResults.value(name).toObject();
         const auto fill=m_fillResults.value(name).toObject();
-        if(fill.isEmpty())set(4,"—",kMuted,"Not filled in this session");
+        if(!file.isEmpty())set(4,file.value("ok").toBool()?QStringLiteral("file replaced"):QStringLiteral("file not replaced"),
+                               file.value("ok").toBool()?kGood:kBad,file.value("text").toString());
+        else if(fill.isEmpty())set(4,"—",kMuted,"Not filled in this session");
         else {
             const auto issues=fill.value("issues").toArray();
             QStringList lines;
@@ -528,6 +555,65 @@ void MarketplacePage::runNext() {
     });
 }
 
+void MarketplacePage::replaceFormatFile(const QString& format) {
+    if(isBusy())return;
+    QStringList candidates=Market::formatArchives(packRoot(),format);
+    QString file;
+    if(candidates.size()==1) {
+        const QFileInfo info(candidates.first());
+        QMessageBox box(this);
+        box.setWindowTitle("Replace on Fab");
+        box.setIcon(QMessageBox::Question);
+        box.setText(QStringLiteral("Upload %1 (%2, %3) in place of the %4 file of the Fab listing open in Chrome?\n\n"
+                                   "Fab keeps the old file until the new one is uploaded. Nothing is submitted for review.")
+                        .arg(info.fileName(),Package::formatBytes(info.size()),info.lastModified().toString("yyyy-MM-dd HH:mm"),format));
+        auto* yes=box.addButton("Upload",QMessageBox::AcceptRole);
+        auto* other=box.addButton("Choose Another File…",QMessageBox::ActionRole);
+        box.addButton(QMessageBox::Cancel);
+        box.exec();
+        if(box.clickedButton()==yes)file=info.absoluteFilePath();
+        else if(box.clickedButton()!=other)return;
+    }
+    if(file.isEmpty()) {
+        const QString start=candidates.isEmpty()?Market::outputFolder(packRoot()):QFileInfo(candidates.first()).absolutePath();
+        file=QFileDialog::getOpenFileName(this,QStringLiteral("ZIP that replaces the %1 file on Fab").arg(format),start,"ZIP archives (*.zip)");
+        if(file.isEmpty())return;
+        if(QMessageBox::question(this,"Replace on Fab",QStringLiteral("Upload %1 (%2) in place of the %3 file of the Fab listing open in Chrome?")
+                                     .arg(QFileInfo(file).fileName(),Package::formatBytes(QFileInfo(file).size()),format))!=QMessageBox::Yes)return;
+    }
+    // A listing with several Unreal project versions makes the tool fail with the version names;
+    // agents pass version_title then.
+    const QJsonObject args{{"format",format},{"file",file}};
+    m_fileResults.remove(format);
+    const QString title=QStringLiteral("Replace %1 file").arg(format);
+    m_current->setText(title+QStringLiteral("…"));
+    setChip(m_chip,title+QStringLiteral("…"),ChipState::Busy);
+    appendLog(LogLevel::Info,QStringLiteral("%1: %2").arg(title,QDir::toNativeSeparators(file)));
+    // The UI confirmed above; the dispatcher's confirmation gate is for agent callers.
+    m_call=m_dispatcher.invokeAsync("market.replace_format_file",args,Caller::Ui);
+    setBusy(true);
+    connect(m_call,&ToolCall::logMessage,this,&MarketplacePage::appendLog);
+    connect(m_call,&ToolCall::finished,this,[this,format,title](const ToolResult& result){
+        m_call=nullptr;
+        if(result.cancelled) {
+            appendLog(LogLevel::Warning,title+": cancelled. Check the file in Fab: an upload that had started may still finish there.");
+            setChip(m_chip,"Cancelled",ChipState::Warning);
+            m_fileResults.insert(format,QJsonObject{{"ok",false},{"text","cancelled"}});
+        } else if(!result.ok) {
+            appendLog(LogLevel::Error,result.error);
+            setChip(m_chip,"Failed",ChipState::Error);
+            m_fileResults.insert(format,QJsonObject{{"ok",false},{"text",result.error}});
+        } else {
+            appendLog(LogLevel::Info,title+": done.");
+            setChip(m_chip,"Done",ChipState::Ready);
+            m_fileResults.insert(format,QJsonObject{{"ok",true},{"text",result.data.value("message").toString()}});
+        }
+        m_current->setText(result.ok?QStringLiteral("Finished"):QStringLiteral("Stopped"));
+        updateFormats();
+        setBusy(false);
+    });
+}
+
 void MarketplacePage::startBridge() {
     const auto config=Market::BridgeConfig::load();
     if(!QFileInfo(QDir(config.extensionDir).filePath("bridge/server.ts")).isFile()) {
@@ -586,6 +672,7 @@ void MarketplacePage::setBusy(bool busy) {
     m_reportMode->setEnabled(!busy);
     m_cancel->setEnabled(busy);
     m_startBridge->setEnabled(!busy);
+    for(int r=0;r<m_formats->rowCount();++r)if(auto* w=m_formats->cellWidget(r,5))w->setEnabled(!busy);
     m_progress->setRange(0,busy?0:1);   // indeterminate while a step runs
     m_progress->setValue(0);
 }

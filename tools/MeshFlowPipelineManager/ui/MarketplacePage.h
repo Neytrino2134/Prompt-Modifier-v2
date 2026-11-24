@@ -46,6 +46,7 @@ private:
     void runNext();
     bool confirmPageChange(const QStringList& steps);
     void startBridge();
+    void replaceFormatFile(const QString& format);   // "Replace on Fab" of one formats row
     void showInstructions();
     void showStatus(const QJsonObject& info,const QString& error);
     void updateFormats();
@@ -58,6 +59,7 @@ private:
     QJsonObject m_inventory;   // market.inspect_output
     QJsonObject m_status;      // market.bridge_status data
     QJsonObject m_fillResults; // format -> {updated, issues}
+    QJsonObject m_fileResults; // format -> {ok, text} of Replace on Fab
 
     QLabel* m_chip=nullptr;
     QLineEdit* m_pack=nullptr;
