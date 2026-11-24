@@ -1,4 +1,4 @@
-#include "IconEncoder.h"
+﻿#include "IconEncoder.h"
 #include <QBuffer>
 #include <QHash>
 #include <cmath>
@@ -45,7 +45,67 @@ QImage unsharp(const QImage& input, float amount) {
 // Pixel-art reduction: every target pixel looks at its block of source pixels and takes
 // a real colour from it (the dominant cluster, biased towards colours that stand out
 // from the block average so thin strokes survive) instead of blending. Alpha is binary.
-QImage pixelReduce(const QImage& source, int width, int height) {
+double colorDistance(double r1, double g1, double b1, double r2, double g2, double b2) {
+    return std::sqrt((r1 - r2) * (r1 - r2) + (g1 - g2) * (g1 - g2) + (b1 - b2) * (b1 - b2));
+}
+
+// Removes one-pixel bumps and dents on straight edges and stray colour outliers (level >= 2).
+// One-pixel lines and gaps are kept: a bump needs a supporting edge at least three pixels wide.
+void smoothPixels(QImage& image, int level) {
+    const int w = image.width(), h = image.height();
+    for (int pass = 0; pass < level; ++pass) {
+        const QImage src = image;
+        const auto px = [&](int x, int y) -> QRgb {
+            if (x < 0 || y < 0 || x >= w || y >= h) return 0;
+            return reinterpret_cast<const QRgb*>(src.constScanLine(y))[x];
+        };
+        const auto on = [&](int x, int y) { return qAlpha(px(x, y)) >= 128; };
+        for (int y = 0; y < h; ++y) {
+            auto* dst = reinterpret_cast<QRgb*>(image.scanLine(y));
+            for (int x = 0; x < w; ++x) {
+                const int dxs[4] = {0, 0, 1, -1}, dys[4] = {-1, 1, 0, 0};
+                QRgb adj[4];
+                int count = 0, side = -1;
+                for (int k = 0; k < 4; ++k)
+                    if (on(x + dxs[k], y + dys[k])) { adj[count++] = px(x + dxs[k], y + dys[k]); side = k; }
+                if (!on(x, y)) {
+                    if (count >= 3) {   // dent: fill with the neighbours' average
+                        int r = 0, g = 0, b = 0;
+                        for (int k = 0; k < count; ++k) { r += qRed(adj[k]); g += qGreen(adj[k]); b += qBlue(adj[k]); }
+                        dst[x] = qRgba(r / count, g / count, b / count, 255);
+                    }
+                    continue;
+                }
+                if (count == 1) {       // bump: the supporting neighbour has opaque pixels on both sides of it
+                    const int sx = x + dxs[side], sy = y + dys[side];
+                    const bool wide = dxs[side] == 0 ? on(sx - 1, sy) && on(sx + 1, sy) : on(sx, sy - 1) && on(sx, sy + 1);
+                    if (wide) { dst[x] = 0; continue; }
+                }
+                if (level >= 2 && count >= 3) {   // colour outlier among three similar neighbours
+                    double bestMean[3] = {0, 0, 0};
+                    int bestGroup = 0;
+                    for (int i = 0; i < count; ++i) {
+                        double r = 0, g = 0, b = 0;
+                        int group = 0;
+                        for (int j = 0; j < count; ++j)
+                            if (colorDistance(qRed(adj[i]), qGreen(adj[i]), qBlue(adj[i]), qRed(adj[j]), qGreen(adj[j]), qBlue(adj[j])) < 40) {
+                                r += qRed(adj[j]); g += qGreen(adj[j]); b += qBlue(adj[j]); ++group;
+                            }
+                        if (group > bestGroup) { bestGroup = group; bestMean[0] = r / group; bestMean[1] = g / group; bestMean[2] = b / group; }
+                    }
+                    const QRgb self = px(x, y);
+                    if (bestGroup >= 3 && colorDistance(qRed(self), qGreen(self), qBlue(self), bestMean[0], bestMean[1], bestMean[2]) > 60)
+                        dst[x] = qRgba(int(bestMean[0] + 0.5), int(bestMean[1] + 0.5), int(bestMean[2] + 0.5), 255);
+                }
+            }
+        }
+    }
+}
+
+QImage pixelReduce(const QImage& source, int width, int height, const ReduceOptions& options) {
+    const double coverage = std::clamp(options.threshold, 1, 100) / 100.0;
+    const bool hasMain = options.mainColor.isValid();
+    const double mainWeight = std::clamp(options.priority, 0, 100) / 100.0 * 6.0;
     const QImage src = source.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     QImage out(width, height, QImage::Format_ARGB32_Premultiplied);
     out.fill(Qt::transparent);
@@ -72,13 +132,17 @@ QImage pixelReduce(const QImage& source, int width, int height) {
                     bucket.r += qRed(p) * w; bucket.g += qGreen(p) * w; bucket.b += qBlue(p) * w; bucket.w += w;
                 }
             }
-            if (mw <= 0 || alphaSum < 127.5 * total) continue; // mostly transparent: stays transparent
+            if (mw <= 0 || alphaSum < coverage * 255.0 * total) continue; // not filled enough: stays transparent
             mr /= mw; mg /= mw; mb /= mw;
             double best = -1, br = 0, bg = 0, bb = 0;
             for (const Bucket& bucket : std::as_const(buckets)) {
                 const double r = bucket.r / bucket.w, g = bucket.g / bucket.w, b = bucket.b / bucket.w;
                 const double dist = std::sqrt((r - mr) * (r - mr) + (g - mg) * (g - mg) + (b - mb) * (b - mb)) / 441.0;
-                const double score = bucket.w * (1.0 + 2.0 * dist);
+                double score = bucket.w * (1.0 + 2.0 * dist);
+                if (hasMain) {   // colours adj the chosen main colour get priority
+                    const double adj = std::max(0.0, 1.0 - colorDistance(r, g, b, options.mainColor.red(), options.mainColor.green(), options.mainColor.blue()) / 110.0);
+                    score *= 1.0 + mainWeight * adj;
+                }
                 if (score > best) { best = score; br = r; bg = g; bb = b; }
             }
             // Average the pixels close to the winner so gradients inside a stroke stay clean.
@@ -129,7 +193,7 @@ QByteArray bmpEntry(const QImage& image) {
 }
 }
 
-QImage renderSize(const QImage& source, int size, bool sharpen) {
+QImage renderSize(const QImage& source, int size, bool sharpen, const ReduceOptions& options) {
     QImage canvas(size, size, QImage::Format_ARGB32_Premultiplied);
     canvas.fill(Qt::transparent);
     if (source.isNull())
@@ -139,7 +203,8 @@ QImage renderSize(const QImage& source, int size, bool sharpen) {
     if (sharpen && size <= 48 && longSide > size) {
         const double fit = double(size) / longSide;
         current = pixelReduce(current, std::max(1, int(std::lround(current.width() * fit))),
-                              std::max(1, int(std::lround(current.height() * fit))));
+                              std::max(1, int(std::lround(current.height() * fit))), options);
+        if (options.smoothing > 0) smoothPixels(current, std::min(options.smoothing, 3));
     } else if (longSide != size) {
         while (std::max(current.width(), current.height()) >= size * 2)
             current = current.scaled(std::max(1, current.width() / 2), std::max(1, current.height() / 2),

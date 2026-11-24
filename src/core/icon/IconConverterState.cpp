@@ -40,6 +40,37 @@ bool IconConverterState::sharpen(const Canvas::NodeEntity& node) {
 void IconConverterState::setSharpen(Canvas::NodeEntity& node, bool value) {
     node.setProperty("icon_sharpen", value ? "1" : "0");
 }
+ReduceOptions IconConverterState::reduceOptions(const Canvas::NodeEntity& node) {
+    ReduceOptions options;
+    const QString color = QString::fromStdString(node.getProperty("icon_main_color", ""));
+    if (!color.isEmpty()) options.mainColor = QColor(color);
+    options.priority = std::clamp(QString::fromStdString(node.getProperty("icon_priority", "60")).toInt(), 0, 100);
+    options.threshold = std::clamp(QString::fromStdString(node.getProperty("icon_threshold", "50")).toInt(), 1, 100);
+    options.smoothing = std::clamp(QString::fromStdString(node.getProperty("icon_smooth", "1")).toInt(), 0, 3);
+    return options;
+}
+void IconConverterState::setReduceOptions(Canvas::NodeEntity& node, const ReduceOptions& options) {
+    node.setProperty("icon_main_color", options.mainColor.isValid() ? options.mainColor.name().toStdString() : std::string());
+    node.setProperty("icon_priority", std::to_string(options.priority));
+    node.setProperty("icon_threshold", std::to_string(options.threshold));
+    node.setProperty("icon_smooth", std::to_string(options.smoothing));
+}
+QImage IconConverterState::conversionSource(const Canvas::NodeEntity& node, int size) {
+    QList<QImage> pool;
+    for (int s : Sizes) {
+        if (s == size) continue;
+        const QString path = slotPath(node, s);
+        if (const QImage image(path); !path.isEmpty() && !image.isNull()) pool << image;
+    }
+    for (const auto& path : connected(node))
+        if (const QImage image(path); !image.isNull() && !(image.width() == size && image.height() == size)) pool << image;
+    if (const QString source = sourcePath(node); !source.isEmpty())
+        if (const QImage image(source); !image.isNull()) pool << image;
+    if (pool.isEmpty()) return {};
+    std::sort(pool.begin(), pool.end(), [](const QImage& a, const QImage& b) { return longSide(a) < longSide(b); });
+    const auto fit = std::find_if(pool.cbegin(), pool.cend(), [size](const QImage& image) { return longSide(image) >= size; });
+    return fit != pool.cend() ? *fit : pool.last();
+}
 QString IconConverterState::name(const Canvas::NodeEntity& node) {
     return QString::fromStdString(node.getProperty("icon_name", "")).trimmed();
 }
@@ -94,6 +125,7 @@ QMap<int, IconConverterState::Slot> IconConverterState::resolve(const Canvas::No
     std::sort(pool.begin(), pool.end(), [](const QImage& a, const QImage& b) { return longSide(a) < longSide(b); });
 
     const bool sharpen = IconConverterState::sharpen(node);
+    const ReduceOptions reduce = reduceOptions(node);
     for (int size : Sizes) {
         Slot slot;
         if (manual.contains(size)) {
@@ -104,7 +136,7 @@ QMap<int, IconConverterState::Slot> IconConverterState::resolve(const Canvas::No
             slot.custom = true;
         } else if (!pool.isEmpty()) {
             const auto fit = std::find_if(pool.cbegin(), pool.cend(), [size](const QImage& image) { return longSide(image) >= size; });
-            slot.image = renderSize(fit != pool.cend() ? *fit : pool.last(), size, sharpen);
+            slot.image = renderSize(fit != pool.cend() ? *fit : pool.last(), size, sharpen, reduce);
         }
         if (!slot.image.isNull())
             result.insert(size, slot);
@@ -121,7 +153,7 @@ QMap<int, IconConverterState::Slot> IconConverterState::resolveCached(const Canv
     const auto stamp = [](const QString& path) {
         return path.isEmpty() ? QString() : path + "|" + QString::number(QFileInfo(path).lastModified().toMSecsSinceEpoch());
     };
-    QStringList parts{sharpen(node) ? "1" : "0", stamp(sourcePath(node))};
+    QStringList parts{sharpen(node) ? "1" : "0", reduceOptions(node).key(), stamp(sourcePath(node))};
     for (int size : Sizes)
         parts << stamp(slotPath(node, size));
     for (const auto& path : connected(node))

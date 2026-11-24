@@ -2,6 +2,10 @@
 #include <QDialog>
 #include <QImage>
 #include <QMap>
+#include "core/icon/IconEncoder.h"
+
+class QFrame;
+class QHBoxLayout;
 
 class QLabel;
 class QLineEdit;
@@ -19,6 +23,11 @@ class IconPixelEditor final : public QDialog {
 public:
     IconPixelEditor(int size, const QImage& initial, QWidget* parent);
     QImage result() const;
+    // Shows the conversion panel (main colour, priority, threshold, smoothing) for re-reducing `source`
+    // to this size. Only meaningful for sizes up to 48 px; otherwise the call does nothing.
+    void setConversion(const QImage& source, const Core::Icon::ReduceOptions& options);
+    bool hasConversion() const { return !m_source.isNull(); }
+    Core::Icon::ReduceOptions options() const { return m_options; }
 protected:
     void showEvent(QShowEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
@@ -29,7 +38,21 @@ private:
     void loadFile(const QString& path);
     void refreshPreview();
     void setColor(const QColor& color);
+    void reconvert();
+    void syncConversionControls();
     int m_size;
+    QImage m_source;
+    Core::Icon::ReduceOptions m_options;
+    QFrame* m_convPanel = nullptr;
+    QLabel* m_sourceView = nullptr;
+    QPushButton* m_mainSwatch = nullptr;
+    QSlider* m_prioritySlider = nullptr;
+    QSlider* m_thresholdSlider = nullptr;
+    QSlider* m_smoothSlider = nullptr;
+    QLabel* m_priorityValue = nullptr;
+    QLabel* m_thresholdValue = nullptr;
+    QLabel* m_smoothValue = nullptr;
+    QHBoxLayout* m_rowLayout = nullptr;
     IconPixelCanvas* m_canvas = nullptr;
     QLabel* m_preview = nullptr;
     QLabel* m_status = nullptr;

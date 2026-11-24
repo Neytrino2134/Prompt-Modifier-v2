@@ -1,5 +1,6 @@
 #pragma once
 #include <QByteArray>
+#include <QColor>
 #include <QImage>
 #include <QMap>
 #include <QString>
@@ -9,10 +10,22 @@ namespace Core::Icon {
 // Sizes written to every icon: Explorer, taskbar, title bars and high-DPI scaling.
 inline const QVector<int> Sizes{16, 24, 32, 48, 64, 128, 256};
 
+// Tuning of the pixel-art reduction used for sizes up to 48 px.
+struct ReduceOptions {
+    QColor mainColor;     // invalid = none: the icon's main colour, preferred when a block holds several colours
+    int priority = 60;    // 0-100: how strongly the main colour wins
+    int threshold = 50;   // 1-100 %: how much of a block must be filled for the pixel to be opaque
+    int smoothing = 1;    // 0-3: removes bumps, dents and stray pixels on flat areas
+    QString key() const {
+        return QString("%1/%2/%3/%4").arg(mainColor.isValid() ? mainColor.name() : QString("-")).arg(priority).arg(threshold).arg(smoothing);
+    }
+    bool operator==(const ReduceOptions& o) const { return key() == o.key(); }
+};
+
 // Fits `source` into a transparent size x size square. Large reductions are done in
-// halving steps so small sizes keep detail; `sharpen` adds a light unsharp mask for
-// sizes up to 48 px, where plain resampling looks soft.
-QImage renderSize(const QImage& source, int size, bool sharpen);
+// halving steps so small sizes keep detail; `sharpen` makes sizes up to 48 px use the
+// pixel-art reduction (real block colours, binary alpha) tuned by `options`.
+QImage renderSize(const QImage& source, int size, bool sharpen, const ReduceOptions& options = ReduceOptions());
 
 // Writes one directory entry per image: 32-bit BMP data below 256 px (accepted by
 // every Windows loader and the resource compiler) and PNG data at 256 px.

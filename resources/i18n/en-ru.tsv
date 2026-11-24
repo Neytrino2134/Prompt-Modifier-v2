@@ -2168,3 +2168,16 @@ Hide mode icons	Скрыть иконки режимов
 Icon name	Имя иконки
 Copy vector (paste into Photoshop as a shape)	Копировать вектор (вставка в Photoshop как фигура)
 Vector copied: paste it into Photoshop with Ctrl+V and choose Shape Layer	Вектор скопирован: вставьте в Photoshop по Ctrl+V и выберите Shape Layer
+CONVERSION	КОНВЕРТАЦИЯ
+Click the picture to pick the main color	Нажмите на картинку, чтобы выбрать основной цвет
+Main color	Основной цвет
+None	Нет
+auto	авто
+off	выкл
+Main color priority	Приоритет основного цвета
+Threshold	Порог
+Smoothing	Сглаживание
+How strongly pixels take the main color when a block holds several colors	Насколько сильно пиксели берут основной цвет, если в блоке несколько цветов
+How much of a block must be filled for the pixel to be opaque	Какая часть блока должна быть заполнена, чтобы пиксель стал непрозрачным
+Removes bumps, dents and stray pixels on flat areas	Убирает выступы, впадины и одиночные пиксели на ровных областях
+Applies to every generated size up to 48 px when you press Apply. Re-converting replaces pencil edits of this size (Ctrl+Z restores them).	Применяется ко всем генерируемым размерам до 48 px после нажатия Apply. Переконвертация заменяет правки карандашом в этом размере (Ctrl+Z вернёт их).

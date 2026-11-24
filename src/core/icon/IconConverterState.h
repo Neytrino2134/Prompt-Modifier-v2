@@ -21,6 +21,11 @@ struct IconConverterState {
     static QStringList connected(const Canvas::NodeEntity& node);
     static bool sharpen(const Canvas::NodeEntity& node);
     static void setSharpen(Canvas::NodeEntity& node, bool value);
+    // Pixel-art reduction settings (icon_main_color, icon_priority, icon_threshold, icon_smooth).
+    static ReduceOptions reduceOptions(const Canvas::NodeEntity& node);
+    static void setReduceOptions(Canvas::NodeEntity& node, const ReduceOptions& options);
+    // The image a generated `size` would be reduced from (ignores that size's own explicit image); null if none.
+    static QImage conversionSource(const Canvas::NodeEntity& node, int size);
     // Icon name (property icon_name): taken from a dropped file, editable by hand; the .ico is saved under it.
     static QString name(const Canvas::NodeEntity& node);
     static void setName(Canvas::NodeEntity& node, const QString& name);

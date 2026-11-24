@@ -61,6 +61,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE PixFlowEditor)
 add_executable(VectorClipboardTests tests/VectorClipboardTests.cpp src/services/VectorClipboard.cpp)
 target_include_directories(VectorClipboardTests PRIVATE src)
 target_link_libraries(VectorClipboardTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg)
+add_executable(IconReduceTool tests/IconReduceTool.cpp src/core/icon/IconEncoder.cpp)
+target_include_directories(IconReduceTool PRIVATE src)
+target_link_libraries(IconReduceTool PRIVATE Qt6::Core Qt6::Gui)
 add_executable(ComfyWorkflowRunner tools/ComfyWorkflowRunner.cpp
     ${COMFY_PROVIDER_SOURCES} src/services/ImageEditorPlan.cpp src/services/ImageExecutionService.cpp src/services/GenerationQueue.cpp src/services/GenerationQueue.h
     src/canvas/CanvasEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
