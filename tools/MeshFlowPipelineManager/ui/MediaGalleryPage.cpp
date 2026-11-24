@@ -124,6 +124,9 @@ QWidget* MediaGalleryPage::createPackBox() {
     m_browse=actionButton("Browse…","folder",box);
     connect(m_browse,&QPushButton::clicked,this,&MediaGalleryPage::choosePack);
     grid->addWidget(m_browse,0,2);
+    // The pack folder is the pipeline Source in the window header; this page only follows it.
+    m_pack->hide();
+    m_browse->hide();
     auto* refresh=actionButton("Refresh","reload",box);
     connect(refresh,&QPushButton::clicked,this,[this]{m_gridFolder.clear();this->refresh();});
     grid->addWidget(refresh,0,3);
@@ -388,9 +391,7 @@ void MediaGalleryPage::setPack(const QString& root) {
     refresh();
 }
 void MediaGalleryPage::choosePack() {
-    const QString start=packRoot().isEmpty()?QDir::homePath():packRoot();
-    const auto dir=QFileDialog::getExistingDirectory(this,"Choose the finished asset pack",start);
-    if(!dir.isEmpty())setPack(dir);
+    emit packFolderRequested();
 }
 void MediaGalleryPage::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);

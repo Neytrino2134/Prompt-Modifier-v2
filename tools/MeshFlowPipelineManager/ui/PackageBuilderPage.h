@@ -27,6 +27,8 @@ public:
     void saveSettings() const;
     bool isBusy() const {return !m_call.isNull();}
     void cancelRunning();
+    // Follows the pipeline Source folder from the window header (scans it when it changed).
+    void setSourceRoot(const QString& root);
 signals:
     void grantedFoldersChanged();
     // The project root the user chose here (Browse or typed); Media Gallery follows it.

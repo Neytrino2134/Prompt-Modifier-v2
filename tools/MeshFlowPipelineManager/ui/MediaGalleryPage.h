@@ -29,6 +29,8 @@ public slots:
     void refresh();
 signals:
     void settingsRequested();
+    // A step needs a pack but the pipeline Source folder is empty or missing.
+    void packFolderRequested();
 protected:
     void showEvent(QShowEvent* event) override;
 private:

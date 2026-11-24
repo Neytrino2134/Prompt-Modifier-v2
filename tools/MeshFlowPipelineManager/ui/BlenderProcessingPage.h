@@ -28,6 +28,8 @@ class BlenderProcessingPage final : public QWidget {
 public:
     explicit BlenderProcessingPage(ToolDispatcher& dispatcher,QWidget* parent=nullptr);
     bool isStarting() const;
+    // Follows the pipeline Source folder from the window header.
+    void setSource(const QString& root);
 signals:
     void settingsRequested();
 protected:
@@ -40,7 +42,6 @@ private:
     void setOptions(const Blender::PipelineOptions& options);
     void optionsChanged();
     QWidget* createProductionBox();
-    void chooseSource();
     void sourceChanged();
     void updateCheck();
     void refreshWorker();

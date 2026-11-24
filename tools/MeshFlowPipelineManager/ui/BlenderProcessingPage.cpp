@@ -135,14 +135,11 @@ QWidget* BlenderProcessingPage::createPackBox() {
     grid->setVerticalSpacing(8);
     grid->setColumnStretch(1,1);
 
-    grid->addWidget(new QLabel("Source folder",box),0,0);
+    // The pack folder is the pipeline Source in the window header; this page only follows it,
+    // so its own folder field stays hidden (it still carries the value the checks read).
     m_source=new QLineEdit(box);
-    m_source->setPlaceholderText("Pack folder with the source meshes, e.g. D:\\Work\\3D Stocks\\3D Asset Packs\\!NewPackFixes\\!Test3");
-    m_source->setClearButtonEnabled(true);
+    m_source->hide();
     grid->addWidget(m_source,0,1);
-    auto* browse=new QPushButton(Theme::icon("folder",16),"Browse…",box);
-    browse->setCursor(Qt::PointingHandCursor);
-    grid->addWidget(browse,0,2);
 
     grid->addWidget(new QLabel("Asset name",box),1,0);
     m_asset=new QLineEdit(box);
@@ -173,7 +170,6 @@ QWidget* BlenderProcessingPage::createPackBox() {
     m_start->setMinimumHeight(34);
     grid->addWidget(m_start,5,0,1,3);
 
-    connect(browse,&QPushButton::clicked,this,&BlenderProcessingPage::chooseSource);
     connect(m_source,&QLineEdit::textChanged,this,&BlenderProcessingPage::sourceChanged);
     connect(m_asset,&QLineEdit::textEdited,this,[this]{m_assetEdited=!m_asset->text().trimmed().isEmpty();updateCheck();});
     connect(m_format,&QComboBox::currentTextChanged,this,&BlenderProcessingPage::updateCheck);
@@ -464,11 +460,11 @@ void BlenderProcessingPage::showEvent(QShowEvent* event) {
     updateCheck();
 }
 
-void BlenderProcessingPage::chooseSource() {
-    QString start=m_source->text().trimmed();
-    if(start.isEmpty())start=QSettings().value("blender/last_source").toString();
-    const auto dir=QFileDialog::getExistingDirectory(this,"Choose the pack folder",start);
-    if(!dir.isEmpty())m_source->setText(QDir::toNativeSeparators(dir));
+void BlenderProcessingPage::setSource(const QString& root) {
+    const QString native=QDir::toNativeSeparators(QDir::cleanPath(root.trimmed()));
+    if(root.trimmed().isEmpty() || native==m_source->text())return;
+    m_assetEdited=false;
+    m_source->setText(native);
 }
 void BlenderProcessingPage::sourceChanged() {
     if(!m_assetEdited)m_asset->setText(defaultAssetName(m_source->text().trimmed()));

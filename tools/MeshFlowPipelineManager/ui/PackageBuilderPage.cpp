@@ -88,7 +88,7 @@ PackageBuilderPage::PackageBuilderPage(ToolDispatcher& dispatcher,QWidget* paren
 }
 
 QWidget* PackageBuilderPage::buildSourceBox() {
-    auto* box=new QGroupBox("Source",this);
+    auto* box=new QGroupBox("Scan",this);
     auto* row=new QHBoxLayout(box);
     row->setSpacing(8);
     m_root=new QLineEdit(box);
@@ -101,6 +101,9 @@ QWidget* PackageBuilderPage::buildSourceBox() {
     m_browse=actionButton("Browse…","folder",box);
     connect(m_browse,&QPushButton::clicked,this,&PackageBuilderPage::browseRoot);
     row->addWidget(m_browse);
+    // The project folder is the pipeline Source in the window header; this page only follows it.
+    m_root->hide();
+    m_browse->hide();
     m_scanButton=actionButton("Scan Project","scan",box,"primary");
     connect(m_scanButton,&QPushButton::clicked,this,&PackageBuilderPage::scan);
     row->addWidget(m_scanButton);
@@ -359,6 +362,11 @@ void PackageBuilderPage::setProjectRoot(const QString& root,bool runScan) {
     grantFolders();
     emit projectRootChanged(clean);
     if(runScan)scan();
+}
+void PackageBuilderPage::setSourceRoot(const QString& root) {
+    const QString clean=QDir::cleanPath(root.trimmed());
+    if(clean.isEmpty() || clean.compare(m_scan.projectRoot,Qt::CaseInsensitive)==0)return;
+    setProjectRoot(clean,true);
 }
 void PackageBuilderPage::grantFolders() {
     // The folders the user picked here are the only ones an agent may touch.

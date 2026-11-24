@@ -16,6 +16,7 @@ namespace MeshFlow::Ui {
 class AiAssistantPanel;
 class BlenderProcessingPage;
 class NavigationPanel;
+class PackSourceBar;
 class PackageBuilderPage;
 class MediaGalleryPage;
 class MarketplacePage;
@@ -43,6 +44,8 @@ private:
     void snapToHalf(bool right);
     void cycleWindowSize();
     QWidget* createConnectionsExtra(bool channelListening);
+    void applyPackSource(const QString& root);
+    void onPackSourceChanged(const QString& root);
     void setAiPanelVisible(bool visible);
     void restoreLayout();
     void saveLayout();
@@ -57,6 +60,8 @@ private:
     QWidget* m_titleBar = nullptr;
     QLabel* m_titleSubtitle = nullptr;
     QWidget* m_headerHost = nullptr;
+    PackSourceBar* m_packBar = nullptr;
+    QString m_appliedPack;
     QHash<QString,QWidget*> m_headers;
     QHash<QString,QWidget*> m_panes;
     QToolButton* m_maximizeButton = nullptr;

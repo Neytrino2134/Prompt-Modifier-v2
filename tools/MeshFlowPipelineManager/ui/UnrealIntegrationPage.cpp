@@ -111,6 +111,9 @@ QWidget* UnrealIntegrationPage::createPackBox() {
     m_browse=actionButton("Browse…","folder",box);
     connect(m_browse,&QPushButton::clicked,this,&UnrealIntegrationPage::choosePack);
     grid->addWidget(m_browse,0,2);
+    // The pack folder is the pipeline Source in the window header; this page only follows it.
+    m_pack->hide();
+    m_browse->hide();
     auto* refresh=actionButton("Refresh","reload",box);
     connect(refresh,&QPushButton::clicked,this,[this]{this->refresh();});
     grid->addWidget(refresh,0,3);
@@ -427,8 +430,7 @@ void UnrealIntegrationPage::setPack(const QString& root) {
     refresh();
 }
 void UnrealIntegrationPage::choosePack() {
-    const auto dir=QFileDialog::getExistingDirectory(this,"Choose the asset pack",packRoot().isEmpty()?QDir::homePath():packRoot());
-    if(!dir.isEmpty())setPack(dir);
+    emit packFolderRequested();
 }
 void UnrealIntegrationPage::chooseUefnProject() {
     QString start=m_uefnProject->text().trimmed();

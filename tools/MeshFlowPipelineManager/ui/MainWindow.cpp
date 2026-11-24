@@ -7,6 +7,7 @@
 #include "UnrealIntegrationPage.h"
 #include "MeshFlowTheme.h"
 #include "NavigationPanel.h"
+#include "PackSourceBar.h"
 #include "PackageBuilderPage.h"
 #include "PlaceholderPage.h"
 #include "SettingsPage.h"
@@ -77,6 +78,9 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     auto* headerHostLayout=new QVBoxLayout(m_headerHost);
     headerHostLayout->setContentsMargins(0,0,0,0);
     headerHostLayout->setSpacing(0);
+    // Pinned under the page header on every tab: the one asset pack the whole pipeline works on.
+    m_packBar=new PackSourceBar(m_headerHost);
+    headerHostLayout->addWidget(m_packBar);
     centerLayout->addWidget(m_headerHost);
     m_stack=new QStackedWidget(center);
     centerLayout->addWidget(m_stack,1);
@@ -121,13 +125,10 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_blender=new BlenderProcessingPage(dispatcher,m_stack);
     m_pages.insert("blender",m_blender);
     m_mediaGallery=new MediaGalleryPage(dispatcher,m_stack);
-    connect(m_packageBuilder,&PackageBuilderPage::projectRootChanged,m_mediaGallery,&MediaGalleryPage::followPackageBuilder);
     m_pages.insert("media_gallery",m_mediaGallery);
     m_unreal=new UnrealIntegrationPage(dispatcher,m_stack);
-    connect(m_packageBuilder,&PackageBuilderPage::projectRootChanged,m_unreal,&UnrealIntegrationPage::followPackageBuilder);
     m_pages.insert("unreal",m_unreal);
     m_marketplace=new MarketplacePage(dispatcher,m_stack);
-    connect(m_packageBuilder,&PackageBuilderPage::projectRootChanged,m_marketplace,&MarketplacePage::followPackageBuilder);
     connect(m_marketplace,&MarketplacePage::settingsRequested,this,[this]{showPage("settings");});
     m_pages.insert("marketplace",m_marketplace);
     auto* settings=new SettingsPage(m_stack);
@@ -156,7 +157,7 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
             if(page->layout())page->layout()->removeWidget(header);
             header->setParent(m_headerHost);
             header->hide();
-            m_headerHost->layout()->addWidget(header);
+            static_cast<QVBoxLayout*>(m_headerHost->layout())->insertWidget(0,header); // above the Source bar
             m_headers.insert(it.key(),header);
         }
         auto* pane=makeScrollPane(page,m_stack);
@@ -164,6 +165,21 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
         m_stack->addWidget(pane);
     }
     connect(m_nav,&NavigationPanel::pageRequested,this,&MainWindow::showPage);
+
+    // One Source folder for the whole pipeline. Start from the remembered one (or the one the
+    // pages used before this existed), push it to every stage, and keep them in step afterwards.
+    {
+        QSettings s;
+        QString packRoot=s.value("pipeline/pack_root").toString();
+        if(packRoot.isEmpty())packRoot=s.value("package_builder/project_root").toString();
+        if(packRoot.isEmpty())packRoot=s.value("media_gallery/pack_root").toString();
+        m_packBar->setRootSilently(packRoot);
+        m_appliedPack=m_packBar->root();
+        applyPackSource(m_appliedPack);
+    }
+    connect(m_packBar,&PackSourceBar::rootChanged,this,&MainWindow::onPackSourceChanged);
+    for(auto* page:std::initializer_list<QObject*>{m_mediaGallery,m_unreal,m_marketplace})
+        connect(page,SIGNAL(packFolderRequested()),m_packBar,SLOT(chooseFolder()));
     m_ai->refreshGrantedFolders();
     restoreLayout();
 }
@@ -434,10 +450,35 @@ void MainWindow::showPage(const QString& id) {
     m_current=id;
     m_stack->setCurrentWidget(m_panes.value(id,page));
     if(auto* header=m_headers.value(id))header->show();
-    m_headerHost->setVisible(m_headers.contains(id));
     m_nav->setCurrent(id);
     const auto* module=Pipeline::find(id);
     m_titleSubtitle->setText(module?(module->section.isEmpty()?module->title:module->section+QStringLiteral("  ·  ")+module->title):QString());
+}
+void MainWindow::applyPackSource(const QString& root) {
+    if(root.isEmpty())return;
+    m_blender->setSource(root);
+    m_packageBuilder->setSourceRoot(root);
+    m_mediaGallery->followPackageBuilder(root);
+    m_unreal->followPackageBuilder(root);
+    m_marketplace->followPackageBuilder(root);
+}
+void MainWindow::onPackSourceChanged(const QString& root) {
+    // A stage that is copying, building or filling a listing keeps working on its pack: refuse
+    // the switch and put the previous folder back.
+    QString busy;
+    if(m_packageBuilder->isBusy())busy=QStringLiteral("Package Builder");
+    else if(m_mediaGallery->isBusy())busy=QStringLiteral("Media Gallery");
+    else if(m_unreal->isBusy())busy=QStringLiteral("Unreal Integration");
+    else if(m_marketplace->isBusy())busy=QStringLiteral("Marketplace Publishing");
+    else if(m_blender->isStarting())busy=QStringLiteral("Blender Processing");
+    if(!busy.isEmpty()) {
+        m_packBar->setRootSilently(m_appliedPack);
+        QMessageBox::information(this,"MeshFlow",QStringLiteral("%1 is running. Change the Source folder when it has finished.").arg(busy));
+        return;
+    }
+    m_appliedPack=root;
+    QSettings().setValue("pipeline/pack_root",root);
+    applyPackSource(root);
 }
 void MainWindow::setAiPanelVisible(bool visible) {
     m_ai->setVisible(visible);

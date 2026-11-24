@@ -26,6 +26,9 @@ public:
 public slots:
     void followPackageBuilder(const QString& packRoot);
     void refresh();
+signals:
+    // A step needs a pack but the pipeline Source folder is empty or missing.
+    void packFolderRequested();
 protected:
     void showEvent(QShowEvent* event) override;
 private:
