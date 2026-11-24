@@ -349,7 +349,9 @@ QWidget* MarketplacePage::createUploadBox() {
         m_upload->setCellWidget(r,4,run);
     }
     m_upload->horizontalHeader()->setSectionResizeMode(4,QHeaderView::Fixed);
-    if(auto* first=m_upload->cellWidget(0,4))m_upload->setColumnWidth(4,first->sizeHint().width()+24);
+    int buttonWidth=0;
+    for(int r=0;r<m_upload->rowCount();++r)if(auto* w=m_upload->cellWidget(r,4))buttonWidth=qMax(buttonWidth,w->sizeHint().width());
+    m_upload->setColumnWidth(4,buttonWidth+24);
     m_upload->setFixedHeight(m_upload->horizontalHeader()->sizeHint().height()+m_upload->rowCount()*rowHeight+4);
     layout->addWidget(m_upload);
     auto* note=new QLabel("Each step runs on its own and is recorded in <pack>\\Marketplace\\FabUpload.json, so the upload continues where it "
