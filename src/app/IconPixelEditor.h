@@ -23,6 +23,7 @@ class IconPixelCanvas;
 class IconPixelEditor final : public QDialog {
 public:
     IconPixelEditor(int size, const QImage& initial, QWidget* parent);
+    ~IconPixelEditor() override;
     QImage result() const;
     // Shows the conversion panel (main colour, priority, threshold, smoothing) for re-reducing `source`
     // to this size. Only meaningful for sizes up to 48 px; otherwise the call does nothing.

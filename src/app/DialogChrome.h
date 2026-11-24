@@ -1,4 +1,4 @@
-#include "HeaderAppearance.h"
+﻿#include "HeaderAppearance.h"
 #pragma once
 #include <QDialog>
 #include <QLabel>
@@ -17,8 +17,29 @@
 #include <QPainterPath>
 #include <QRegion>
 #include <QWindow>
+#include <QScreen>
+#include <QTimer>
 
 namespace UI {
+// Maximize/restore that also works when the platform ignores showMaximized() for a frameless dialog:
+// then the dialog is stretched over the screen's available area by hand and restored from its saved geometry.
+inline void toggleMaximize(QDialog* dialog) {
+    if(dialog->isMaximized()) { dialog->showNormal(); return; }
+    if(dialog->property("manualMaximize").toBool()) {
+        dialog->setProperty("manualMaximize",false);
+        dialog->setGeometry(dialog->property("normalGeometry").toRect());
+        return;
+    }
+    const QRect normal=dialog->geometry();
+    dialog->showMaximized();
+    QTimer::singleShot(80,dialog,[dialog,normal] {
+        if(dialog->isMaximized()||!dialog->isVisible()||!dialog->screen()) return;
+        dialog->setProperty("normalGeometry",normal);
+        dialog->setProperty("manualMaximize",true);
+        dialog->setGeometry(dialog->screen()->availableGeometry());
+    });
+}
+}namespace UI {
 class DialogOutline final : public QWidget {
 public:
     explicit DialogOutline(QDialog* dialog):QWidget(dialog),owner(dialog) {
@@ -78,7 +99,7 @@ public:
             row->addWidget(b);connect(b,&QPushButton::clicked,dialog,action);return b;
         };
         button(IconType::WinMinimize,"Minimize",[dialog]{dialog->showMinimized();});
-        button(IconType::WinMaximize,"Maximize / Restore",[dialog]{dialog->isMaximized()?dialog->showNormal():dialog->showMaximized();});
+        button(IconType::WinMaximize,"Maximize / Restore",[dialog]{toggleMaximize(dialog);});
         auto* close=button(IconType::WinClose,"Close",[dialog]{dialog->reject();});
         close->setObjectName("dialogClose");Design::role(close,"danger");
         new HeaderAppearance::Observer(this,[this,badge,title,icon,row] {
@@ -103,7 +124,7 @@ protected:
     }
     void mouseReleaseEvent(QMouseEvent*) override { dragging=false; }
     void mouseDoubleClickEvent(QMouseEvent* e) override {
-        if(e->button()==Qt::LeftButton) owner->isMaximized()?owner->showNormal():owner->showMaximized();
+        if(e->button()==Qt::LeftButton) toggleMaximize(owner);
     }
 private:
     QDialog* owner;

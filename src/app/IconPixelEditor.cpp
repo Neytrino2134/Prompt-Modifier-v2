@@ -22,6 +22,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
+#include <QSettings>
 #include <QShortcut>
 #include <QSlider>
 #include <QSpinBox>
@@ -721,8 +722,31 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     m_canvas->picked = [this](const QColor& color) { setColor(color); };
     m_canvas->changed = [this] { refreshPreview(); };
     if (!initial.isNull()) m_canvas->setImage(initial.size() == QSize(size, size) ? initial : Core::Icon::renderSize(initial, size, true), false);
+    // ---- remembered settings (shared by every icon size and every editor session) ----
+    {
+        QSettings settings("PromptModifier2", "PromptModifierApp");
+        settings.beginGroup("iconEditor");
+        if (const QColor saved(settings.value("color").toString()); saved.isValid()) m_color = saved;
+        if (m_canvas->brushChanged) m_canvas->brushChanged(settings.value("brush", 1).toInt());
+        if (m_canvas->strengthChanged) m_canvas->strengthChanged(std::clamp(settings.value("fingerStrength", m_canvas->smudgeStrength).toInt(), 10, 100));
+        if (auto* slider = blendGroup->findChild<QSlider*>()) slider->setValue(std::clamp(settings.value("fingerBlend", m_canvas->smudgeBlend).toInt(), 0, 100));
+        const int toolId = settings.value("tool", int(Tool::Pencil)).toInt();
+        if (auto* button = m_toolButtons.value(toolId)) button->click();
+        if (settings.value("maximized", false).toBool()) setWindowState(windowState() | Qt::WindowMaximized);
+    }
     setColor(m_color);
     refreshPreview();
+}
+
+IconPixelEditor::~IconPixelEditor() {
+    QSettings settings("PromptModifier2", "PromptModifierApp");
+    settings.beginGroup("iconEditor");
+    settings.setValue("color", m_color.name(QColor::HexArgb));
+    settings.setValue("brush", m_canvas->brush);
+    settings.setValue("fingerStrength", m_canvas->smudgeStrength);
+    settings.setValue("fingerBlend", m_canvas->smudgeBlend);
+    settings.setValue("tool", int(m_canvas->m_altHeld ? m_canvas->m_altPrevious : m_canvas->m_tool));
+    settings.setValue("maximized", isMaximized() || property("manualMaximize").toBool());
 }
 
 QImage IconPixelEditor::result() const { return m_canvas->image(); }
