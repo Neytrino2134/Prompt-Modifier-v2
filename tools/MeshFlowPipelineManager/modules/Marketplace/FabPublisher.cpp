@@ -261,8 +261,8 @@ const QList<UploadStep>& uploadSteps() {
     static const QList<UploadStep> steps={
         {"create",1,"Create listing",{},true},
         {"info",2,"Main information",{},true},
-        {"thumbnail",3,"Thumbnail (01_Thumbnail)",{},false},
-        {"gallery",3,"Media gallery",{},false},
+        {"thumbnail",3,"Thumbnail (01_Thumbnail)",{},true},
+        {"gallery",3,"Media gallery",{},true},
         {"format_ue",4,"Unreal Engine","Unreal Engine",false},
         {"format_blender",4,"Blender","Blender",false},
         {"format_fbx",4,"FBX","FBX",false},
@@ -280,6 +280,23 @@ QString uploadStatePath(const QString& packRoot) {
 QString listingDataPath(const QString& packRoot) {
     const QString root=clean(packRoot);
     return root.isEmpty()?QString():root+QStringLiteral("/Marketplace/FabListing.json");
+}
+// The images of <pack>/MediaGallery/FAB (root only): 01_Thumbnail* is the thumbnail, the other numbered ones the gallery.
+QJsonObject mediaPlan(const QString& packRoot) {
+    const QString folder=clean(packRoot)+QStringLiteral("/MediaGallery/FAB");
+    static const QRegularExpression thumb(QStringLiteral(R"(^01_Thumbnail(?:[_\-. ][^/\\]*)?\.(jpe?g|png)$)"),QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression numbered(QStringLiteral(R"(^(\d+)_.*\.(jpe?g|png)$)"),QRegularExpression::CaseInsensitiveOption);
+    QStringList thumbnails;
+    QList<QPair<int,QString>> gallery;
+    for(const auto& f:QDir(folder).entryInfoList(QDir::Files,QDir::Name)) {
+        if(thumb.match(f.fileName()).hasMatch()) {thumbnails<<f.fileName();continue;}
+        const auto m=numbered.match(f.fileName());
+        if(m.hasMatch() && m.captured(1).toInt()>=2)gallery<<qMakePair(m.captured(1).toInt(),f.fileName());
+    }
+    std::stable_sort(gallery.begin(),gallery.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+    QJsonArray names;
+    for(const auto& g:gallery)names.append(g.second);
+    return {{"folder",QDir::toNativeSeparators(folder)},{"thumbnails",QJsonArray::fromStringList(thumbnails)},{"gallery",names}};
 }
 QJsonObject loadUploadState(const QString& packRoot) {
     QFile file(uploadStatePath(packRoot));
@@ -623,6 +640,38 @@ ToolResult fillInfoTool(const QJsonObject& args,ToolContext& context) {
     return result;
 }
 
+// Stage 3: thumbnail or gallery images of the pack to its listing (it must be open in Chrome).
+ToolResult uploadMediaTool(const QJsonObject& args,ToolContext& context) {
+    const QString pack=clean(args.value("pack_root").toString());
+    const QString kind=args.value("kind").toString();
+    if(kind!=QLatin1String("thumbnail") && kind!=QLatin1String("gallery"))return ToolResult::failure(QStringLiteral("kind must be thumbnail or gallery."));
+    if(pack.isEmpty() || !QFileInfo(pack).isDir())return ToolResult::failure(QStringLiteral("Pack folder not found: %1").arg(pack));
+    const auto plan=mediaPlan(pack);
+    const auto names=plan.value(kind==QLatin1String("thumbnail")?"thumbnails":"gallery").toArray();
+    if(names.isEmpty())return ToolResult::failure(QStringLiteral("No %1 images in %2.").arg(kind,plan.value("folder").toString()));
+    auto state=loadUploadState(pack);
+    const bool again=state.value("steps").toObject().value(kind).toObject().value("status").toString()==QLatin1String("done");
+    // A second gallery upload adds the images again: only on request.
+    if(kind==QLatin1String("gallery") && again && !args.value("force").toBool())
+        return ToolResult::failure(QStringLiteral("The gallery of this listing was already uploaded; delete the images in Fab first, then run it with force."));
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    QString id;
+    if(const auto problem=requirePackListing(client,state,context,&id);!problem.isEmpty())return ToolResult::failure(problem);
+    QJsonObject arguments{{"kind",kind},{"folder",plan.value("folder")}};
+    if(kind==QLatin1String("thumbnail"))arguments.insert("replace",again || args.value("force").toBool());
+    context.info(QStringLiteral("Uploading %1 %2 image(s) from %3 to listing %4").arg(names.size()).arg(kind,plan.value("folder").toString(),id.left(8)));
+    const auto outcome=client.execute(QStringLiteral("fab_upload_media"),arguments,context.cancelFlag,&error,1800000);
+    auto result=outcomeResult(QStringLiteral("fab_upload_media"),outcome,error,context);
+    const QString message=result.ok?outcome.value("result").toObject().value("message").toString(QStringLiteral("%1 image(s)").arg(names.size())):result.error;
+    state=withUploadStep(state,kind,result.ok?QStringLiteral("done"):result.cancelled?QStringLiteral("cancelled"):QStringLiteral("failed"),message);
+    if(!saveUploadState(pack,state,&error))context.warning(error);
+    result.data.insert("files",names);
+    return result;
+}
+
 ToolResult validateTool(const QJsonObject&,ToolContext& context) {
     BridgeClient client(BridgeConfig::load());
     QString error;
@@ -752,6 +801,20 @@ void registerTools(ToolRegistry& registry) {
     info.pathArguments={"pack_root"};
     info.writesFiles=true;info.requiresConfirmation=true;
     registry.registerTool(info,fillInfoTool);
+
+    auto mediaProperties=packProperty;
+    mediaProperties.insert("kind",QJsonObject{{"type","string"},{"enum",QJsonArray{"thumbnail","gallery"}}});
+    mediaProperties.insert("force",boolProperty("Replace the thumbnail / upload the gallery again"));
+    ToolDescriptor media;
+    media.id="market.upload_media";
+    media.module="marketplace";
+    media.title="Upload Listing Images to Fab";
+    media.description="Upload stage 3: thumbnail = <pack>/MediaGallery/FAB/01_Thumbnail*; gallery = the other numbered images there (root only, numeric order). "
+                      "Goes to the pack's listing, which must be open in Chrome."+bridgeNote;
+    media.inputSchema={{"type","object"},{"properties",mediaProperties},{"required",QJsonArray{"pack_root","kind"}}};
+    media.pathArguments={"pack_root"};
+    media.writesFiles=true;media.requiresConfirmation=true;
+    registry.registerTool(media,uploadMediaTool);
 
     ToolDescriptor validate;
     validate.id="market.validate_listing";

@@ -409,6 +409,13 @@ private slots:
         QCOMPARE(listingDataPath(pack),QDir::cleanPath(pack+"/Marketplace/FabListing.json"));
         const auto noData=dispatcher.invokeSync("market.fill_info",{{"pack_root",pack}},Caller::Ui);
         QVERIFY(!noData.ok && noData.error.contains("FabListing.json"));
+        // Stage 3: root images only; 01_Thumbnail* is the thumbnail, the rest in numeric order.
+        for(const auto* name:{"01_Thumbnail_A.jpg","10_Render.jpg","02_Presentation.jpg","notes.txt","Cards/03_Card.jpg"})
+            writeFile(pack+"/MediaGallery/FAB/"+QLatin1String(name),"img");
+        const auto media=mediaPlan(pack);
+        // The pack above already has 01_Thumbnail.jpg: both are found, and the upload then asks for exactly one.
+        QCOMPARE(media.value("thumbnails").toArray(),(QJsonArray{"01_Thumbnail.jpg","01_Thumbnail_A.jpg"}));
+        QCOMPARE(media.value("gallery").toArray(),(QJsonArray{"02_Presentation.jpg","10_Render.jpg"}));
     }
 
     void marketplaceBridgeClient() {

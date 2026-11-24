@@ -431,6 +431,38 @@ void MarketplacePage::runUploadStep(const QString& step) {
         if(box.clickedButton()==edit) {QDesktopServices::openUrl(QUrl::fromLocalFile(data));return;}
         if(box.clickedButton()!=fill)return;
         tool="market.fill_info";title="Filling the main information";doneChip="Main information filled";failChip="Main information not filled";
+    } else if(step==QLatin1String("thumbnail") || step==QLatin1String("gallery")) {
+        if(existing.isEmpty()) {QMessageBox::information(this,"Listing Images","Create the listing first (stage 1).");return;}
+        const bool thumbnail=step==QLatin1String("thumbnail");
+        const auto plan=Market::mediaPlan(packRoot());
+        QStringList names;
+        for(const auto& n:plan.value(thumbnail?"thumbnails":"gallery").toArray())names<<n.toString();
+        if(names.isEmpty() || (thumbnail && names.size()!=1)) {
+            QMessageBox::warning(this,"Listing Images",QStringLiteral("%1\n\n%2").arg(plan.value("folder").toString(),
+                thumbnail?QStringLiteral("Keep exactly one 01_Thumbnail image (JPG/PNG) in the folder root."):QStringLiteral("No numbered gallery images (02_… JPG/PNG) in the folder root.")));
+            return;
+        }
+        const bool done=m_uploadState.value("steps").toObject().value(step).toObject().value("status").toString()==QLatin1String("done");
+        QMessageBox box(this);
+        box.setWindowTitle(thumbnail?"Thumbnail":"Media Gallery");
+        box.setIcon(done?QMessageBox::Warning:QMessageBox::Question);
+        box.setText(thumbnail?QStringLiteral("Upload %1 as the thumbnail of listing %2?").arg(names.first(),existing.left(8))
+                             :QStringLiteral("Add %1 images to the media gallery of listing %2?").arg(names.size()).arg(existing.left(8)));
+        box.setInformativeText(QStringLiteral("From %1 (root only, subfolders are skipped):\n%2%3")
+            .arg(plan.value("folder").toString(),names.mid(0,30).join(QStringLiteral(", ")),
+                 done?(thumbnail?QStringLiteral("\n\nThe thumbnail was uploaded before: it is replaced.")
+                                :QStringLiteral("\n\nThe gallery was uploaded before: these images are added once more. Delete the old ones in Fab first.")):QString()));
+        auto* upload=box.addButton("Upload",QMessageBox::AcceptRole);
+        auto* cancel=box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(done?cancel:upload);
+        box.exec();
+        if(box.clickedButton()!=upload)return;
+        args.insert("kind",step);
+        if(done)args.insert("force",true);
+        tool="market.upload_media";
+        title=thumbnail?QStringLiteral("Uploading the thumbnail"):QStringLiteral("Uploading %1 gallery images").arg(names.size());
+        doneChip=thumbnail?QStringLiteral("Thumbnail uploaded"):QStringLiteral("Gallery uploaded");
+        failChip=thumbnail?QStringLiteral("Thumbnail not uploaded"):QStringLiteral("Gallery not uploaded");
     } else return;   // later stages are added one by one
     m_current->setText(title+QStringLiteral("…"));
     setChip(m_chip,title+QStringLiteral("…"),ChipState::Busy);

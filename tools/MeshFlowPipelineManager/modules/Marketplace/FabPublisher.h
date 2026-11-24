@@ -75,6 +75,8 @@ const QList<UploadStep>& uploadSteps();
 QString uploadStatePath(const QString& packRoot);
 // The listing data of the pack (product manifest of the extension): <pack>/Marketplace/FabListing.json.
 QString listingDataPath(const QString& packRoot);
+// <pack>/MediaGallery/FAB root images: {folder, thumbnails[], gallery[] in numeric order}.
+QJsonObject mediaPlan(const QString& packRoot);
 QJsonObject loadUploadState(const QString& packRoot);
 bool saveUploadState(const QString& packRoot,const QJsonObject& state,QString* error);
 // Returns the state with steps.<step> = {status, message, at}.
