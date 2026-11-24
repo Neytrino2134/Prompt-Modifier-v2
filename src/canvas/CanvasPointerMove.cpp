@@ -1,4 +1,4 @@
-#include "TextInputLayout.h"
+﻿#include "TextInputLayout.h"
 #include "TextFieldScroll.h"
 #include "MediaViewerLayout.h"
 #include "services/MediaPlayback.h"
@@ -46,6 +46,13 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
                                                       static_cast<float>(event->pos().y()), w, h);
 
+    if (const auto smoothId = property("iconSmoothDragNode").toULongLong(); smoothId && (event->buttons() & Qt::LeftButton)) {
+        if (const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(smoothId)))
+            setIconSmoothStrengthFromX(node, worldPos.x - node->getBounds().x);
+        setCursor(Qt::PointingHandCursor);
+        event->accept();
+        return;
+    }
     const auto mediaSlider=property("mediaSliderNode").toULongLong();
     if(const auto id=property("textScrollNode").toULongLong();id&&(event->buttons()&Qt::LeftButton)) {
         auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(id));

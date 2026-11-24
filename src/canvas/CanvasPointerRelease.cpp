@@ -1,4 +1,4 @@
-#include <QScopeGuard>
+﻿#include <QScopeGuard>
 #include <iostream>
 #include "../serialization/SceneSerializer.h"
 #include "CanvasWidgetSupport.h"
@@ -16,6 +16,11 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
         return;
     if (textFrameEditPointer(event, 2))
         return;
+    if (event->button() == Qt::LeftButton && property("iconSmoothDragNode").toULongLong()) {
+        setProperty("iconSmoothDragNode", QVariant());
+        event->accept();
+        return;
+    }
     // Icon Converter: a click on a size frame opens the icon editor now, when the button is released.
     if (event->button() == Qt::LeftButton && property("iconPressNode").toULongLong()) {
         const auto id = property("iconPressNode").toULongLong();

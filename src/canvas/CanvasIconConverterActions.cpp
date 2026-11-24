@@ -97,6 +97,59 @@ void CanvasWidget::saveIconForNode(const std::shared_ptr<Canvas::NodeEntity> &no
     emit statusMessageChanged(tr("Icon saved: ") + path);
 }
 
+void CanvasWidget::setIconSmoothStrengthFromX(const std::shared_ptr<Canvas::NodeEntity> &node, float localX) {
+    const Canvas::IconConverterLayout layout(*node);
+    const QRectF track(layout.smoothSlider.left() + 6, 0, layout.smoothSlider.width() - 12, 0);
+    const double fraction = std::clamp((localX - track.left()) / track.width(), 0.0, 1.0);
+    const int strength = 1 + int(std::lround(fraction * 99.0));
+    if (strength == State::smoothingStrength(*node))
+        return;
+    State::setSmoothingStrength(*node, strength);
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
+}
+
+// Checkable list of icon sizes; the menu stays open while sizes are toggled so several can be picked at once.
+void CanvasWidget::showIconSmoothMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const Canvas::IconConverterLayout &layout) {
+    const auto sizes = Canvas::IconConverterLayout::displaySizes();
+    const QPointF anchorLocal(layout.smoothMenu.left(), layout.smoothMenu.top());
+    const auto screen = m_camera.worldToScreen(node->getBounds().x + float(anchorLocal.x()), node->getBounds().y + float(anchorLocal.y()),
+                                               float(width()), float(height()));
+    const QPoint anchor = mapToGlobal(QPoint(qRound(screen.x), qRound(screen.y)));
+    const auto document = m_documentId;
+    for (;;) {
+        QList<int> selected = State::smoothSizes(*node);
+        GlassMenu menu(this);
+        menu.setTitle(tr("Smooth sizes"));
+        for (int size : sizes) {
+            auto *action = menu.addAction(QString("%1 px").arg(size));
+            action->setCheckable(true);
+            action->setChecked(selected.contains(size));
+            action->setData(size);
+        }
+        menu.addSeparator();
+        auto *all = menu.addAction(tr("All sizes"));
+        all->setData(-1);
+        auto *none = menu.addAction(tr("None"));
+        none->setData(-2);
+        applyGlassSurface(&menu, 10);
+        const QSize hint = menu.sizeHint();
+        auto *chosen = menu.exec(anchor - QPoint(0, hint.height() + 4));
+        if (!chosen || document != m_documentId || m_scene.getEntity(node->getId()) != node)
+            return;
+        const int value = chosen->data().toInt();
+        if (value == -1) selected = QList<int>(Core::Icon::Sizes.begin(), Core::Icon::Sizes.end());
+        else if (value == -2) selected.clear();
+        else if (selected.contains(value)) selected.removeAll(value);
+        else selected << value;
+        State::setSmoothSizes(*node, selected);
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+    }
+}
+
 bool CanvasWidget::handleIconConverterMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY, QMouseEvent *event) {
     refreshIconConverters();
     const Canvas::IconConverterLayout layout(*node);
@@ -135,6 +188,15 @@ bool CanvasWidget::handleIconConverterMousePress(const std::shared_ptr<Canvas::N
         QString error;
         emit statusMessageChanged(State::exportPngs(*node, dir, &error) ? tr("PNG set saved: ") + dir
                                                                          : tr("Icon Converter: ") + error);
+        return true;
+    } else if (layout.smoothSlider.contains(localX, localY)) {
+        finishInNodeTextEdit();
+        setProperty("iconSmoothDragNode", QVariant::fromValue(qulonglong(node->getId())));
+        setIconSmoothStrengthFromX(node, localX);
+        return true;
+    } else if (layout.smoothMenu.contains(localX, localY)) {
+        finishInNodeTextEdit();
+        showIconSmoothMenu(node, layout);
         return true;
     } else if (layout.nameField.contains(localX, localY)) {
         startInNodeTextEdit(node, "icon_name", QPointF(localX, localY));
@@ -198,7 +260,6 @@ void CanvasWidget::openIconPixelEditor(const std::shared_ptr<Canvas::NodeEntity>
     }
     auto *editor = new IconPixelEditor(size, State::resolveCached(*node).value(size).image, this);
     editor->setConversion(State::conversionSource(*node, size), State::reduceOptions(*node));
-    editor->setOutputSmoothing(State::smoothingOn(*node, size), State::smoothingStrength(*node, size));
     editor->setObjectName(name);
     editor->setAttribute(Qt::WA_DeleteOnClose);
     editor->setWindowModality(Qt::NonModal);
@@ -211,7 +272,6 @@ void CanvasWidget::openIconPixelEditor(const std::shared_ptr<Canvas::NodeEntity>
             return;
         }
         State::setSlotPath(*node, size, file);
-        State::setSmoothing(*node, size, editor->outputSmoothingOn(), editor->outputSmoothingStrength());
         if (editor->hasConversion()) State::setReduceOptions(*node, editor->options());
         node->markDirty();
         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());

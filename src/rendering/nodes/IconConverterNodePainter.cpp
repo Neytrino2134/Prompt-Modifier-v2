@@ -177,7 +177,7 @@ void paintIconConverter(const NodePaintContext& context) {
         p.drawText(layout.rightView.adjusted(12, 0, -12, 0), Qt::AlignCenter | Qt::TextWordWrap,
                    UI::I18n::text("Drop images on the sizes to build the icon"));
     } else {
-        const float side = std::min(layout.rightView.width() - 16.0f, layout.rightView.height() * 0.56f);
+        const float side = std::min(layout.rightView.width() - 16.0f, (layout.rightView.height() - 34.0f) * 0.56f);
         const QRectF big(layout.rightView.center().x() - side / 2, layout.rightView.top() + 8.0f, side, side);
         drawChecker(p, big, 8.0f);
         const int largest = resolved.isEmpty() ? 0 : resolved.lastKey();
@@ -215,8 +215,45 @@ void paintIconConverter(const NodePaintContext& context) {
                                               Qt::ElideMiddle, int(layout.rightView.width()) - 16));
     }
 
-    // ---- icon name (the .ico is saved under it) ----
-    p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
+    // ---- output smoothing: menu of sizes + strength slider ----
+    {
+        const QList<int> smoothed = State::smoothSizes(node);
+        const bool active = !smoothed.isEmpty();
+        const QString label = !active ? UI::I18n::text("Smooth: off")
+                              : smoothed.size() == int(sizes.size()) ? UI::I18n::text("Smooth: all")
+                                                                     : UI::I18n::text("Smooth:") + " " + QString::number(smoothed.size()) + " " + UI::I18n::text("sizes");
+        const QRectF menu = layout.smoothMenu;
+        p.setPen(Qt::NoPen);
+        const QColor fill = active ? UI::Theme::violet() : UI::Theme::color(30, 41, 59);
+        const bool menuHover = hovered == Canvas::IconConverterLayout::SmoothMenu;
+        p.setBrush(menuHover ? fill.lighter(125) : fill);
+        p.drawRoundedRect(menu, 5.0, 5.0);
+        p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
+        p.setPen(active ? QColor(Qt::white) : UI::Theme::color(203, 213, 225));
+        p.drawText(menu.adjusted(8, 0, -20, 0), Qt::AlignVCenter | Qt::AlignLeft, p.fontMetrics().elidedText(label, Qt::ElideRight, int(menu.width()) - 28));
+        p.setPen(QPen(active ? QColor(Qt::white) : UI::Theme::color(148, 163, 184), 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        const QPointF c(menu.right() - 11, menu.center().y());
+        p.drawPolyline(QPolygonF() << QPointF(c.x() - 3.5, c.y() - 1.5) << QPointF(c.x(), c.y() + 2.0) << QPointF(c.x() + 3.5, c.y() - 1.5));
+
+        const int strength = State::smoothingStrength(node);
+        const QRectF s = layout.smoothSlider;
+        const QRectF track(s.left() + 6, s.center().y() - 2, s.width() - 12, 4);
+        const double fraction = (strength - 1) / 99.0;
+        const QColor accent = active ? UI::Theme::violet().lighter(135) : UI::Theme::color(71, 85, 105);
+        p.setPen(Qt::NoPen);
+        p.setBrush(UI::Theme::color(51, 65, 85));
+        p.drawRoundedRect(track, 2, 2);
+        p.setBrush(accent);
+        p.drawRoundedRect(QRectF(track.left(), track.top(), track.width() * fraction, track.height()), 2, 2);
+        const bool sliderHover = hovered == Canvas::IconConverterLayout::SmoothSlider;
+        p.setBrush(sliderHover ? QColor(Qt::white) : accent.lighter(sliderHover ? 150 : 115));
+        p.drawEllipse(QPointF(track.left() + track.width() * fraction, track.center().y()), sliderHover ? 6.5 : 5.5, sliderHover ? 6.5 : 5.5);
+        p.setFont(makeNodeFont(7.0f));
+        p.setPen(active ? UI::Theme::color(203, 213, 225) : UI::Theme::color(100, 116, 139));
+        p.drawText(layout.smoothValue, Qt::AlignVCenter | Qt::AlignRight, QString::number(strength) + " %");
+    }
+
+    // ---- icon name (the .ico is saved under it) ----    p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(167, 190, 218));
     p.drawText(QRectF(layout.nameRow.left() + 2, layout.nameRow.top(), 48, layout.nameRow.height()), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text("Name"));
     if (context.textController)

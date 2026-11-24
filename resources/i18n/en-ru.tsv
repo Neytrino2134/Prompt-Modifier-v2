@@ -2196,3 +2196,9 @@ SMOOTHING	СГЛАЖИВАНИЕ
 Smooth the result	Сгладить результат
 Strength	Сила
 Softens the stair steps of this size with a light blend between pixels. The pixels you edit stay untouched; smoothing is applied to the saved icon.	Смягчает ступеньки этого размера лёгким смешиванием между пикселями. Ваши пиксели не меняются, сглаживание применяется к сохранённой иконке.
+Smooth: off	Сглаживание: выкл
+Smooth: all	Сглаживание: все
+Smooth:	Сглаживание:
+sizes	размеров
+Smooth sizes	Сглаживать размеры
+All sizes	Все размеры

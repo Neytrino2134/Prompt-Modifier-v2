@@ -24,10 +24,12 @@ struct IconConverterState {
     // Pixel-art reduction settings (icon_main_color, icon_priority, icon_threshold, icon_smooth).
     static ReduceOptions reduceOptions(const Canvas::NodeEntity& node);
     static void setReduceOptions(Canvas::NodeEntity& node, const ReduceOptions& options);
-    // Per-size output smoothing applied after reduction and manual editing (icon_aa_<size>, icon_aa_strength_<size>).
+    // Output smoothing, applied to the selected sizes on the way out (icon_aa_sizes "16,24,...", icon_aa_strength 1-100).
+    static QList<int> smoothSizes(const Canvas::NodeEntity& node);
+    static void setSmoothSizes(Canvas::NodeEntity& node, const QList<int>& sizes);
     static bool smoothingOn(const Canvas::NodeEntity& node, int size);
-    static int smoothingStrength(const Canvas::NodeEntity& node, int size);
-    static void setSmoothing(Canvas::NodeEntity& node, int size, bool on, int strength);
+    static int smoothingStrength(const Canvas::NodeEntity& node);
+    static void setSmoothingStrength(Canvas::NodeEntity& node, int strength);
     // The image a generated `size` would be reduced from (ignores that size's own explicit image); null if none.
     static QImage conversionSource(const Canvas::NodeEntity& node, int size);
     // Icon name (property icon_name): taken from a dropped file, editable by hand; the .ico is saved under it.

@@ -1,4 +1,4 @@
-#include "TextInputLayout.h"
+﻿#include "TextInputLayout.h"
 #include "PromptProcessorLayout.h"
 #include "TextFieldScroll.h"
 #include "MediaViewerLayout.h"
@@ -366,7 +366,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     const bool control = layout.cellAt(localX, localY) >= 0 || layout.plusButton.contains(localX, localY) ||
                                          layout.minusButton.contains(localX, localY) || layout.convertButton.contains(localX, localY) ||
                                          layout.reset.contains(localX, localY) || layout.saveIco.contains(localX, localY) ||
-                                         layout.savePng.contains(localX, localY);
+                                         layout.savePng.contains(localX, localY) || layout.smoothMenu.contains(localX, localY) ||
+                                         layout.smoothSlider.contains(localX, localY);
                     setCursor(control ? Qt::PointingHandCursor : layout.nameField.contains(localX, localY) ? Qt::IBeamCursor : Qt::ArrowCursor);
                 } else {
                     setCursor(Qt::IBeamCursor);

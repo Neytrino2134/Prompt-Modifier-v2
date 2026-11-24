@@ -34,6 +34,7 @@ class QMenu;
 #include "../commands/CommandHistory.h"
 #include "../debug/PerformanceOverlay.h"
 
+namespace Canvas { struct IconConverterLayout; }
 namespace UI {
 struct BatchPreparePressContext;
 class NodeHostWindow;
@@ -216,6 +217,8 @@ class CanvasWidget : public QWidget {
     bool handleIconConverterMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY, QMouseEvent *event = nullptr);
     void imageToTextForViewer(const std::shared_ptr<Canvas::NodeEntity> &node);
     bool loadIcoIntoNode(const std::shared_ptr<Canvas::NodeEntity> &node, const QString &path);
+    void setIconSmoothStrengthFromX(const std::shared_ptr<Canvas::NodeEntity> &node, float localX);
+    void showIconSmoothMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const Canvas::IconConverterLayout &layout);
     void openIconPixelEditor(const std::shared_ptr<Canvas::NodeEntity> &node, int size);
     void dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEntity> &node, const QStringList &files, QPointF local, bool nameFromFile = true);
     void openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEntity> node);

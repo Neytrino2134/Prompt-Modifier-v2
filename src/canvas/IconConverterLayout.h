@@ -42,6 +42,10 @@ struct IconConverterLayout {
         leftView = QRectF(leftHeader.left(), leftHeader.bottom() + 6.0f, leftW, panelsBottom - leftHeader.bottom() - 6.0f);
         rightView = QRectF(rightHeader.left(), rightHeader.bottom() + 6.0f, rightW, leftView.height());
         dividerX = 10 + leftW + gap / 2.0f;
+        // Bottom of the Output panel: which sizes are smoothed (menu) and how strongly (slider).
+        smoothMenu = QRectF(rightView.left() + 8, rightView.bottom() - 32, 138, 24);
+        smoothSlider = QRectF(smoothMenu.right() + 12, rightView.bottom() - 32, std::max(40.0f, float(rightView.right() - 8 - 40 - smoothMenu.right() - 12)), 24);
+        smoothValue = QRectF(smoothSlider.right() + 4, rightView.bottom() - 32, 36, 24);
 
         plusButton = QRectF(leftHeader.right() - 24, leftHeader.top() + 3, 20, 20);
         minusButton = QRectF(plusButton.left() - 24, leftHeader.top() + 3, 20, 20);
@@ -74,13 +78,14 @@ struct IconConverterLayout {
         return -1;
     }
     // Hover ids: 100 + cell index, otherwise one id per button; -1 over free space.
-    enum Control { Plus = 1, Minus, Convert, Reset, SavePng, SaveIco, LoadIco };
+    enum Control { Plus = 1, Minus, Convert, Reset, SavePng, SaveIco, LoadIco, SmoothMenu, SmoothSlider };
     int hoverAt(float x, float y) const {
         for (int i = 0; i < int(cells.size()); ++i)
             if (copyRect(i).contains(x, y)) return CopyBase + i;
         if (const int cell = cellAt(x, y); cell >= 0) return 100 + cell;
         const std::pair<const QRectF*, int> buttons[] = {{&plusButton, Plus}, {&minusButton, Minus}, {&convertButton, Convert},
-                                                         {&reset, Reset}, {&savePng, SavePng}, {&saveIco, SaveIco}, {&loadIco, LoadIco}};
+                                                         {&reset, Reset}, {&savePng, SavePng}, {&saveIco, SaveIco}, {&loadIco, LoadIco},
+                                                         {&smoothMenu, SmoothMenu}, {&smoothSlider, SmoothSlider}};
         for (const auto& [rect, id] : buttons)
             if (rect->contains(x, y)) return id;
         return -1;
@@ -96,6 +101,7 @@ struct IconConverterLayout {
         return QRectF(c.left() + 2, c.top() + 2, 16, 16);
     }
     QRectF bar, nameRow, nameField, leftHeader, rightHeader, leftView, rightView;
+    QRectF smoothMenu, smoothSlider, smoothValue;
     QRectF plusButton, minusButton, convertButton, saveIco, savePng, reset, loadIco, status;
     float dividerX = 0, cellSize = 96;
     int columns = 1;

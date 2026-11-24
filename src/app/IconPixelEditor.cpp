@@ -579,25 +579,6 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     m_status->setStyleSheet(QString("color:%1;font-size:11px;").arg(tc("#f87171").name()));
     sideColumn->addWidget(m_status);
 
-    // ---- output smoothing: applied after pixelization and hand editing, per icon size ----
-    sideColumn->addWidget(caption("SMOOTHING"));
-    m_aaCheck = new QCheckBox(I18n::text("Smooth the result"), side);
-    m_aaCheck->setCursor(Qt::PointingHandCursor);
-    m_aaCheck->setToolTip(I18n::text("Softens the stair steps of this size with a light blend between pixels. The pixels you edit stay untouched; smoothing is applied to the saved icon."));
-    sideColumn->addWidget(m_aaCheck);
-    auto* aaRow = new QHBoxLayout;
-    aaRow->addWidget(new QLabel(I18n::text("Strength"), side));
-    m_aaSlider = new QSlider(Qt::Horizontal, side);
-    m_aaSlider->setRange(1, 100);
-    m_aaSlider->setValue(m_aaStrength);
-    m_aaValue = new QLabel(QString::number(m_aaStrength) + " %", side);
-    m_aaValue->setFixedWidth(40);
-    aaRow->addWidget(m_aaSlider, 1);
-    aaRow->addWidget(m_aaValue);
-    sideColumn->addLayout(aaRow);
-    connect(m_aaCheck, &QCheckBox::toggled, this, [this](bool on) { setOutputSmoothing(on, m_aaStrength); });
-    connect(m_aaSlider, &QSlider::valueChanged, this, [this](int value) { setOutputSmoothing(m_aaOn, value); });
-
     sideColumn->addWidget(caption("PREVIEW"));
     // 256 x 256 box: the largest icon fits exactly, every other size shows at 100 %.
     m_preview = new QLabel(side);
@@ -755,7 +736,6 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
         if (settings.value("maximized", false).toBool()) setWindowState(windowState() | Qt::WindowMaximized);
     }
     setColor(m_color);
-    m_aaSlider->setEnabled(m_aaOn);
     refreshPreview();
 }
 
@@ -771,19 +751,6 @@ IconPixelEditor::~IconPixelEditor() {
 }
 
 QImage IconPixelEditor::result() const { return m_canvas->image(); }
-
-void IconPixelEditor::setOutputSmoothing(bool on, int strength) {
-    m_aaOn = on;
-    m_aaStrength = std::clamp(strength, 1, 100);
-    if (m_aaCheck) {
-        QSignalBlocker a(m_aaCheck), b(m_aaSlider);
-        m_aaCheck->setChecked(on);
-        m_aaSlider->setValue(m_aaStrength);
-        m_aaSlider->setEnabled(on);
-        m_aaValue->setText(QString::number(m_aaStrength) + " %");
-        refreshPreview();
-    }
-}
 
 void IconPixelEditor::setConversion(const QImage& source, const Core::Icon::ReduceOptions& options) {
     if (source.isNull() || m_size > 128 || m_convPanel) return;
@@ -959,7 +926,7 @@ void IconPixelEditor::refreshPreview() {
         for (int x = 0; x < pixmap.width(); x += 8)
             if (((x + y) / 8) % 2 == 0)
                 p.drawRect(x, y, 8, 8);
-    p.drawImage((pixmap.width() - m_size) / 2, (pixmap.height() - m_size) / 2, m_aaOn ? Core::Icon::smoothResult(m_canvas->image(), m_aaStrength) : m_canvas->image());
+    p.drawImage((pixmap.width() - m_size) / 2, (pixmap.height() - m_size) / 2, m_canvas->image());
     p.setPen(QPen(tc("#28374d"), 1));
     p.setBrush(Qt::NoBrush);
     p.drawRect(pixmap.rect().adjusted(0, 0, -1, -1));
