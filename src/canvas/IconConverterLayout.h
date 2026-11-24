@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "NodeEntity.h"
 #include "core/icon/IconEncoder.h"
 #include <QRectF>
@@ -87,13 +87,13 @@ struct IconConverterLayout {
     }
     QRectF closeRect(int index) const {
         const QRectF& c = cells[index];
-        return QRectF(c.right() - 19, c.top() + 3, 16, 16);
+        return QRectF(c.right() - 18, c.top() + 2, 16, 16);
     }
     // Copy button in the top-left corner of a frame (the close button sits in the top-right corner).
     static constexpr int CopyBase = 200;
     QRectF copyRect(int index) const {
         const QRectF& c = cells[index];
-        return QRectF(c.left() + 3, c.top() + 3, 16, 16);
+        return QRectF(c.left() + 2, c.top() + 2, 16, 16);
     }
     QRectF bar, nameRow, nameField, leftHeader, rightHeader, leftView, rightView;
     QRectF plusButton, minusButton, convertButton, saveIco, savePng, reset, loadIco, status;

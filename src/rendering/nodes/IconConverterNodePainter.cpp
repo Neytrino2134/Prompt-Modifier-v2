@@ -1,4 +1,4 @@
-#include "app/Localization.h"
+﻿#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "app/VectorIcons.h"
 #include "canvas/IconConverterLayout.h"
@@ -52,11 +52,22 @@ void headerStrip(QPainter& p, const QRectF& rect, const QString& title) {
     p.drawText(rect.adjusted(8, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, title);
 }
 
+// Draws a vector icon at the painter's real pixel density (the node is rasterised at a zoom-dependent
+// scale), so small icons stay sharp instead of being a small bitmap stretched up.
+void crispIcon(QPainter& p, const QRectF& target, UI::IconType icon, const QString& color) {
+    const qreal scale = std::max<qreal>(1.0, p.worldTransform().m11());
+    const QPixmap pixmap = UI::VectorIcons::getPixmap(icon, std::max(8, int(std::ceil(target.width() * scale))), color);
+    p.save();
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    p.drawPixmap(target, pixmap, QRectF(QPointF(0, 0), QSizeF(pixmap.size())));
+    p.restore();
+}
+
 void iconButton(QPainter& p, const QRectF& rect, UI::IconType icon, bool hover) {
     p.setPen(Qt::NoPen);
     p.setBrush(hover ? UI::Theme::color(29, 77, 101) : UI::Theme::color(24, 36, 52));
     p.drawRoundedRect(rect, 4.0, 4.0);
-    p.drawPixmap(rect.adjusted(3, 3, -3, -3).toRect(), UI::VectorIcons::getPixmap(icon, 14, UI::Theme::primary().name()));
+    crispIcon(p, rect.adjusted(3, 3, -3, -3), icon, UI::Theme::primary().name());
 }
 
 void textButton(QPainter& p, const QRectF& rect, const QString& label, const QColor& fill, const QColor& text, bool bold, bool hover) {
@@ -108,8 +119,7 @@ void paintIconConverter(const NodePaintContext& context) {
             p.setBrush(UI::Theme::color(15, 23, 42));
             p.drawRoundedRect(cell, 4.0, 4.0);
             const float plus = float(std::min<qreal>(24.0, cell.width() * 0.3));
-            p.drawPixmap(QRectF(cell.center().x() - plus / 2, cell.center().y() - plus / 2, plus, plus).toRect(),
-                         UI::VectorIcons::getPixmap(UI::IconType::Plus, int(plus), UI::Theme::primary().name()));
+            crispIcon(p, QRectF(cell.center().x() - plus / 2, cell.center().y() - plus / 2, plus, plus), UI::IconType::Plus, UI::Theme::primary().name());
         }
         // The copy button owns the frame corner; an empty frame treats that corner as the frame itself.
         const bool overFrame = hovered == 100 + i || (slot.image.isNull() && hovered == Canvas::IconConverterLayout::CopyBase + i);
@@ -134,14 +144,14 @@ void paintIconConverter(const NodePaintContext& context) {
             p.setPen(Qt::NoPen);
             p.setBrush(copyHover ? UI::Theme::color(29, 77, 101) : UI::Theme::color(18, 29, 43));
             p.drawRoundedRect(copy, 3, 3);
-            p.drawPixmap(copy.adjusted(2, 2, -2, -2).toRect(), UI::VectorIcons::getPixmap(UI::IconType::Copy, 12, copyHover ? "#ffffff" : UI::Theme::primary().name()));
+            crispIcon(p, copy.adjusted(2, 2, -2, -2), UI::IconType::Copy, copyHover ? "#ffffff" : UI::Theme::primary().name());
         }
         if (explicitImage) {
             const QRectF close = layout.closeRect(i);
             p.setPen(Qt::NoPen);
             p.setBrush(UI::Theme::color(18, 29, 43));
             p.drawRoundedRect(close, 3, 3);
-            p.drawPixmap(close.adjusted(3, 3, -3, -3).toRect(), UI::VectorIcons::getPixmap(UI::IconType::WinClose, 10, UI::Theme::primary().name()));
+            crispIcon(p, close.adjusted(3, 3, -3, -3), UI::IconType::WinClose, UI::Theme::primary().name());
         } else if (slot.image.isNull() == false) {
             p.setFont(makeNodeFont(6.0f));
             p.setPen(UI::Theme::color(148, 163, 184));

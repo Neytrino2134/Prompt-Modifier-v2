@@ -1,5 +1,6 @@
-#include "CanvasWidgetSupport.h"
+﻿#include "CanvasWidgetSupport.h"
 #include "ImageInputSources.h"
+#include "IconConverterLayout.h"
 #include "services/ImageDrop.h"
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -293,8 +294,37 @@ void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targ
         selNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(selected[0]);
     }
 
-    if (selNode && selNode->getKind()==Canvas::NodeKind::ImageInput && !items.empty()) {
-        pasteImageInputFiles(selNode);return;
+    if (selNode && selNode->getKind()==Canvas::NodeKind::IconConverter && !items.empty()) {
+        // Ctrl+V on an Icon Converter: the picture goes to the frame under the pointer, else it is sorted like a drop.
+        const Canvas::IconConverterLayout layout(*selNode);
+        const int hovered = selNode->getHoveredEditorControl();
+        int cell = -1;
+        if (hovered >= 100 && hovered < 100 + int(layout.cells.size())) cell = hovered - 100;
+        else if (hovered >= Canvas::IconConverterLayout::CopyBase && hovered < Canvas::IconConverterLayout::CopyBase + int(layout.cells.size()))
+            cell = hovered - Canvas::IconConverterLayout::CopyBase;
+        const QPointF at = cell >= 0 ? layout.cells[cell].center() : QPointF(-1, -1);
+        QStringList files;
+        std::vector<QImage> bitmaps;
+        for (const auto &item : items) {
+            if (item.type == Services::ClipboardItem::Type::FilePath) files << QString::fromStdString(item.filePath);
+            else if (item.type == Services::ClipboardItem::Type::ImageData && !item.image.isNull()) bitmaps.push_back(item.image);
+        }
+        if (!files.isEmpty()) {
+            dropIconConverterFiles(selNode, files, at);
+        } else if (!bitmaps.empty()) {
+            emit statusMessageChanged("Pasting image…");
+            const auto document = m_documentId;
+            const auto weakNode = std::weak_ptr<Canvas::NodeEntity>(selNode);
+            saveClipboardImagesAsync(this, std::move(bitmaps), QString::number(selNode->getId()),
+                                     [this, document, weakNode, at](QStringList saved) {
+                                         const auto target = weakNode.lock();
+                                         if (document != m_documentId || !target || saved.isEmpty() || m_scene.getEntity(target->getId()) != target) return;
+                                         dropIconConverterFiles(target, saved, at, false);
+                                     });
+        }
+        return;
+    }
+    if (selNode && selNode->getKind()==Canvas::NodeKind::ImageInput && !items.empty()) {        pasteImageInputFiles(selNode);return;
     }
     if (selNode && selNode->getKind()==Canvas::NodeKind::PromptProcessor && !items.empty() &&
         Core::Text::PromptProcessorNodeState::fromNode(*selNode).isMultiview()) {

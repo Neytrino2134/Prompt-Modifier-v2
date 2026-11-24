@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "../rendering/PresentedFrameStatistics.h"
 
 #ifndef NOMINMAX
@@ -217,7 +217,7 @@ class CanvasWidget : public QWidget {
     void imageToTextForViewer(const std::shared_ptr<Canvas::NodeEntity> &node);
     bool loadIcoIntoNode(const std::shared_ptr<Canvas::NodeEntity> &node, const QString &path);
     void openIconPixelEditor(const std::shared_ptr<Canvas::NodeEntity> &node, int size);
-    void dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEntity> &node, const QStringList &files, QPointF local);
+    void dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEntity> &node, const QStringList &files, QPointF local, bool nameFromFile = true);
     void openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void refreshAllNodes();
 

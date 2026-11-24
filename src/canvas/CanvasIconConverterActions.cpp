@@ -1,4 +1,4 @@
-#include "services/DataReaderPayload.h"
+﻿#include "services/DataReaderPayload.h"
 #include "core/icon/IconConverterState.h"
 #include "IconConverterLayout.h"
 #include "../app/IconConverterModal.h"
@@ -220,7 +220,7 @@ void CanvasWidget::openIconPixelEditor(const std::shared_ptr<Canvas::NodeEntity>
     editor->activateWindow();
 }
 
-void CanvasWidget::dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEntity> &node, const QStringList &files, QPointF local) {
+void CanvasWidget::dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEntity> &node, const QStringList &files, QPointF local, bool nameFromFile) {
     const Canvas::IconConverterLayout layout(*node);
     const auto sizes = Canvas::IconConverterLayout::displaySizes();
     const int cell = layout.cellAt(float(local.x()), float(local.y()));
@@ -231,7 +231,7 @@ void CanvasWidget::dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEnti
             break;
         }
     // A dropped picture names the icon after its file (the Name field can be edited afterwards).
-    if (!images.isEmpty() && !QFileInfo(images.first()).completeBaseName().isEmpty())
+    if (nameFromFile && !images.isEmpty() && !QFileInfo(images.first()).completeBaseName().isEmpty())
         State::setName(*node, QFileInfo(images.first()).completeBaseName());
     QString master;
     for (int i = 0; i < images.size(); ++i) {
