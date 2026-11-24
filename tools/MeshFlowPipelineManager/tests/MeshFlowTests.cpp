@@ -384,6 +384,27 @@ private slots:
         QVERIFY(isListingEditor("/portal/listings/9a0d81b2-594a-477d-9621-bf8199e9436c"));
         QVERIFY(!isListingEditor("/portal/listings"));
         QVERIFY(!isListingEditor("/listings/9a0d81b2-594a-477d-9621-bf8199e9436c/edit"));
+
+        // Upload to Fab: sub-steps in order, state stored in <pack>/Marketplace/FabUpload.json.
+        QCOMPARE(uploadSteps().first().id,QStringLiteral("create"));
+        QCOMPARE(uploadSteps().size(),11);
+        QVERIFY(loadUploadState(pack).isEmpty());
+        QString error;
+        auto state=withUploadStep(QJsonObject{{"listing_id","abc-123-def"}},"create","done","Draft abc-123-def");
+        QVERIFY2(saveUploadState(pack,state,&error),qPrintable(error));
+        QVERIFY(QFileInfo::exists(pack+"/Marketplace/FabUpload.json"));
+        const auto loaded=loadUploadState(pack);
+        QCOMPARE(loaded.value("listing_id").toString(),QStringLiteral("abc-123-def"));
+        QCOMPARE(loaded.value("steps").toObject().value("create").toObject().value("status").toString(),QStringLiteral("done"));
+        // A pack with a listing is not given a second one without force (refused before any bridge call).
+        ToolRegistry registry;
+        MeshFlow::Market::registerTools(registry);
+        PathPolicy policy;
+        policy.allow(pack);
+        ToolDispatcher dispatcher(registry,policy);
+        QVERIFY(!dispatcher.invokeSync("market.create_listing",{{"pack_root",pack}},Caller::Agent).ok);   // needs confirmation
+        const auto refused=dispatcher.invokeSync("market.create_listing",{{"pack_root",pack}},Caller::Ui);
+        QVERIFY(!refused.ok && refused.error.contains("already has Fab listing abc-123-def"));
     }
 
     void marketplaceBridgeClient() {

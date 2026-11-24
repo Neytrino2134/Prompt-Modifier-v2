@@ -1,8 +1,10 @@
 #include "FabPublisher.h"
 #include "core/ToolRegistry.h"
 #include "modules/PackageBuilder/PackageTypes.h"
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QSaveFile>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
@@ -255,6 +257,49 @@ QJsonObject BridgeClient::execute(const QString& tool,const QJsonObject& argumen
     return outcome;
 }
 
+const QList<UploadStep>& uploadSteps() {
+    static const QList<UploadStep> steps={
+        {"create",1,"Create listing",{},true},
+        {"info",2,"Main information",{},false},
+        {"thumbnail",3,"Thumbnail (01_Thumbnail)",{},false},
+        {"gallery",3,"Media gallery",{},false},
+        {"format_ue",4,"Unreal Engine","Unreal Engine",false},
+        {"format_blender",4,"Blender","Blender",false},
+        {"format_fbx",4,"FBX","FBX",false},
+        {"format_glb",4,"GLB","GLB",false},
+        {"format_uefn",4,"UEFN Source","UEFN Source",false},
+        {"format_zbrush",4,"ZBrush","ZBrush",false},
+        {"format_gltf",4,"glTF (from the GLB upload)","GLTF, GLB, USDZ",false},
+    };
+    return steps;
+}
+QString uploadStatePath(const QString& packRoot) {
+    const QString root=clean(packRoot);
+    return root.isEmpty()?QString():root+QStringLiteral("/Marketplace/FabUpload.json");
+}
+QJsonObject loadUploadState(const QString& packRoot) {
+    QFile file(uploadStatePath(packRoot));
+    if(!file.open(QIODevice::ReadOnly))return {};
+    return QJsonDocument::fromJson(file.readAll()).object();
+}
+bool saveUploadState(const QString& packRoot,const QJsonObject& state,QString* error) {
+    const QString path=uploadStatePath(packRoot);
+    if(path.isEmpty() || !QDir().mkpath(QFileInfo(path).absolutePath())) {*error=QStringLiteral("Cannot create %1").arg(QDir::toNativeSeparators(path));return false;}
+    QSaveFile file(path);
+    if(!file.open(QIODevice::WriteOnly) || file.write(QJsonDocument(state).toJson(QJsonDocument::Indented))<0 || !file.commit()) {
+        *error=QStringLiteral("Cannot write %1").arg(QDir::toNativeSeparators(path));
+        return false;
+    }
+    return true;
+}
+QJsonObject withUploadStep(QJsonObject state,const QString& step,const QString& status,const QString& message) {
+    auto steps=state.value("steps").toObject();
+    steps.insert(step,QJsonObject{{"status",status},{"message",message},{"at",QDateTime::currentDateTime().toString(Qt::ISODate)}});
+    state.insert("steps",steps);
+    state.insert("schema",1);
+    return state;
+}
+
 namespace {
 QJsonObject stringProperty(const QString& description) {return {{"type","string"},{"description",description}};}
 QJsonObject boolProperty(const QString& description) {return {{"type","boolean"},{"description",description}};}
@@ -455,6 +500,61 @@ ToolResult submitTool(const QJsonObject& args,ToolContext& context) {
     return result;
 }
 
+ToolResult uploadStateTool(const QJsonObject& args,ToolContext&) {
+    const QString pack=args.value("pack_root").toString();
+    QJsonArray steps;
+    for(const auto& s:uploadSteps())
+        steps.append(QJsonObject{{"id",s.id},{"stage",s.stage},{"title",s.title},{"format",s.format},{"available",s.available}});
+    return ToolResult::success({{"state_file",QDir::toNativeSeparators(uploadStatePath(pack))},{"state",loadUploadState(pack)},{"steps",steps}});
+}
+
+// Stage 1: a new, empty 3D draft on Fab. The id goes to <pack>/Marketplace/FabUpload.json.
+ToolResult createListingTool(const QJsonObject& args,ToolContext& context) {
+    const QString pack=clean(args.value("pack_root").toString());
+    if(pack.isEmpty() || !QFileInfo(pack).isDir())return ToolResult::failure(QStringLiteral("Pack folder not found: %1").arg(pack));
+    auto state=loadUploadState(pack);
+    const QString previous=state.value("listing_id").toString();
+    if(!previous.isEmpty() && !args.value("force").toBool())
+        return ToolResult::failure(QStringLiteral("This pack already has Fab listing %1 (%2). Continue with it, or create another one with force.")
+                                       .arg(previous,QDir::toNativeSeparators(uploadStatePath(pack))),{{"listing_id",previous}});
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    const auto busy=client.status().value("busy");
+    if(!busy.isNull() && !busy.toString().isEmpty())
+        return ToolResult::failure(QStringLiteral("The side panel is busy with %1. Wait for it or cancel it there.").arg(busy.toString()));
+    context.info(QStringLiteral("Creating a new Fab draft for %1: Chrome opens Fab Publisher in a new tab (Create Product → Single asset listing → 3D model).")
+                     .arg(QFileInfo(pack).fileName()));
+    const auto outcome=client.execute(QStringLiteral("fab_create_listing"),{},context.cancelFlag,&error,240000);
+    auto result=outcomeResult(QStringLiteral("fab_create_listing"),outcome,error,context);
+    const auto created=outcome.value("result").toObject();
+    const QString id=created.value("listingId").toString();
+    if(!result.ok || id.isEmpty()) {
+        if(result.ok)result=ToolResult::failure(QStringLiteral("Fab did not report the new listing id; check Publisher Listings before retrying."),result.data);
+        state=withUploadStep(state,QStringLiteral("create"),QStringLiteral("failed"),result.error);
+        saveUploadState(pack,state,&error);
+        return result;
+    }
+    if(!previous.isEmpty()) {
+        // A new listing starts over: the old one's steps belong to it.
+        auto older=state.value("previous_listings").toArray();
+        older.append(QJsonObject{{"listing_id",previous},{"steps",state.value("steps")}});
+        state.insert("previous_listings",older);
+        state.remove("steps");
+    }
+    state.insert("pack",QFileInfo(pack).fileName());
+    state.insert("listing_id",id);
+    state.insert("listing_path",created.value("path").toString());
+    state.insert("created_at",QDateTime::currentDateTime().toString(Qt::ISODate));
+    state=withUploadStep(state,QStringLiteral("create"),QStringLiteral("done"),QStringLiteral("Draft %1").arg(id));
+    if(!saveUploadState(pack,state,&error))return ToolResult::failure(QStringLiteral("Listing %1 was created, but %2").arg(id,error),result.data);
+    context.info(QStringLiteral("New listing %1 saved to %2").arg(id,QDir::toNativeSeparators(uploadStatePath(pack))));
+    result.data.insert("listing_id",id);
+    result.data.insert("state",state);
+    return result;
+}
+
 ToolResult validateTool(const QJsonObject&,ToolContext& context) {
     BridgeClient client(BridgeConfig::load());
     QString error;
@@ -551,6 +651,28 @@ void registerTools(ToolRegistry& registry) {
         {"listing_id",stringProperty("Optional: the listing id that must be open; anything else is refused")}}}};
     submit.requiresConfirmation=true;
     registry.registerTool(submit,submitTool);
+
+    ToolDescriptor uploadState;
+    uploadState.id="market.upload_state";
+    uploadState.module="marketplace";
+    uploadState.title="Fab Upload State";
+    uploadState.description="Lists the sub-steps of uploading the pack to Fab and their state from <pack>/Marketplace/FabUpload.json (listing id, done steps). Read-only, local.";
+    uploadState.inputSchema={{"type","object"},{"properties",packProperty},{"required",QJsonArray{"pack_root"}}};
+    uploadState.pathArguments={"pack_root"};
+    registry.registerTool(uploadState,uploadStateTool);
+
+    auto createProperties=packProperty;
+    createProperties.insert("force",boolProperty("Create another listing although the pack already has one"));
+    ToolDescriptor create;
+    create.id="market.create_listing";
+    create.module="marketplace";
+    create.title="Create Fab Listing";
+    create.description="Upload stage 1: creates a new, empty 3D single asset draft on Fab (new Chrome tab) and stores its id in "
+                       "<pack>/Marketplace/FabUpload.json. Refuses when the pack already has a listing unless force is set."+bridgeNote;
+    create.inputSchema={{"type","object"},{"properties",createProperties},{"required",QJsonArray{"pack_root"}}};
+    create.pathArguments={"pack_root"};
+    create.writesFiles=true;create.requiresConfirmation=true;
+    registry.registerTool(create,createListingTool);
 
     ToolDescriptor validate;
     validate.id="market.validate_listing";

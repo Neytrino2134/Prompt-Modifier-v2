@@ -37,6 +37,9 @@ private:
     QWidget* createBridgeBox();
     QWidget* createStepsBox();
     QWidget* createFormatsBox();
+    QWidget* createUploadBox();     // Upload to Fab: sub-steps with their state from FabUpload.json
+    void updateUpload();
+    void runUploadStep(const QString& step);
     QWidget* createProgressBox();
     void setPack(const QString& packRoot);
     void choosePack();
@@ -87,6 +90,10 @@ private:
     QCheckBox* m_includeListing=nullptr;
     QCheckBox* m_replaceTags=nullptr;
     QTableWidget* m_formats=nullptr;
+    QTableWidget* m_upload=nullptr;
+    QLabel* m_uploadListing=nullptr;
+    QProgressBar* m_uploadProgress=nullptr;
+    QJsonObject m_uploadState;     // <pack>/Marketplace/FabUpload.json
     QPushButton* m_cancel=nullptr;
     QProgressBar* m_progress=nullptr;
     QLabel* m_current=nullptr;

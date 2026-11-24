@@ -61,6 +61,23 @@ private:
     QJsonObject m_status;
 };
 
+// Uploading a pack to Fab runs in sub-steps (new listing, main information, media, one step per format).
+// Their state lives in <pack>/Marketplace/FabUpload.json: the listing id and each step's status, so a run
+// resumes where it stopped and never creates a second listing by accident.
+struct UploadStep {
+    QString id;        // "create", "info", "thumbnail", "gallery", "format_ue", ...
+    int stage=0;       // 1 listing, 2 main information, 3 images, 4 formats
+    QString title;
+    QString format;    // Fab format name for stage 4
+    bool available=false;   // implemented in this MeshFlow build
+};
+const QList<UploadStep>& uploadSteps();
+QString uploadStatePath(const QString& packRoot);
+QJsonObject loadUploadState(const QString& packRoot);
+bool saveUploadState(const QString& packRoot,const QJsonObject& state,QString* error);
+// Returns the state with steps.<step> = {status, message, at}.
+QJsonObject withUploadStep(QJsonObject state,const QString& step,const QString& status,const QString& message);
+
 // True for the Fab listing editor path "/portal/listings/<id>/edit" (and its sub-pages).
 bool isListingEditor(const QString& path);
 QString listingId(const QString& path);

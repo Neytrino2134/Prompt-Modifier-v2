@@ -84,6 +84,7 @@ MarketplacePage::MarketplacePage(ToolDispatcher& dispatcher,QWidget* parent):QWi
     columns->addWidget(createStepsBox(),3);
     columns->addWidget(createBridgeBox(),2);
     bodyLayout->addLayout(columns);
+    bodyLayout->addWidget(createUploadBox());
     bodyLayout->addWidget(createFormatsBox());
     bodyLayout->addWidget(createProgressBox(),1);
     layout->addWidget(body,1);
@@ -299,6 +300,120 @@ QWidget* MarketplacePage::createFormatsBox() {
     return box;
 }
 
+QWidget* MarketplacePage::createUploadBox() {
+    auto* box=new QGroupBox("Upload to Fab",this);
+    auto* layout=new QVBoxLayout(box);
+    layout->setSpacing(6);
+    auto* head=new QHBoxLayout;
+    m_uploadListing=valueLabel(box);
+    head->addWidget(new QLabel("Listing",box));
+    head->addWidget(m_uploadListing,1);
+    m_uploadProgress=new QProgressBar(box);
+    m_uploadProgress->setRange(0,int(Market::uploadSteps().size()));
+    m_uploadProgress->setFormat("%v / %m steps");
+    m_uploadProgress->setFixedWidth(220);
+    head->addWidget(m_uploadProgress);
+    layout->addLayout(head);
+    const auto& steps=Market::uploadSteps();
+    m_upload=new QTableWidget(int(steps.size()),5,box);
+    m_upload->setHorizontalHeaderLabels({"Stage","Step","Status","Details",""});
+    m_upload->verticalHeader()->hide();
+    m_upload->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_upload->setSelectionMode(QAbstractItemView::NoSelection);
+    m_upload->setFocusPolicy(Qt::NoFocus);
+    m_upload->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_upload->horizontalHeader()->setSectionResizeMode(3,QHeaderView::Stretch);
+    constexpr int rowHeight=34;
+    static const char* stages[]={"","1 · Listing","2 · Information","3 · Images","4 · Formats"};
+    for(int r=0;r<m_upload->rowCount();++r) {
+        const auto& step=steps.at(r);
+        m_upload->setRowHeight(r,rowHeight);
+        for(int c=0;c<4;++c)m_upload->setItem(r,c,new QTableWidgetItem);
+        // The stage name only on its first row.
+        if(r==0 || steps.at(r-1).stage!=step.stage)m_upload->item(r,0)->setText(QString::fromUtf8(stages[qBound(0,step.stage,4)]));
+        m_upload->item(r,1)->setText(step.title);
+        auto* run=new QPushButton("Run",m_upload);
+        run->setObjectName(QStringLiteral("upload_%1").arg(step.id));
+        run->setAccessibleName(QStringLiteral("Run upload step %1").arg(step.title));
+        run->setCursor(Qt::PointingHandCursor);
+        const QString id=step.id;
+        connect(run,&QPushButton::clicked,this,[this,id]{runUploadStep(id);});
+        m_upload->setCellWidget(r,4,run);
+    }
+    m_upload->horizontalHeader()->setSectionResizeMode(4,QHeaderView::Fixed);
+    if(auto* first=m_upload->cellWidget(0,4))m_upload->setColumnWidth(4,first->sizeHint().width()+24);
+    m_upload->setFixedHeight(m_upload->horizontalHeader()->sizeHint().height()+m_upload->rowCount()*rowHeight+4);
+    layout->addWidget(m_upload);
+    auto* note=new QLabel("Each step runs on its own and is recorded in <pack>\\Marketplace\\FabUpload.json, so the upload continues where it "
+                          "stopped. Steps that are not built yet are greyed out. Nothing here submits the listing for review.",box);
+    note->setObjectName("cardText");
+    note->setWordWrap(true);
+    layout->addWidget(note);
+    return box;
+}
+
+void MarketplacePage::updateUpload() {
+    m_uploadState=m_dispatcher.invokeSync("market.upload_state",{{"pack_root",packRoot()}},Caller::Ui).data.value("state").toObject();
+    const QString id=m_uploadState.value("listing_id").toString();
+    m_uploadListing->setText(id.isEmpty()?QStringLiteral("no Fab listing for this pack yet — start with Create listing")
+                                         :QStringLiteral("%1  ·  created %2").arg(id,m_uploadState.value("created_at").toString().replace('T',' ')));
+    setTone(m_uploadListing,id.isEmpty()?kMuted:kGood);
+    const auto states=m_uploadState.value("steps").toObject();
+    const auto& steps=Market::uploadSteps();
+    int done=0;
+    for(int r=0;r<m_upload->rowCount() && r<steps.size();++r) {
+        const auto& step=steps.at(r);
+        const auto s=states.value(step.id).toObject();
+        const QString status=s.value("status").toString();
+        if(status==QLatin1String("done"))++done;
+        auto* statusItem=m_upload->item(r,2);
+        statusItem->setText(status==QLatin1String("done")?QStringLiteral("Done"):status==QLatin1String("failed")?QStringLiteral("Failed")
+                           :step.available?QStringLiteral("Pending"):QStringLiteral("Not built yet"));
+        statusItem->setForeground(QColor(status==QLatin1String("done")?kGood:status==QLatin1String("failed")?kBad:kMuted));
+        m_upload->item(r,3)->setText(s.value("message").toString());
+        m_upload->item(r,3)->setToolTip(s.value("at").toString());
+    }
+    m_uploadProgress->setValue(done);
+}
+
+void MarketplacePage::runUploadStep(const QString& step) {
+    if(isBusy())return;
+    if(step!=QLatin1String("create"))return;   // later stages are added one by one
+    if(packRoot().isEmpty() || !QFileInfo(packRoot()).isDir()) {choosePack();return;}
+    const QString existing=m_uploadState.value("listing_id").toString();
+    QMessageBox box(this);
+    box.setWindowTitle("Create Fab Listing");
+    box.setIcon(existing.isEmpty()?QMessageBox::Question:QMessageBox::Warning);
+    box.setText(existing.isEmpty()?QStringLiteral("Create a new Fab draft for %1?").arg(QFileInfo(packRoot()).fileName())
+                                  :QStringLiteral("%1 already has Fab listing %2. Create another draft?").arg(QFileInfo(packRoot()).fileName(),existing));
+    box.setInformativeText(QStringLiteral("Chrome opens Fab Publisher in a new tab and chooses Create Product → Single asset listing → 3D model. "
+                                          "The new draft is empty and private; its id is stored in the pack's Marketplace\\FabUpload.json.%1")
+                               .arg(existing.isEmpty()?QString():QStringLiteral("\n\nThe old draft stays on Fab; MeshFlow continues with the new one.")));
+    auto* create=box.addButton(existing.isEmpty()?"Create Listing":"Create Another",QMessageBox::AcceptRole);
+    box.addButton(QMessageBox::Cancel);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.exec();
+    if(box.clickedButton()!=create)return;
+    QJsonObject args{{"pack_root",packRoot()}};
+    if(!existing.isEmpty())args.insert("force",true);
+    const QString title=QStringLiteral("Creating the Fab listing");
+    m_current->setText(title+QStringLiteral("…"));
+    setChip(m_chip,title+QStringLiteral("…"),ChipState::Busy);
+    appendLog(LogLevel::Info,title+QStringLiteral("…"));
+    m_call=m_dispatcher.invokeAsync("market.create_listing",args,Caller::Ui);
+    setBusy(true);
+    connect(m_call,&ToolCall::logMessage,this,&MarketplacePage::appendLog);
+    connect(m_call,&ToolCall::finished,this,[this,title](const ToolResult& result){
+        m_call=nullptr;
+        if(result.cancelled) {appendLog(LogLevel::Warning,title+": cancelled. Check Fab Publisher Listings for a half-made draft.");setChip(m_chip,"Cancelled",ChipState::Warning);}
+        else if(!result.ok) {appendLog(LogLevel::Error,result.error);setChip(m_chip,"Listing not created",ChipState::Error);}
+        else setChip(m_chip,"Listing created",ChipState::Ready);
+        m_current->setText(result.ok?QStringLiteral("Listing %1 created").arg(result.data.value("listing_id").toString()):QStringLiteral("Stopped"));
+        updateUpload();
+        setBusy(false);
+    });
+}
+
 QWidget* MarketplacePage::createProgressBox() {
     auto* box=new QGroupBox("Progress",this);
     auto* layout=new QVBoxLayout(box);
@@ -378,6 +493,7 @@ void MarketplacePage::refresh() {
                                         :QStringLiteral("MediaGallery\\FAB has no images yet (Media Gallery stage)")):QString());
     setTone(m_gallery,images>0?nullptr:kMuted);
     updateFormats();
+    updateUpload();
     setBusy(false);
 }
 
@@ -736,6 +852,12 @@ void MarketplacePage::setBusy(bool busy) {
     m_cancel->setEnabled(busy);
     m_startBridge->setEnabled(!busy);
     for(int r=0;r<m_formats->rowCount();++r)if(auto* w=m_formats->cellWidget(r,5))w->setEnabled(!busy);
+    const auto& steps=Market::uploadSteps();
+    for(int r=0;r<m_upload->rowCount() && r<steps.size();++r)
+        if(auto* w=m_upload->cellWidget(r,4)) {
+            w->setEnabled(!busy && steps.at(r).available);
+            w->setToolTip(steps.at(r).available?QString():QStringLiteral("Comes in a later stage of the upload"));
+        }
     m_progress->setRange(0,busy?0:1);   // indeterminate while a step runs
     m_progress->setValue(0);
 }
