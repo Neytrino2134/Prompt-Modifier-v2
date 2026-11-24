@@ -41,6 +41,11 @@ private:
     double m_ring{0};       // 0..1 node arc reveal
     QVariantAnimation* m_openAnim{nullptr};
     QVariantAnimation* m_ringAnim{nullptr};
+    // Another group expands only after the pointer rests on it briefly, so a diagonal path
+    // to a node that crosses a neighbouring group sector keeps the current node arc open.
+    class QTimer* m_switchTimer{nullptr};
+    int m_pendingGroup{-1};
+    void expandGroup(int group);
 };
 
 } // namespace UI

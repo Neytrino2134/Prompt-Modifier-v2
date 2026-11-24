@@ -9,6 +9,7 @@
 #include <QCursor>
 #include <QVariantAnimation>
 #include <QHash>
+#include <QTimer>
 #include <QFontMetrics>
 #include <QtMath>
 #include <cmath>
@@ -24,6 +25,7 @@ constexpr double kGap = 1.6;       // degrees left between neighbouring cells
 constexpr double kReach = 24;      // pointer may run this far past the node arc
 constexpr int kWidth = 840, kHeight = 640;
 constexpr int kOpenMs = 140, kRingMs = 120;
+constexpr int kSwitchMs = 150;    // rest time on another group before its nodes replace the open arc
 
 QPointF polar(double angleDeg, double radius) { // 0 = up, clockwise
     const double a = qDegreesToRadians(angleDeg);
@@ -86,11 +88,31 @@ NodePieMenu::NodePieMenu(QWidget* parent)
     m_ringAnim->setStartValue(0.0);
     m_ringAnim->setEndValue(1.0);
     connect(m_ringAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) { m_ring = v.toDouble(); update(); });
+
+    m_switchTimer = new QTimer(this);
+    m_switchTimer->setSingleShot(true);
+    m_switchTimer->setInterval(kSwitchMs);
+    connect(m_switchTimer, &QTimer::timeout, this, [this] {
+        if (m_pendingGroup >= 0 && m_pendingGroup == m_hoverGroup) expandGroup(m_pendingGroup);
+        m_pendingGroup = -1;
+    });
+}
+
+void NodePieMenu::expandGroup(int group) {
+    m_switchTimer->stop();
+    m_pendingGroup = -1;
+    if (group == m_group) return;
+    m_group = group;
+    m_ring = 0;
+    m_ringAnim->stop();
+    m_ringAnim->start();
+    update();
 }
 
 void NodePieMenu::showAt(const QPoint& screenPos, const Canvas::Point2D& worldPos) {
     m_worldPos = worldPos;
-    m_group = m_hoverGroup = m_hoverNode = -1;
+    m_group = m_hoverGroup = m_hoverNode = m_pendingGroup = -1;
+    m_switchTimer->stop();
     m_open = 0;
     m_ring = 0;
     move(screenPos - QPoint(kWidth / 2, kHeight / 2));
@@ -124,11 +146,14 @@ void NodePieMenu::updateHover(const QPointF& local) {
         for (int i = 0; i < count; ++i)
             if (angleDiff(angle, nodeAngle(m_group, i)) <= kNodeStep / 2) { hoverNode = i; break; }
     }
-    if (hoverGroup >= 0 && hoverGroup != m_group) {
-        m_group = hoverGroup;
-        m_ring = 0;
-        m_ringAnim->stop();
-        m_ringAnim->start();
+    if (hoverGroup < 0 || hoverGroup == m_group) {
+        m_switchTimer->stop();
+        m_pendingGroup = -1;
+    } else if (m_group < 0) {
+        expandGroup(hoverGroup); // the first group opens at once
+    } else if (hoverGroup != m_pendingGroup) {
+        m_pendingGroup = hoverGroup; // crossing a neighbour on the way out must not swap the arc
+        m_switchTimer->start();
     }
     if (hoverGroup != m_hoverGroup || hoverNode != m_hoverNode) {
         m_hoverGroup = hoverGroup;
@@ -155,7 +180,7 @@ void NodePieMenu::mouseMoveEvent(QMouseEvent* event) {
 void NodePieMenu::mousePressEvent(QMouseEvent* event) {
     // Also usable by clicking (e.g. when Tab was released before the menu opened).
     updateHover(event->position());
-    if (event->button() == Qt::LeftButton && m_hoverGroup >= 0) return; // a click on a group only expands it
+    if (event->button() == Qt::LeftButton && m_hoverGroup >= 0) { expandGroup(m_hoverGroup); return; } // a click on a group only expands it
     commit();
 }
 
