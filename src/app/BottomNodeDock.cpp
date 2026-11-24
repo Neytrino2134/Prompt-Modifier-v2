@@ -682,7 +682,8 @@ const std::vector<DockNodeGroup>& dockNodeGroups() {
             {I::Stack, "Prompt Processor", K::PromptProcessor, "Enhance & process prompt", "P"},
             {I::LetterA, "Prompt Analyzer", K::PromptAnalyzer, "Token & sentiment analysis", ""},
             {I::LetterA, "Prompt Sanitizer", K::PromptSanitizer, "Policy & safety prompt sanitizer", "Ctrl+Alt+S"},
-            {I::MoreDots, "Translator", K::Translator, "Multi-language translator", "L"}}},
+            {I::MoreDots, "Translator", K::Translator, "Multi-language translator", "L"},
+            {I::Image, "Icon Converter", K::IconConverter, "Build a multi-size .ico: own image per size or generated from one", "Shift+C"}}},
         {DockGroupType::Character, "Character", I::User, {
             {I::LetterA, "Character Card", K::CharacterCard, "Define character traits & appearance", "Ctrl+Shift+C"},
             {I::MoreDots, "Character Analyzer", K::CharacterAnalyzer, "Extract traits & consistency features", "Ctrl+Shift+A"},
