@@ -421,6 +421,13 @@ private slots:
         QVERIFY(!badStep.ok && badStep.error.contains("Unknown format step"));
         const auto several=dispatcher.invokeSync("market.add_format",{{"pack_root",pack},{"step","format_ue"}},Caller::Ui);
         QVERIFY(!several.ok && several.error.contains("Several Unreal Engine archives"));
+        // The Unreal project version comes from ProjectInfoUE; no target platforms → the development ones.
+        writeFile(out+"/Pack_01_Desert_Rocks_ProjectInfoUE.json",R"({"compatibility_and_file_information":{"version_title":"Pack_01_Desert_Rocks",
+            "supported_engine_versions":["5.8"],"supported_target_platforms":[],"supported_development_platforms":["Windows"]}})");
+        const auto version=unrealProjectVersion(pack);
+        QCOMPARE(version.value("versionTitle").toString(),QStringLiteral("Pack_01_Desert_Rocks"));
+        QCOMPARE(version.value("engineVersions").toArray(),QJsonArray{"5.8"});
+        QCOMPARE(version.value("targetPlatforms").toArray(),QJsonArray{"Windows"});
     }
 
     void marketplaceBridgeClient() {

@@ -263,7 +263,7 @@ const QList<UploadStep>& uploadSteps() {
         {"info",2,"Main information",{},true},
         {"thumbnail",3,"Thumbnail (01_Thumbnail)",{},true},
         {"gallery",3,"Media gallery",{},true},
-        {"format_ue",4,"Unreal Engine","Unreal Engine",false},
+        {"format_ue",4,"Unreal Engine","Unreal Engine",true},
         {"format_blender",4,"Blender","Blender",false},
         {"format_fbx",4,"FBX","FBX",true},
         {"format_glb",4,"GLB","GLB",true},
@@ -297,6 +297,24 @@ QJsonObject mediaPlan(const QString& packRoot) {
     QJsonArray names;
     for(const auto& g:gallery)names.append(g.second);
     return {{"folder",QDir::toNativeSeparators(folder)},{"thumbnails",QJsonArray::fromStringList(thumbnails)},{"gallery",names}};
+}
+QJsonObject unrealProjectVersion(const QString& packRoot) {
+    const QString output=outputFolder(packRoot);
+    const auto reports=QDir(output).entryInfoList({"*ProjectInfoUE.json"},QDir::Files,QDir::Time);
+    if(reports.isEmpty())return {};
+    QFile file(reports.first().absoluteFilePath());
+    if(!file.open(QIODevice::ReadOnly))return {};
+    const auto compat=QJsonDocument::fromJson(file.readAll()).object().value("compatibility_and_file_information").toObject();
+    QJsonObject version;
+    const QString title=compat.value("version_title").toString().trimmed().left(30);
+    if(!title.isEmpty())version.insert("versionTitle",title);
+    const auto engines=compat.value("supported_engine_versions").toArray();
+    if(!engines.isEmpty())version.insert("engineVersions",engines);
+    // No target platforms in the report: the platforms it was developed and verified on.
+    auto platforms=compat.value("supported_target_platforms").toArray();
+    if(platforms.isEmpty())platforms=compat.value("supported_development_platforms").toArray();
+    if(!platforms.isEmpty())version.insert("targetPlatforms",platforms);
+    return version;
 }
 QJsonObject loadUploadState(const QString& packRoot) {
     QFile file(uploadStatePath(packRoot));
@@ -702,8 +720,14 @@ ToolResult addFormatTool(const QJsonObject& args,ToolContext& context) {
     const QFileInfo file(zip);
     context.info(QStringLiteral("Adding %1 to listing %2 with %3 (%4). Keep the Fab tab and the side panel open.")
                      .arg(step->format,id.left(8),file.fileName(),Package::formatBytes(file.size())));
-    const auto added=client.execute(QStringLiteral("fab_add_format"),{{"format",step->format},{"path",QDir::toNativeSeparators(file.absoluteFilePath())}},
-                                    context.cancelFlag,&error,3600000);
+    QJsonObject arguments{{"format",step->format},{"path",QDir::toNativeSeparators(file.absoluteFilePath())}};
+    if(step->format==QLatin1String("Unreal Engine")) {
+        // Fab names the new project version after the file: give it the pack's title, engines and platforms.
+        const auto version=unrealProjectVersion(pack);
+        for(auto it=version.begin();it!=version.end();++it)arguments.insert(it.key(),it.value());
+        context.info(QStringLiteral("Project version: %1").arg(QString::fromUtf8(QJsonDocument(version).toJson(QJsonDocument::Compact))));
+    }
+    const auto added=client.execute(QStringLiteral("fab_add_format"),arguments,context.cancelFlag,&error,3600000);
     auto result=outcomeResult(QStringLiteral("fab_add_format"),added,error,context);
     QString summary=added.value("result").toObject().value("message").toString();
     if(!result.ok) {

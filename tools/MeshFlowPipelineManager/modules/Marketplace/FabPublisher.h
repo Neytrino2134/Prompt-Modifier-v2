@@ -77,6 +77,8 @@ QString uploadStatePath(const QString& packRoot);
 QString listingDataPath(const QString& packRoot);
 // <pack>/MediaGallery/FAB root images: {folder, thumbnails[], gallery[] in numeric order}.
 QJsonObject mediaPlan(const QString& packRoot);
+// From <pack>/Output/*ProjectInfoUE.json: {versionTitle, engineVersions[], targetPlatforms[]} for Fab's project version.
+QJsonObject unrealProjectVersion(const QString& packRoot);
 QJsonObject loadUploadState(const QString& packRoot);
 bool saveUploadState(const QString& packRoot,const QJsonObject& state,QString* error);
 // Returns the state with steps.<step> = {status, message, at}.
