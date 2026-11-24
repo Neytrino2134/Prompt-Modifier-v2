@@ -1,4 +1,4 @@
-#include "IconPixelEditor.h"
+﻿#include "IconPixelEditor.h"
 #include "DialogChrome.h"
 #include "Localization.h"
 #include "ThemePalette.h"
@@ -137,6 +137,7 @@ public:
         updateCursor();
     }
     int smudgeStrength = 85;   // % of the carried colour left in each pixel the finger passes
+    int smudgeBlend = 15;      // % the carried colour drifts towards the pixels it passes over
     // Alt or Ctrl held: the eyedropper works until released. The real keyboard state is queried, so a
     // missed key event (for example Alt taken by the window menu) cannot leave the tool stuck or dead.
     void syncModifiers() {
@@ -351,7 +352,8 @@ private:
                 m_image.setPixel(pixel, qRgba(channel(out[1]), channel(out[2]), channel(out[3]), 255));
             }
         if (count == 0) return;
-        for (int k = 0; k < 4; ++k) m_carry[k] = m_carry[k] * s + under[k] / count * (1 - s);
+        const double drift = std::clamp(smudgeBlend, 0, 100) / 100.0;
+        for (int k = 0; k < 4; ++k) m_carry[k] = m_carry[k] * (1 - drift) + under[k] / count * drift;
     }
     void paintPixel(QPoint center) {
         if (m_tool == Tool::Smudge) { smudgeStep(center); return; }
@@ -417,7 +419,7 @@ private:
 
 IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* parent) : QDialog(parent), m_size(size) {
     setWindowTitle(QString("%1  %2 x %2").arg(I18n::text("Icon Editor")).arg(size));
-    resize(980, 780);
+    resize(980, 840);
     setMinimumSize(880, 720);
     setAcceptDrops(true);
     auto* root = new QVBoxLayout(this);
@@ -465,7 +467,7 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
         m_toolButtons.insert(int(entry.tool), button);
         toolColumn->addWidget(button);
         const Tool tool = entry.tool;
-        connect(button, &QToolButton::clicked, this, [this, tool] { m_canvas->setTool(tool); });
+        connect(button, &QToolButton::clicked, this, [this, tool] { m_canvas->setTool(tool); if (m_toolOptions) m_toolOptions(int(tool)); });
         if (tool == Tool::Pencil) button->setChecked(true);
     }
     toolColumn->addSpacing(6);
@@ -528,30 +530,6 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     m_alpha->setValue(255);
     alphaRow->addWidget(m_alpha, 1);
     sideColumn->addLayout(alphaRow);
-    auto* brushRow = new QHBoxLayout;
-    brushRow->addWidget(new QLabel(I18n::text("Brush size"), side));
-    auto* brush = new QSpinBox(side);
-    brush->setRange(1, std::max(1, size / 4));
-    brushRow->addStretch(1);
-    brushRow->addWidget(brush);
-    sideColumn->addLayout(brushRow);
-    connect(brush, qOverload<int>(&QSpinBox::valueChanged), this, [this](int value) { m_canvas->brush = value; });
-    m_canvas->brushChanged = [brush](int value) { brush->setValue(value); };
-    auto* fingerRow = new QHBoxLayout;
-    fingerRow->addWidget(new QLabel(I18n::text("Finger strength"), side));
-    auto* finger = new QSlider(Qt::Horizontal, side);
-    finger->setRange(50, 100);
-    finger->setValue(m_canvas->smudgeStrength);
-    finger->setToolTip(I18n::text("How much of the dragged color stays in each pixel the finger passes"));
-    auto* fingerValue = new QLabel(QString::number(m_canvas->smudgeStrength) + " %", side);
-    fingerRow->addWidget(finger, 1);
-    fingerRow->addWidget(fingerValue);
-    sideColumn->addLayout(fingerRow);
-    connect(finger, &QSlider::valueChanged, this, [this, fingerValue](int value) {
-        m_canvas->smudgeStrength = value;
-        fingerValue->setText(QString::number(value) + " %");
-    });
-
     sideColumn->addWidget(caption("PALETTE"));
     auto* palette = new QGridLayout;
     palette->setSpacing(4);
@@ -599,6 +577,72 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     sideColumn->addStretch(1);
     row->addWidget(side);
 
+    // ---- tool options bar: shows only the settings of the selected tool ----
+    auto* optionsBar = new QFrame(this);
+    optionsBar->setObjectName("iconPanel");
+    optionsBar->setStyleSheet(panelStyle);
+    auto* optionsRow = new QHBoxLayout(optionsBar);
+    optionsRow->setContentsMargins(12, 6, 12, 6);
+    optionsRow->setSpacing(10);
+    auto* optionsOuter = new QHBoxLayout;
+    optionsOuter->setContentsMargins(14, 12, 14, 0);
+    optionsOuter->addWidget(optionsBar);
+    root->addLayout(optionsOuter);
+    optionsBar->setFixedHeight(46);
+    const QString mutedStyle = QString("color:%1;font-size:11px;").arg(tc("#7f93ad").name());
+    const auto makeGroup = [&](QWidget*& out) {
+        out = new QWidget(optionsBar);
+        auto* layout = new QHBoxLayout(out);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->setSpacing(8);
+        optionsRow->addWidget(out);
+        return layout;
+    };
+    const auto sliderGroup = [&](QWidget*& out, const QString& title, const QString& tip, int min, int max, int value, std::function<void(int)> apply) {
+        auto* layout = makeGroup(out);
+        layout->addWidget(new QLabel(I18n::text(title), out));
+        auto* slider = new QSlider(Qt::Horizontal, out);
+        slider->setRange(min, max);
+        slider->setValue(value);
+        slider->setFixedWidth(140);
+        slider->setToolTip(I18n::text(tip));
+        auto* label = new QLabel(QString::number(value) + " %", out);
+        label->setFixedWidth(40);
+        layout->addWidget(slider);
+        layout->addWidget(label);
+        connect(slider, &QSlider::valueChanged, this, [label, apply](int v) { label->setText(QString::number(v) + " %"); apply(v); });
+    };
+    QWidget *brushGroup = nullptr, *strengthGroup = nullptr, *blendGroup = nullptr;
+    {
+        auto* layout = makeGroup(brushGroup);
+        layout->addWidget(new QLabel(I18n::text("Brush size"), brushGroup));
+        auto* brush = new QSpinBox(brushGroup);
+        brush->setRange(1, std::max(1, size / 4));
+        layout->addWidget(brush);
+        connect(brush, qOverload<int>(&QSpinBox::valueChanged), this, [this](int value) { m_canvas->brush = value; });
+        m_canvas->brushChanged = [brush](int value) { brush->setValue(value); };
+    }
+    sliderGroup(strengthGroup, "Finger strength", "How much of the dragged color stays in each pixel the finger passes", 50, 100,
+                m_canvas->smudgeStrength, [this](int v) { m_canvas->smudgeStrength = v; });
+    sliderGroup(blendGroup, "Blending", "How quickly the dragged color mixes with the pixels it passes over (0 = never, the streak keeps its color)", 0, 100,
+                m_canvas->smudgeBlend, [this](int v) { m_canvas->smudgeBlend = v; });
+    auto* toolHint = new QLabel(optionsBar);
+    toolHint->setStyleSheet(mutedStyle);
+    optionsRow->addWidget(toolHint, 1);
+    m_toolOptions = [=](int toolId) {
+        const Tool tool = Tool(toolId);
+        brushGroup->setVisible(tool == Tool::Pencil || tool == Tool::Eraser || tool == Tool::Smudge);
+        strengthGroup->setVisible(tool == Tool::Smudge);
+        blendGroup->setVisible(tool == Tool::Smudge);
+        const char* text = tool == Tool::Hand ? "Drag to pan the picture. Space also holds the hand."
+                         : tool == Tool::Zoom ? "Click to zoom in, right click to zoom out, drag left/right to zoom smoothly."
+                         : tool == Tool::Picker ? "Click a pixel to take its color. Alt or Ctrl switches to this tool while held."
+                         : tool == Tool::Pencil ? "Right click erases, Shift + click draws a straight line."
+                         : tool == Tool::Eraser ? "Makes pixels transparent."
+                                                : "Drag to pull the neighbouring pixels along the stroke.";
+        toolHint->setText(I18n::text(text));
+    };
+    m_toolOptions(int(Tool::Pencil));
     root->addWidget(body, 1);
     auto* footer = new QHBoxLayout;
     footer->setContentsMargins(14, 0, 14, 12);
