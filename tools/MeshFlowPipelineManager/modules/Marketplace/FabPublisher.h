@@ -79,6 +79,8 @@ QString listingDataPath(const QString& packRoot);
 QJsonObject mediaPlan(const QString& packRoot);
 // From <pack>/Output/*ProjectInfoUE.json: {versionTitle, engineVersions[], targetPlatforms[]} for Fab's project version.
 QJsonObject unrealProjectVersion(const QString& packRoot);
+// The Output archives a format upload step offers (Blender: the Lowpoly archive only).
+QStringList uploadArchives(const QString& packRoot,const QString& stepId);
 QJsonObject loadUploadState(const QString& packRoot);
 bool saveUploadState(const QString& packRoot,const QJsonObject& state,QString* error);
 // Returns the state with steps.<step> = {status, message, at}.

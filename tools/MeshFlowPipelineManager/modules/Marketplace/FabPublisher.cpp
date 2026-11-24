@@ -264,7 +264,7 @@ const QList<UploadStep>& uploadSteps() {
         {"thumbnail",3,"Thumbnail (01_Thumbnail)",{},true},
         {"gallery",3,"Media gallery",{},true},
         {"format_ue",4,"Unreal Engine","Unreal Engine",true},
-        {"format_blender",4,"Blender","Blender",false},
+        {"format_blender",4,"Blender (Lowpoly)","Blender",true},
         {"format_fbx",4,"FBX","FBX",true},
         {"format_glb",4,"GLB","GLB",true},
         {"format_uefn",4,"UEFN Source","UEFN Source",true},
@@ -297,6 +297,18 @@ QJsonObject mediaPlan(const QString& packRoot) {
     QJsonArray names;
     for(const auto& g:gallery)names.append(g.second);
     return {{"folder",QDir::toNativeSeparators(folder)},{"thumbnails",QJsonArray::fromStringList(thumbnails)},{"gallery",names}};
+}
+QStringList uploadArchives(const QString& packRoot,const QString& stepId) {
+    QString format;
+    for(const auto& s:uploadSteps())if(s.id==stepId)format=s.format;
+    QStringList archives=formatArchives(packRoot,format);
+    // Fab's Blender format gets the game-ready lowpoly .blend files; the 2 GB highpoly sculpts stay out.
+    if(stepId==QLatin1String("format_blender")) {
+        QStringList low;
+        for(const auto& a:archives)if(QFileInfo(a).fileName().contains(QLatin1String("_Blend_Lowpoly"),Qt::CaseInsensitive))low<<a;
+        archives=low;
+    }
+    return archives;
 }
 QJsonObject unrealProjectVersion(const QString& packRoot) {
     const QString output=outputFolder(packRoot);
@@ -699,7 +711,7 @@ ToolResult addFormatTool(const QJsonObject& args,ToolContext& context) {
     for(const auto& s:uploadSteps())if(s.id==stepId && s.stage==4)step=&s;
     if(!step)return ToolResult::failure(QStringLiteral("Unknown format step \"%1\".").arg(stepId));
     if(pack.isEmpty() || !QFileInfo(pack).isDir())return ToolResult::failure(QStringLiteral("Pack folder not found: %1").arg(pack));
-    const QStringList archives=formatArchives(pack,step->format);
+    const QStringList archives=uploadArchives(pack,step->id);
     if(archives.isEmpty())return ToolResult::failure(QStringLiteral("No %1 archive in %2. Build it in Package Builder first.").arg(step->format,QDir::toNativeSeparators(outputFolder(pack))));
     QString zip=args.value("file").toString().trimmed();
     if(zip.isEmpty()) {

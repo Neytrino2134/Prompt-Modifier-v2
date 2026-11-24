@@ -467,7 +467,7 @@ void MarketplacePage::runUploadStep(const QString& step) {
         if(existing.isEmpty()) {QMessageBox::information(this,"Add Format","Create the listing first (stage 1).");return;}
         QString format;
         for(const auto& s:Market::uploadSteps())if(s.id==step)format=s.format;
-        const QStringList archives=Market::formatArchives(packRoot(),format);
+        const QStringList archives=Market::uploadArchives(packRoot(),step);
         if(archives.isEmpty()) {
             QMessageBox::warning(this,"Add Format",QStringLiteral("No %1 archive in the pack's Output. Build it in Package Builder first.").arg(format));
             return;

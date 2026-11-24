@@ -428,6 +428,10 @@ private slots:
         QCOMPARE(version.value("versionTitle").toString(),QStringLiteral("Pack_01_Desert_Rocks"));
         QCOMPARE(version.value("engineVersions").toArray(),QJsonArray{"5.8"});
         QCOMPARE(version.value("targetPlatforms").toArray(),QJsonArray{"Windows"});
+        // Blender uploads only the Lowpoly archive.
+        const auto blender=uploadArchives(pack,"format_blender");
+        QCOMPARE(blender.size(),1);
+        QVERIFY(blender.first().endsWith("_Blend_Lowpoly.zip"));
     }
 
     void marketplaceBridgeClient() {
