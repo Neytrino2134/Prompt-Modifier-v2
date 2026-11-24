@@ -127,6 +127,15 @@ public:
         else m_tool = m_previousTool;
         updateCursor();
     }
+    // Alt held: the eyedropper works until it is released, then the previous tool returns.
+    void holdPicker(bool on) {
+        if (on == m_altHeld) return;
+        m_altHeld = on;
+        if (on) { m_altPrevious = m_tool; m_tool = Tool::Picker; }
+        else m_tool = m_held ? Tool::Hand : m_altPrevious;
+        if (!on && m_held) m_previousTool = m_altPrevious;
+        updateCursor();
+    }
     void stepBrush(int delta) { brush = std::clamp(brush + delta, 1, std::max(1, m_size / 4)); if (brushChanged) brushChanged(brush); }
     std::function<void(int)> brushChanged;
     bool undo() { return step(m_undo, m_redo); }
@@ -331,6 +340,8 @@ private:
     QPointF m_dollyStart, m_dollySource;
     double m_dollyZoom = 1;
     QPoint m_lastEnd;
+    bool m_altHeld = false;
+    Tool m_altPrevious = Tool::Pencil;
 
     friend class IconPixelEditor;
 };
@@ -748,7 +759,8 @@ void IconPixelEditor::keyPressEvent(QKeyEvent* event) {
     auto& registry = ShortcutRegistry::instance();
     const auto is = [&](const char* id) { return registry.matches(QString::fromLatin1(id), event); };
     const auto pick = [this](Tool tool) { if (auto* button = m_toolButtons.value(int(tool))) button->click(); };
-    if (is("UI::IconPixelEditor.hold_hand")) { if (!event->isAutoRepeat()) m_canvas->holdHand(true); }
+    if (event->key() == Qt::Key_Alt) { if (!event->isAutoRepeat()) m_canvas->holdPicker(true); }
+    else if (is("UI::IconPixelEditor.hold_hand")) { if (!event->isAutoRepeat()) m_canvas->holdHand(true); }
     else if (is("UI::IconPixelEditor.hand")) pick(Tool::Hand);
     else if (is("UI::IconPixelEditor.zoom")) pick(Tool::Zoom);
     else if (is("UI::IconPixelEditor.pencil")) pick(Tool::Pencil);
@@ -764,6 +776,7 @@ void IconPixelEditor::keyPressEvent(QKeyEvent* event) {
 }
 
 void IconPixelEditor::keyReleaseEvent(QKeyEvent* event) {
+    if (!event->isAutoRepeat() && event->key() == Qt::Key_Alt) m_canvas->holdPicker(false);
     if (!event->isAutoRepeat() && ShortcutRegistry::instance().matches("UI::IconPixelEditor.hold_hand", event)) m_canvas->holdHand(false);
     QDialog::keyReleaseEvent(event);
 }
