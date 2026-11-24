@@ -1,5 +1,7 @@
 #include "IconEncoder.h"
 #include <QBuffer>
+#include <QHash>
+#include <cmath>
 #include <QPainter>
 #include <QSaveFile>
 #include <algorithm>
@@ -40,6 +42,65 @@ QImage unsharp(const QImage& input, float amount) {
     return out;
 }
 
+// Pixel-art reduction: every target pixel looks at its block of source pixels and takes
+// a real colour from it (the dominant cluster, biased towards colours that stand out
+// from the block average so thin strokes survive) instead of blending. Alpha is binary.
+QImage pixelReduce(const QImage& source, int width, int height) {
+    const QImage src = source.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    QImage out(width, height, QImage::Format_ARGB32_Premultiplied);
+    out.fill(Qt::transparent);
+    const double sx = double(src.width()) / width, sy = double(src.height()) / height;
+    struct Bucket { double r = 0, g = 0, b = 0, w = 0; };
+    for (int dy = 0; dy < height; ++dy) {
+        const int y0 = int(std::floor(dy * sy)), y1 = std::min(src.height(), std::max(y0 + 1, int(std::ceil((dy + 1) * sy))));
+        auto* dst = reinterpret_cast<QRgb*>(out.scanLine(dy));
+        for (int dx = 0; dx < width; ++dx) {
+            const int x0 = int(std::floor(dx * sx)), x1 = std::min(src.width(), std::max(x0 + 1, int(std::ceil((dx + 1) * sx))));
+            const int total = (x1 - x0) * (y1 - y0);
+            double alphaSum = 0, mr = 0, mg = 0, mb = 0, mw = 0;
+            QHash<int, Bucket> buckets;
+            for (int y = y0; y < y1; ++y) {
+                const auto* line = reinterpret_cast<const QRgb*>(src.constScanLine(y));
+                for (int x = x0; x < x1; ++x) {
+                    const int a = qAlpha(line[x]);
+                    alphaSum += a;
+                    if (a < 128) continue;
+                    const QRgb p = qUnpremultiply(line[x]);
+                    const double w = a / 255.0;
+                    mr += qRed(p) * w; mg += qGreen(p) * w; mb += qBlue(p) * w; mw += w;
+                    Bucket& bucket = buckets[(qRed(p) >> 4) << 8 | (qGreen(p) >> 4) << 4 | (qBlue(p) >> 4)];
+                    bucket.r += qRed(p) * w; bucket.g += qGreen(p) * w; bucket.b += qBlue(p) * w; bucket.w += w;
+                }
+            }
+            if (mw <= 0 || alphaSum < 127.5 * total) continue; // mostly transparent: stays transparent
+            mr /= mw; mg /= mw; mb /= mw;
+            double best = -1, br = 0, bg = 0, bb = 0;
+            for (const Bucket& bucket : std::as_const(buckets)) {
+                const double r = bucket.r / bucket.w, g = bucket.g / bucket.w, b = bucket.b / bucket.w;
+                const double dist = std::sqrt((r - mr) * (r - mr) + (g - mg) * (g - mg) + (b - mb) * (b - mb)) / 441.0;
+                const double score = bucket.w * (1.0 + 2.0 * dist);
+                if (score > best) { best = score; br = r; bg = g; bb = b; }
+            }
+            // Average the pixels close to the winner so gradients inside a stroke stay clean.
+            double sr = 0, sg = 0, sb = 0, sw = 0;
+            for (int y = y0; y < y1; ++y) {
+                const auto* line = reinterpret_cast<const QRgb*>(src.constScanLine(y));
+                for (int x = x0; x < x1; ++x) {
+                    const int a = qAlpha(line[x]);
+                    if (a < 128) continue;
+                    const QRgb p = qUnpremultiply(line[x]);
+                    const double d = std::sqrt((qRed(p) - br) * (qRed(p) - br) + (qGreen(p) - bg) * (qGreen(p) - bg) + (qBlue(p) - bb) * (qBlue(p) - bb));
+                    if (d > 48) continue;
+                    sr += qRed(p); sg += qGreen(p); sb += qBlue(p); sw += 1;
+                }
+            }
+            if (sw > 0) { br = sr / sw; bg = sg / sw; bb = sb / sw; }
+            dst[dx] = qRgba(int(br + 0.5), int(bg + 0.5), int(bb + 0.5), 255);
+        }
+    }
+    return out;
+}
+
 QByteArray bmpEntry(const QImage& image) {
     const QImage argb = image.convertToFormat(QImage::Format_ARGB32);
     const int size = argb.width();
@@ -75,7 +136,11 @@ QImage renderSize(const QImage& source, int size, bool sharpen) {
         return canvas;
     QImage current = source.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     const int longSide = std::max(current.width(), current.height());
-    if (longSide != size) {
+    if (sharpen && size <= 48 && longSide > size) {
+        const double fit = double(size) / longSide;
+        current = pixelReduce(current, std::max(1, int(std::lround(current.width() * fit))),
+                              std::max(1, int(std::lround(current.height() * fit))));
+    } else if (longSide != size) {
         while (std::max(current.width(), current.height()) >= size * 2)
             current = current.scaled(std::max(1, current.width() / 2), std::max(1, current.height() / 2),
                                      Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
@@ -86,7 +151,7 @@ QImage renderSize(const QImage& source, int size, bool sharpen) {
         painter.setCompositionMode(QPainter::CompositionMode_Source);
         painter.drawImage((size - current.width()) / 2, (size - current.height()) / 2, current);
     }
-    if (sharpen && size <= 48 && longSide != size)
+    if (sharpen && size <= 48 && longSide < size)
         canvas = unsharp(canvas, size <= 32 ? 0.45f : 0.3f);
     return canvas.convertToFormat(QImage::Format_ARGB32);
 }
