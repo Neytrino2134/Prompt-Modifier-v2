@@ -405,6 +405,10 @@ private slots:
         QVERIFY(!dispatcher.invokeSync("market.create_listing",{{"pack_root",pack}},Caller::Agent).ok);   // needs confirmation
         const auto refused=dispatcher.invokeSync("market.create_listing",{{"pack_root",pack}},Caller::Ui);
         QVERIFY(!refused.ok && refused.error.contains("already has Fab listing abc-123-def"));
+        // Stage 2 needs the pack's listing data first.
+        QCOMPARE(listingDataPath(pack),QDir::cleanPath(pack+"/Marketplace/FabListing.json"));
+        const auto noData=dispatcher.invokeSync("market.fill_info",{{"pack_root",pack}},Caller::Ui);
+        QVERIFY(!noData.ok && noData.error.contains("FabListing.json"));
     }
 
     void marketplaceBridgeClient() {

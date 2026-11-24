@@ -260,7 +260,7 @@ QJsonObject BridgeClient::execute(const QString& tool,const QJsonObject& argumen
 const QList<UploadStep>& uploadSteps() {
     static const QList<UploadStep> steps={
         {"create",1,"Create listing",{},true},
-        {"info",2,"Main information",{},false},
+        {"info",2,"Main information",{},true},
         {"thumbnail",3,"Thumbnail (01_Thumbnail)",{},false},
         {"gallery",3,"Media gallery",{},false},
         {"format_ue",4,"Unreal Engine","Unreal Engine",false},
@@ -276,6 +276,10 @@ const QList<UploadStep>& uploadSteps() {
 QString uploadStatePath(const QString& packRoot) {
     const QString root=clean(packRoot);
     return root.isEmpty()?QString():root+QStringLiteral("/Marketplace/FabUpload.json");
+}
+QString listingDataPath(const QString& packRoot) {
+    const QString root=clean(packRoot);
+    return root.isEmpty()?QString():root+QStringLiteral("/Marketplace/FabListing.json");
 }
 QJsonObject loadUploadState(const QString& packRoot) {
     QFile file(uploadStatePath(packRoot));
@@ -555,6 +559,70 @@ ToolResult createListingTool(const QJsonObject& args,ToolContext& context) {
     return result;
 }
 
+// The pack's listing must be the one open in Chrome: returns an error text otherwise.
+QString requirePackListing(BridgeClient& client,const QJsonObject& state,ToolContext& context,QString* id) {
+    *id=state.value("listing_id").toString();
+    if(id->isEmpty())return QStringLiteral("This pack has no Fab listing yet: run Create listing first.");
+    QString error;
+    const auto read=client.execute(QStringLiteral("fab_get_page_state"),{},context.cancelFlag,&error,60000);
+    if(!error.isEmpty())return error;
+    const QString path=read.value("result").toObject().value("page").toObject().value("path").toString();
+    if(listingId(path)!=*id)
+        return QStringLiteral("Chrome shows %1, not the pack's listing %2. Open https://www.fab.com/portal/listings/%2/edit in the active tab.")
+            .arg(path.isEmpty()?QStringLiteral("no Fab listing"):path,*id);
+    return {};
+}
+
+// Stage 2: the pack's FabListing.json → side panel → title, description and Fab settings of the pack's listing.
+ToolResult fillInfoTool(const QJsonObject& args,ToolContext& context) {
+    const QString pack=clean(args.value("pack_root").toString());
+    if(pack.isEmpty() || !QFileInfo(pack).isDir())return ToolResult::failure(QStringLiteral("Pack folder not found: %1").arg(pack));
+    const QString data=listingDataPath(pack);
+    if(!QFileInfo(data).isFile())
+        return ToolResult::failure(QStringLiteral("Write the listing data first: %1 (title, description, tags, category, prices).").arg(QDir::toNativeSeparators(data)));
+    auto state=loadUploadState(pack);
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    QString id;
+    if(const auto problem=requirePackListing(client,state,context,&id);!problem.isEmpty())return ToolResult::failure(problem);
+    const auto fail=[&](const ToolResult& r){
+        state=withUploadStep(state,QStringLiteral("info"),QStringLiteral("failed"),r.error);
+        QString e;saveUploadState(pack,state,&e);
+        return r;
+    };
+    context.info(QStringLiteral("Loading %1 into the side panel").arg(QDir::toNativeSeparators(data)));
+    auto result=outcomeResult(QStringLiteral("fab_load_manifest"),
+        client.execute(QStringLiteral("fab_load_manifest"),{{"path",QDir::toNativeSeparators(data)}},context.cancelFlag,&error,60000),error,context);
+    if(!result.ok)return fail(result);
+    // The format data comes with it now, so the format steps can fill their fields later.
+    const QString output=outputFolder(pack);
+    if(QFileInfo(output).isDir()) {
+        const auto imported=client.execute(QStringLiteral("fab_import_reports"),{{"outputDir",QDir::toNativeSeparators(output)},{"mode","average"}},context.cancelFlag,&error,120000);
+        result=outcomeResult(QStringLiteral("fab_import_reports"),imported,error,context);
+        if(!result.ok)return fail(result);
+        for(const auto& note:imported.value("result").toObject().value("notes").toArray())context.info(note.toString());
+    }
+    if(context.isCancelled())return ToolResult::cancel();
+    context.info(QStringLiteral("Filling title, description, category, prices, tags and AI disclosure of listing %1").arg(id.left(8)));
+    result=outcomeResult(QStringLiteral("fab_fill_all"),
+        client.execute(QStringLiteral("fab_fill_all"),{{"thumbnail",false},{"gallery",false}},context.cancelFlag,&error),error,context);
+    if(!result.ok)return fail(result);
+    // Read back: title and description as Fab shows them, and Fab's own errors (media and formats come later).
+    const auto check=client.execute(QStringLiteral("fab_validate_listing"),{},context.cancelFlag,&error,120000);
+    const auto page=check.value("result").toObject().value("result").toObject().value("page").toObject();
+    for(const auto& e:page.value("errors").toArray())context.warning(QStringLiteral("Fab: %1").arg(e.toString()));
+    const QString checkMessage=check.value("result").toObject().value("message").toString();
+    if(!checkMessage.isEmpty())context.info(checkMessage);
+    const QString title=page.value("title").toString();
+    state=withUploadStep(state,QStringLiteral("info"),QStringLiteral("done"),title.isEmpty()?QStringLiteral("Filled"):title);
+    if(!saveUploadState(pack,state,&error))context.warning(error);
+    result.data.insert("listing_id",id);
+    result.data.insert("page",page);
+    return result;
+}
+
 ToolResult validateTool(const QJsonObject&,ToolContext& context) {
     BridgeClient client(BridgeConfig::load());
     QString error;
@@ -673,6 +741,17 @@ void registerTools(ToolRegistry& registry) {
     create.pathArguments={"pack_root"};
     create.writesFiles=true;create.requiresConfirmation=true;
     registry.registerTool(create,createListingTool);
+
+    ToolDescriptor info;
+    info.id="market.fill_info";
+    info.module="marketplace";
+    info.title="Fill Main Information on Fab";
+    info.description="Upload stage 2: loads <pack>/Marketplace/FabListing.json and the Output reports into the side panel, then fills title, "
+                     "description, category, prices, tags and AI disclosure of the pack's listing (it must be open in Chrome) and reads them back. No media."+bridgeNote;
+    info.inputSchema={{"type","object"},{"properties",packProperty},{"required",QJsonArray{"pack_root"}}};
+    info.pathArguments={"pack_root"};
+    info.writesFiles=true;info.requiresConfirmation=true;
+    registry.registerTool(info,fillInfoTool);
 
     ToolDescriptor validate;
     validate.id="market.validate_listing";

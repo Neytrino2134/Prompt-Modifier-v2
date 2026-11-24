@@ -10,7 +10,9 @@
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDir>
+#include <QFile>
 #include <QFileDialog>
+#include <QJsonDocument>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QGridLayout>
@@ -378,39 +380,74 @@ void MarketplacePage::updateUpload() {
 
 void MarketplacePage::runUploadStep(const QString& step) {
     if(isBusy())return;
-    if(step!=QLatin1String("create"))return;   // later stages are added one by one
     if(packRoot().isEmpty() || !QFileInfo(packRoot()).isDir()) {choosePack();return;}
+    const QString pack=QFileInfo(packRoot()).fileName();
     const QString existing=m_uploadState.value("listing_id").toString();
-    QMessageBox box(this);
-    box.setWindowTitle("Create Fab Listing");
-    box.setIcon(existing.isEmpty()?QMessageBox::Question:QMessageBox::Warning);
-    box.setText(existing.isEmpty()?QStringLiteral("Create a new Fab draft for %1?").arg(QFileInfo(packRoot()).fileName())
-                                  :QStringLiteral("%1 already has Fab listing %2. Create another draft?").arg(QFileInfo(packRoot()).fileName(),existing));
-    box.setInformativeText(QStringLiteral("Chrome opens Fab Publisher in a new tab and chooses Create Product → Single asset listing → 3D model. "
-                                          "The new draft is empty and private; its id is stored in the pack's Marketplace\\FabUpload.json.%1")
-                               .arg(existing.isEmpty()?QString():QStringLiteral("\n\nThe old draft stays on Fab; MeshFlow continues with the new one.")));
-    auto* create=box.addButton(existing.isEmpty()?"Create Listing":"Create Another",QMessageBox::AcceptRole);
-    box.addButton(QMessageBox::Cancel);
-    box.setDefaultButton(QMessageBox::Cancel);
-    box.exec();
-    if(box.clickedButton()!=create)return;
     QJsonObject args{{"pack_root",packRoot()}};
-    if(!existing.isEmpty())args.insert("force",true);
-    const QString title=QStringLiteral("Creating the Fab listing");
+    QString tool,title,doneChip,failChip;
+    if(step==QLatin1String("create")) {
+        QMessageBox box(this);
+        box.setWindowTitle("Create Fab Listing");
+        box.setIcon(existing.isEmpty()?QMessageBox::Question:QMessageBox::Warning);
+        box.setText(existing.isEmpty()?QStringLiteral("Create a new Fab draft for %1?").arg(pack)
+                                      :QStringLiteral("%1 already has Fab listing %2. Create another draft?").arg(pack,existing));
+        box.setInformativeText(QStringLiteral("Chrome opens Fab Publisher in a new tab and chooses Create Product → Single asset listing → 3D model. "
+                                              "The new draft is empty and private; its id is stored in the pack's Marketplace\\FabUpload.json.%1")
+                                   .arg(existing.isEmpty()?QString():QStringLiteral("\n\nThe old draft stays on Fab; MeshFlow continues with the new one.")));
+        auto* create=box.addButton(existing.isEmpty()?"Create Listing":"Create Another",QMessageBox::AcceptRole);
+        box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(QMessageBox::Cancel);
+        box.exec();
+        if(box.clickedButton()!=create)return;
+        if(!existing.isEmpty())args.insert("force",true);
+        tool="market.create_listing";title="Creating the Fab listing";doneChip="Listing created";failChip="Listing not created";
+    } else if(step==QLatin1String("info")) {
+        if(existing.isEmpty()) {QMessageBox::information(this,"Main Information","Create the listing first (stage 1).");return;}
+        const QString data=Market::listingDataPath(packRoot());
+        QFile file(data);
+        const auto manifest=file.open(QIODevice::ReadOnly)?QJsonDocument::fromJson(file.readAll()).object():QJsonObject();
+        if(manifest.isEmpty()) {
+            QMessageBox::warning(this,"Main Information",QStringLiteral("The listing data is missing or not valid JSON:\n%1\n\nWrite it first (title, description, tags, "
+                                                                     "category, prices).").arg(QDir::toNativeSeparators(data)));
+            return;
+        }
+        const auto product=manifest.value("product").toObject();
+        const auto pricing=manifest.value("pricing").toObject();
+        QMessageBox box(this);
+        box.setWindowTitle("Main Information");
+        box.setIcon(QMessageBox::Question);
+        box.setText(QStringLiteral("Fill the main information of listing %1?").arg(existing.left(8)));
+        box.setInformativeText(QStringLiteral("Title: %1\nCategory: %2 · %3 tags%4\nPrices: Personal %5 · Professional %6\nAI-generated: %7\n\n"
+                                              "Overwrites title and description of the listing open in Chrome (it must be %8) and applies its Fab settings. No media, no formats.")
+            .arg(product.value("title").toString(),product.value("category").toString()).arg(product.value("tags").toArray().size())
+            .arg(manifest.value("fab").toObject().value("replaceTags").toBool()?QStringLiteral(" (replacing the current tags)"):QString())
+            .arg(pricing.value("personal").toDouble()).arg(pricing.value("professional").toDouble())
+            .arg(product.value("aiGenerated").toBool()?QStringLiteral("yes"):QStringLiteral("no"),existing));
+        auto* fill=box.addButton("Fill on Fab",QMessageBox::AcceptRole);
+        auto* edit=box.addButton("Edit Listing Data",QMessageBox::ActionRole);
+        box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(fill);
+        box.exec();
+        if(box.clickedButton()==edit) {QDesktopServices::openUrl(QUrl::fromLocalFile(data));return;}
+        if(box.clickedButton()!=fill)return;
+        tool="market.fill_info";title="Filling the main information";doneChip="Main information filled";failChip="Main information not filled";
+    } else return;   // later stages are added one by one
     m_current->setText(title+QStringLiteral("…"));
     setChip(m_chip,title+QStringLiteral("…"),ChipState::Busy);
     appendLog(LogLevel::Info,title+QStringLiteral("…"));
-    m_call=m_dispatcher.invokeAsync("market.create_listing",args,Caller::Ui);
+    m_call=m_dispatcher.invokeAsync(tool,args,Caller::Ui);
     setBusy(true);
     connect(m_call,&ToolCall::logMessage,this,&MarketplacePage::appendLog);
-    connect(m_call,&ToolCall::finished,this,[this,title](const ToolResult& result){
+    connect(m_call,&ToolCall::finished,this,[this,title,doneChip,failChip](const ToolResult& result){
         m_call=nullptr;
-        if(result.cancelled) {appendLog(LogLevel::Warning,title+": cancelled. Check Fab Publisher Listings for a half-made draft.");setChip(m_chip,"Cancelled",ChipState::Warning);}
-        else if(!result.ok) {appendLog(LogLevel::Error,result.error);setChip(m_chip,"Listing not created",ChipState::Error);}
-        else setChip(m_chip,"Listing created",ChipState::Ready);
-        m_current->setText(result.ok?QStringLiteral("Listing %1 created").arg(result.data.value("listing_id").toString()):QStringLiteral("Stopped"));
+        if(result.cancelled) {appendLog(LogLevel::Warning,title+": cancelled. Changes already made on Fab stay.");setChip(m_chip,"Cancelled",ChipState::Warning);}
+        else if(!result.ok) {appendLog(LogLevel::Error,result.error);setChip(m_chip,failChip,ChipState::Error);}
+        else setChip(m_chip,doneChip,ChipState::Ready);
+        m_current->setText(result.ok?doneChip:QStringLiteral("Stopped"));
         updateUpload();
         setBusy(false);
+        // Refresh the bridge box: the open page has changed.
+        if(result.ok)runSteps({"check"});
     });
 }
 
