@@ -33,7 +33,8 @@ signals:
     void projectRootChanged(const QString& root);
 private:
     enum Column {ColInclude,ColType,ColSource,ColFiles,ColSize,ColStatus,ColCopy};
-    void copyArchive(const QString& category);
+    void copyArchive(const QString& category);          // this format only, replacing its archive in Output
+    void buildPackages(const QStringList& only);
     QWidget* buildSourceBox();
     QWidget* buildPackagesBox();
     QWidget* buildSettingsBox();

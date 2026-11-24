@@ -7,10 +7,7 @@
 #include "modules/PackageBuilder/PackagePresets.h"
 #include "modules/PackageBuilder/PackageScanner.h"
 #include <QCheckBox>
-#include <QClipboard>
 #include <QComboBox>
-#include <QGuiApplication>
-#include <QMimeData>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
@@ -535,8 +532,10 @@ void PackageBuilderPage::fillTable(const ScanResult& result) {
         auto* copyRow=new QHBoxLayout(copyCell);
         copyRow->setContentsMargins(4,0,4,0);
         auto* copyButton=new QToolButton(copyCell);
-        copyButton->setIcon(Theme::icon("document",14));
-        copyButton->setToolTip(QStringLiteral("Copy the built %1 archive (its path and the file) to the clipboard").arg(p.category));
+        copyButton->setIcon(Theme::icon("play",14));
+        copyButton->setEnabled(p.found && p.fileCount>0);
+        copyButton->setToolTip(copy?QStringLiteral("Copy the newest %1 export ZIP to Output now, replacing %2").arg(info->latestExport,archiveName(BuildSettings::fromJson(settingsArguments()),p.category))
+                                   :QStringLiteral("Build only %1 into Output now, replacing %2").arg(p.category,archiveName(BuildSettings::fromJson(settingsArguments()),p.category)));
         copyButton->setCursor(Qt::PointingHandCursor);
         connect(copyButton,&QToolButton::clicked,this,[this,category]{copyArchive(category);});
         copyRow->addWidget(copyButton,0,Qt::AlignCenter);
@@ -575,41 +574,38 @@ void PackageBuilderPage::resetSource(const QString& category) {
     scan();
 }
 
-void PackageBuilderPage::copyArchive(const QString& category) {
-    const auto settings=BuildSettings::fromJson(settingsArguments());
-    const QString folder=settings.outputDirectory.trimmed().isEmpty()?outputDirectory():settings.outputDirectory;
-    const QString archive=QDir::cleanPath(QDir(folder).filePath(archiveName(settings,category)));
-    if(!QFileInfo(archive).isFile()) {
-        appendLog(LogLevel::Warning,QStringLiteral("%1 is not built yet: %2").arg(category,QDir::toNativeSeparators(archive)));
-        return;
-    }
-    // Text for a file chooser's name field, a file URL for pasting into Explorer.
-    auto* mime=new QMimeData;
-    mime->setText(QDir::toNativeSeparators(archive));
-    mime->setUrls({QUrl::fromLocalFile(archive)});
-    QGuiApplication::clipboard()->setMimeData(mime);
-    appendLog(LogLevel::Info,QStringLiteral("Copied %1 (%2)").arg(QDir::toNativeSeparators(archive),formatBytes(QFileInfo(archive).size())));
-}
+void PackageBuilderPage::copyArchive(const QString& category) {buildPackages({category});}
 
-void PackageBuilderPage::build() {
+void PackageBuilderPage::build() {buildPackages({});}
+
+// all empty: the checked rows. Otherwise exactly the named formats, replacing their archives in Output
+// (the old archive is replaced only after the new one passes validation).
+void PackageBuilderPage::buildPackages(const QStringList& only) {
     if(isBusy())return;
     QJsonArray packages;
     QStringList existing;
     auto args=settingsArguments();
+    if(!only.isEmpty()) {
+        args.insert("overwrite_existing",true);
+        args.insert("clear_mesh_temp",false);
+    }
     const auto settings=BuildSettings::fromJson(args);
     for(int row=0;row<m_table->rowCount();++row) {
         auto* item=m_table->item(row,ColInclude);
-        if(!item || item->checkState()!=Qt::Checked || row>=m_scan.packages.size())continue;
+        if(!item || row>=m_scan.packages.size())continue;
         const auto& p=m_scan.packages[row];
-        if(!p.found)continue;
+        if(only.isEmpty()?item->checkState()!=Qt::Checked:!only.contains(p.category))continue;
+        if(!p.found) {appendLog(LogLevel::Warning,QStringLiteral("%1: no source found, nothing to build.").arg(p.category));continue;}
         packages.append(QJsonObject{{"category",p.category},{"source_folder",p.sourceFolder}});
         const QString archive=QDir(settings.outputDirectory).filePath(archiveName(settings,p.category));
         if(QFileInfo::exists(archive))existing<<QFileInfo(archive).fileName();
     }
     if(packages.isEmpty()) {
-        QMessageBox::information(this,"Package Builder",m_scan.packages.isEmpty()?"Scan a project first.":"Select at least one package to build.");
+        if(only.isEmpty())QMessageBox::information(this,"Package Builder",m_scan.packages.isEmpty()?"Scan a project first.":"Select at least one package to build.");
         return;
     }
+    if(!only.isEmpty() && !existing.isEmpty())
+        appendLog(LogLevel::Info,QStringLiteral("Replacing %1 after the new archive is verified.").arg(existing.join(", ")));
     if(!existing.isEmpty() && !settings.overwriteExisting) {
         QMessageBox box(QMessageBox::Question,"Package Builder",
             QStringLiteral("These archives already exist in the output folder:\n\n%1\n\nReplace them? The old archives are replaced only after the new ones pass validation.")
