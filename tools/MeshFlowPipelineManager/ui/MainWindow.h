@@ -50,6 +50,7 @@ private:
     void restoreLayout();
     void saveLayout();
     void resetLayout();
+    void quitApplication();          // tray menu Exit: the real close (asks while jobs run)
 
     ToolDispatcher& m_dispatcher;
     NavigationPanel* m_nav=nullptr;
@@ -68,6 +69,8 @@ private:
     QToolButton* m_fullscreenButton = nullptr;
     QSystemTrayIcon* m_tray = nullptr;
     bool m_fullscreenWasMaximized = false;
+    bool m_quitting = false;
+    bool m_trayHintShown = false;
     int m_sizePreset = 0;
     PackageBuilderPage* m_packageBuilder=nullptr;
     BlenderProcessingPage* m_blender=nullptr;

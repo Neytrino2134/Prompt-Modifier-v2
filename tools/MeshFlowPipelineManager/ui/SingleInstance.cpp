@@ -21,6 +21,9 @@ SingleInstance::SingleInstance(QObject* parent):QObject(parent),m_server(new QLo
     });
 }
 bool SingleInstance::listen() {
+    // On Windows listen() also succeeds while another instance owns the pipe name (it just adds a
+    // pipe instance), so ask first: a running MeshFlow answers and this launch only activates it.
+    if(MeshFlowIpc::isRunning())return false;
     if(m_server->listen(MeshFlowIpc::serverName()))return true;
     // A stale server name left by a crashed instance: nobody answers, so take it over.
     if(MeshFlowIpc::isRunning())return false;

@@ -1,5 +1,6 @@
 <!DOCTYPE RCC><RCC version="1.0">
 <qresource prefix="/icons">
     <file alias="checkbox-check.svg">../../resources/checkbox-check.svg</file>
+    <file alias="PipelineManager.ico">../../resources/PipelineManager.ico</file>
 </qresource>
 </RCC>

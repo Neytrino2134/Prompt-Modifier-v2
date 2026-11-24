@@ -12,12 +12,16 @@
 #include "ui/SettingsPage.h"
 #include "ui/SingleInstance.h"
 #include <QApplication>
+#include <QIcon>
 
 int main(int argc,char** argv) {
     QApplication app(argc,argv);
     QApplication::setOrganizationName("MeshFlow");
     QApplication::setApplicationName("MeshFlowPipelineManager");
     QApplication::setApplicationVersion("0.1.0");
+    QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/PipelineManager.ico")));
+    // Closing the window hides it to the tray; the app ends only through Exit (tray menu).
+    QApplication::setQuitOnLastWindowClosed(false);
 
     MeshFlow::Ui::SingleInstance channel;
     bool listening=channel.listen();

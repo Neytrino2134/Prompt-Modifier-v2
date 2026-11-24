@@ -15,8 +15,10 @@
 #include "core/PipelineCatalog.h"
 #include "core/ToolDispatcher.h"
 #include "meshflow/MeshFlowIpc.h"
+#include <QApplication>
 #include <QCloseEvent>
 #include <QGroupBox>
+#include <QIcon>
 #include <QHBoxLayout>
 #include <QJsonDocument>
 #include <QListWidget>
@@ -45,7 +47,7 @@
 namespace MeshFlow::Ui {
 MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget* parent):QMainWindow(parent),m_dispatcher(dispatcher) {
     setWindowTitle("MeshFlow Pipeline Manager v0.1");
-    setWindowIcon(Theme::icon("cube",64,"#00d2ff"));
+    setWindowIcon(QIcon(QStringLiteral(":/icons/PipelineManager.ico")));
     setWindowFlag(Qt::FramelessWindowHint);
     setMinimumSize(520, 320);
 
@@ -251,19 +253,35 @@ QWidget* MainWindow::createTitleBar() {
     });
     auto* hideButton = button("windowHide", tr("Hide to notification area"), IconType::PxEyeOff);
     if (QSystemTrayIcon::isSystemTrayAvailable()) {
+        // Always in the notification area while MeshFlow runs; closing the window only hides it.
         m_tray = new QSystemTrayIcon(windowIcon(), this);
         m_tray->setToolTip(windowTitle());
         auto* trayMenu = new QMenu(this);
-        trayMenu->addAction(tr("Show MeshFlow"), this, &MainWindow::bringToFront);
-        trayMenu->addAction(tr("Close MeshFlow"), this, [this] { bringToFront(); close(); });
+        trayMenu->addAction(windowIcon(), tr("Show MeshFlow"), this, &MainWindow::bringToFront);
+        QString section;
+        for (const auto& module : Pipeline::modules()) {
+            if (module.section.isEmpty() && module.id != "dashboard") continue; // dashboard-only stages have no tab
+            if (module.section != section) {
+                trayMenu->addSeparator();
+                section = module.section;
+            }
+            const QString id = module.id;
+            trayMenu->addAction(Theme::icon(module.icon, 16), tr("Open %1").arg(module.title), this, [this, id] {
+                showPage(id);
+                bringToFront();
+            });
+        }
+        trayMenu->addSeparator();
+        trayMenu->addAction(tr("Exit MeshFlow"), this, &MainWindow::quitApplication);
         m_tray->setContextMenu(trayMenu);
         connect(m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
-            if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) bringToFront();
+            if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) {
+                if (isVisible() && !isMinimized() && isActiveWindow()) hide();
+                else bringToFront();
+            }
         });
-        connect(hideButton, &QToolButton::clicked, this, [this] {
-            m_tray->show();
-            hide();
-        });
+        connect(hideButton, &QToolButton::clicked, this, &QWidget::hide);
+        m_tray->show();
     } else {
         hideButton->setEnabled(false);
         hideButton->setToolTip(tr("Notification area is unavailable"));
@@ -485,7 +503,6 @@ void MainWindow::setAiPanelVisible(bool visible) {
     if(m_aiToggle->isChecked()!=visible)m_aiToggle->setChecked(visible);
 }
 void MainWindow::bringToFront() {
-    if (m_tray) m_tray->hide();
     if (isMinimized()) setWindowState(windowState() & ~Qt::WindowMinimized);
     show();
     raise();
@@ -532,7 +549,24 @@ void MainWindow::resetLayout() {
     m_aiToggle->setChecked(true);
     QMessageBox::information(this,"MeshFlow","Panel sizes were reset. Package Builder panels return to their default sizes on the next start.");
 }
+void MainWindow::quitApplication() {
+    m_quitting=true;
+    if(!isVisible())bringToFront(); // the questions below need a visible parent
+    if(!close())m_quitting=false;
+}
 void MainWindow::closeEvent(QCloseEvent* event) {
+    if(!m_quitting && m_tray && m_tray->isVisible()) {
+        // The close button hides to the tray; running jobs keep going. Exit is in the tray menu.
+        saveLayout();
+        hide();
+        event->ignore();
+        if(!m_trayHintShown) {
+            m_trayHintShown=true;
+            m_tray->showMessage("MeshFlow",tr("MeshFlow keeps running in the notification area. Use Exit MeshFlow in its menu to quit."),
+                                windowIcon(),4000);
+        }
+        return;
+    }
     if(m_packageBuilder->isBusy()) {
         const auto answer=QMessageBox::question(this,"MeshFlow","A build is running. Cancel it and close? Finished archives are kept; the unfinished one is removed.");
         if(answer!=QMessageBox::Yes) {event->ignore();return;}
@@ -557,6 +591,8 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     saveLayout();
     m_dispatcher.cancelAll();
     m_dispatcher.waitForIdle(10000);
+    if(m_tray)m_tray->hide();
     event->accept();
+    QMetaObject::invokeMethod(qApp,&QCoreApplication::quit,Qt::QueuedConnection);
 }
 }

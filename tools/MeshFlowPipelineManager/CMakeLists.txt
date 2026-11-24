@@ -133,6 +133,7 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/SingleInstance.h
     ui/SingleInstance.cpp
     MeshFlow.qrc
+    MeshFlow.rc
 )
 target_link_libraries(MeshFlowPipelineManager PRIVATE MeshFlowCore ShortcutSystem Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 if(WIN32)
