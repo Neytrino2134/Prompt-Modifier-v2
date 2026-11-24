@@ -268,7 +268,7 @@ const QList<UploadStep>& uploadSteps() {
         {"format_fbx",4,"FBX","FBX",true},
         {"format_glb",4,"GLB","GLB",true},
         {"format_uefn",4,"UEFN Source","UEFN Source",false},
-        {"format_zbrush",4,"ZBrush","ZBrush",false},
+        {"format_zbrush",4,"ZBrush","ZBrush",true},
         {"format_gltf",4,"glTF (from the GLB upload)","GLTF, GLB, USDZ",false},
     };
     return steps;
