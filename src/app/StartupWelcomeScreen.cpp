@@ -1,5 +1,7 @@
 ﻿#include "ConfirmDialog.h"
 #include "StartupWelcomeScreen.h"
+#include <QSvgRenderer>
+#include <QPainter>
 #include <QWindow>
 
 #include "Application.h"
@@ -154,23 +156,23 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
 
     auto *logo = new QLabel(this);
     logo->setObjectName("welcomeLogo");
-    // Transparent P2 mark (no background tile), rendered at the screen density for a crisp edge.
+    // Transparent P2 mark (vector, no background tile and no glow), rendered at the screen density.
     {
         const qreal ratio = std::max<qreal>(1.0, devicePixelRatioF());
-        QPixmap mark = QPixmap(":/icons/p2.png").scaled(int(92 * ratio), int(92 * ratio), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        QPixmap mark(int(92 * ratio), int(92 * ratio));
+        mark.fill(Qt::transparent);
+        {
+            QPainter painter(&mark);
+            QSvgRenderer renderer(QStringLiteral(":/icons/p2.svg"));
+            renderer.render(&painter, QRectF(0, 0, mark.width(), mark.height()));
+        }
         mark.setDevicePixelRatio(ratio);
         logo->setPixmap(mark);
     }
     logo->setAlignment(Qt::AlignCenter);
     logo->setFixedSize(92, 92);
     logo->setFont(App::Application::getTitleFont(34, QFont::Black));
-    logo->setStyleSheet("background:transparent;border:0;");
-    auto *shadow = new QGraphicsDropShadowEffect(logo);
-    shadow->setBlurRadius(34);
-    shadow->setColor(QColor(0, 207, 255, 150));
-    shadow->setOffset(0, 4);
-    logo->setGraphicsEffect(shadow);
-    root->addWidget(logo, 0, Qt::AlignHCenter);
+    logo->setStyleSheet("background:transparent;border:0;");    root->addWidget(logo, 0, Qt::AlignHCenter);
 
     auto *welcome = new QLabel("WELCOME TO", this);
     welcome->setAlignment(Qt::AlignCenter);
