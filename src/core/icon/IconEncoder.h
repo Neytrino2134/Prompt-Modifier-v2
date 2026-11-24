@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <QByteArray>
 #include <QColor>
 #include <QImage>
@@ -10,7 +10,7 @@ namespace Core::Icon {
 // Sizes written to every icon: Explorer, taskbar, title bars and high-DPI scaling.
 inline const QVector<int> Sizes{16, 24, 32, 48, 64, 128, 256};
 
-// Tuning of the pixel-art reduction used for sizes up to 48 px.
+// Tuning of the pixel-art reduction used for sizes up to 128 px.
 struct ReduceOptions {
     QColor mainColor;     // invalid = none: the icon's main colour, preferred when a block holds several colours
     int priority = 60;    // 0-100: how strongly the main colour wins
@@ -23,7 +23,7 @@ struct ReduceOptions {
 };
 
 // Fits `source` into a transparent size x size square. Large reductions are done in
-// halving steps so small sizes keep detail; `sharpen` makes sizes up to 48 px use the
+// halving steps so small sizes keep detail; `sharpen` makes sizes up to 128 px use the
 // pixel-art reduction (real block colours, binary alpha) tuned by `options`.
 QImage renderSize(const QImage& source, int size, bool sharpen, const ReduceOptions& options = ReduceOptions());
 

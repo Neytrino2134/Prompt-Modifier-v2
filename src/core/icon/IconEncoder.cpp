@@ -200,7 +200,7 @@ QImage renderSize(const QImage& source, int size, bool sharpen, const ReduceOpti
         return canvas;
     QImage current = source.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     const int longSide = std::max(current.width(), current.height());
-    if (sharpen && size <= 48 && longSide > size) {
+    if (sharpen && size <= 128 && longSide > size) {
         const double fit = double(size) / longSide;
         current = pixelReduce(current, std::max(1, int(std::lround(current.width() * fit))),
                               std::max(1, int(std::lround(current.height() * fit))), options);

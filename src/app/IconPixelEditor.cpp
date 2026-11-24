@@ -752,7 +752,7 @@ IconPixelEditor::~IconPixelEditor() {
 QImage IconPixelEditor::result() const { return m_canvas->image(); }
 
 void IconPixelEditor::setConversion(const QImage& source, const Core::Icon::ReduceOptions& options) {
-    if (source.isNull() || m_size > 48 || m_convPanel) return;
+    if (source.isNull() || m_size > 128 || m_convPanel) return;
     m_source = source;
     m_options = options;
     const QString panelStyle = QString("QFrame#iconPanel{background:%1;border:1px solid %2;border-radius:10px;}")
@@ -855,7 +855,7 @@ void IconPixelEditor::setConversion(const QImage& source, const Core::Icon::Redu
     connect(m_prioritySlider, &QSlider::valueChanged, this, changed);
     connect(m_thresholdSlider, &QSlider::valueChanged, this, changed);
     connect(m_smoothSlider, &QSlider::valueChanged, this, changed);
-    auto* note = new QLabel(I18n::text("Applies to every generated size up to 48 px when you press Apply. Re-converting replaces pencil edits of this size (Ctrl+Z restores them)."), m_convPanel);
+    auto* note = new QLabel(I18n::text("Applies to every generated size up to 128 px when you press Apply. Re-converting replaces pencil edits of this size (Ctrl+Z restores them)."), m_convPanel);
     note->setWordWrap(true);
     note->setStyleSheet(muted);
     column->addWidget(note);
