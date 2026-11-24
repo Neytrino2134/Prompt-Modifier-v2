@@ -25,6 +25,7 @@
     <file alias="clipboard-hub.ico">resources/ClipBoardHub.ico</file>
     <file alias="icon.png">resources/icon.png</file>
     <file alias="tray-icon.png">resources/tray-icon.png</file>
+    <file alias="p2.png">resources/p2.png</file>
     <file alias="tray-icon-16.png">resources/tray-icon-16.png</file>
     <file alias="folder-icon.ico">resources/Icon Folder Promp2.ico</file>
 </qresource>

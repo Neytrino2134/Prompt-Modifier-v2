@@ -1,4 +1,4 @@
-#include "ConfirmDialog.h"
+﻿#include "ConfirmDialog.h"
 #include "StartupWelcomeScreen.h"
 #include <QWindow>
 
@@ -154,9 +154,15 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
 
     auto *logo = new QLabel(this);
     logo->setObjectName("welcomeLogo");
-    logo->setPixmap(QPixmap(":/icons/icon.png").scaled(72, 72, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    // Transparent P2 mark (no background tile), rendered at the screen density for a crisp edge.
+    {
+        const qreal ratio = std::max<qreal>(1.0, devicePixelRatioF());
+        QPixmap mark = QPixmap(":/icons/p2.png").scaled(int(92 * ratio), int(92 * ratio), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        mark.setDevicePixelRatio(ratio);
+        logo->setPixmap(mark);
+    }
     logo->setAlignment(Qt::AlignCenter);
-    logo->setFixedSize(72, 72);
+    logo->setFixedSize(92, 92);
     logo->setFont(App::Application::getTitleFont(34, QFont::Black));
     logo->setStyleSheet("background:transparent;border:0;");
     auto *shadow = new QGraphicsDropShadowEffect(logo);
