@@ -1,8 +1,11 @@
 # MeshFlow Pipeline Manager v0.1
 
 Отдельная утилита экосистемы Prompt Modifier 2 для следующих этапов 3D-производства.
-Сейчас это оболочка-концепт: модули пайплайна дорабатываются по отдельности. Рабочий
-модуль пока один — **Package Builder**.
+Рабочие модули включают Package Builder, Blender Processing, Unreal Integration,
+Media Gallery и Marketplace. Инструкции внешнему агенту: [AGENTS.md](AGENTS.md).
+Unreal Integration управляет плагином AssetPackPipeline через MCP, включая
+UE 5.8 поставку для Fab и UEFN Source. Внешний агент запускает тот же реестр
+команд через `--agent-request <JSON>` и получает атомарный JSON результата.
 
 ## Сборка
 
@@ -163,7 +166,6 @@ MeshFlow запускает Blender и ведёт историю задач, о�
 
 ## Что сознательно не сделано в v0.1
 
-- Управление Unreal.
 - 3D-генерация.
 - Node editor и копия canvas PM2.
 - Облако и автопубликация.

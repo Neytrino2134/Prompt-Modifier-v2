@@ -208,7 +208,13 @@ QJsonObject inspectExports(const QString& packRoot) {
             const QJsonObject row{{"kind",kind},{"folder",QDir::toNativeSeparators(folder.absoluteFilePath())},{"name",folder.fileName()},
                                   {"stamp",m.captured(3)},{"zips",zips},{"zip_bytes",double(zipBytes)},{"project_info",infos},{"renders",renders}};
             all.append(row);
-            if(!zips.isEmpty() && row.value("stamp").toString()>latest.value(kind).toObject().value("stamp").toString())latest.insert(kind,row);
+            bool projectArchive=false;
+            for(const auto& zip:zips) {
+                const auto name=zip.toString();
+                if(kind=="UEFN"?name.endsWith("_UEFN_Source.zip",Qt::CaseInsensitive):
+                   name.contains("_Project",Qt::CaseInsensitive))projectArchive=true;
+            }
+            if(projectArchive && !infos.isEmpty() && row.value("stamp").toString()>latest.value(kind).toObject().value("stamp").toString())latest.insert(kind,row);
         }
     }
     data.insert("exports",all);
@@ -366,7 +372,9 @@ ToolResult runUeTool(const QJsonObject& args,ToolContext& context) {
 ToolResult clearHub(const UnrealConfig& config,ToolContext& context);
 
 ToolResult runUefnTool(const QJsonObject& args,ToolContext& context) {
-    const auto config=UnrealConfig::load();
+    auto config=UnrealConfig::load();
+    // Agent jobs can name the live hub without changing the user's saved UI selection.
+    if(args.contains("uefn_project"))config.uefnProject=clean(args.value("uefn_project").toString());
     const QString pack=args.value("pack_root").toString();
     if(pack.isEmpty() || !QFileInfo(pack).isDir())return ToolResult::failure(QStringLiteral("Pack folder not found: %1").arg(pack));
     if(config.uefnProject.isEmpty() || !QFileInfo(config.uefnProject).isFile())
@@ -716,6 +724,9 @@ void registerTools(ToolRegistry& registry) {
     uefn.id="unreal.run_uefn";uefn.module="unreal";uefn.title="Export UEFN Source";
     uefn.description="Clears the previous pack from the UEFN hub (backup first), imports the pack into it (opening UEFN if needed), builds and validates the demo map and packages the UEFN Source ZIP + ProjectInfoUEFN."+settingsNote;
     uefn.inputSchema={{"type","object"},{"properties",pack},{"required",QJsonArray{"pack_root"}}};
+    auto uefnProperties=pack;
+    uefnProperties.insert("uefn_project",stringProperty("Optional explicit UEFN hub .uefnproject; otherwise uses the saved UI setting."));
+    uefn.inputSchema.insert("properties",uefnProperties);
     uefn.pathArguments={"pack_root"};
     uefn.writesFiles=true;uefn.requiresConfirmation=true;
     registry.registerTool(uefn,runUefnTool);
