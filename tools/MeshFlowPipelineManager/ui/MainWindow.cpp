@@ -10,6 +10,7 @@
 #include "PackSourceBar.h"
 #include "PackageBuilderPage.h"
 #include "PlaceholderPage.h"
+#include "TaskPanel.h"
 #include "SettingsPage.h"
 #include "Widgets.h"
 #include "core/PipelineCatalog.h"
@@ -86,6 +87,8 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     centerLayout->addWidget(m_headerHost);
     m_stack=new QStackedWidget(center);
     centerLayout->addWidget(m_stack,1);
+    // Pinned under every page: the core's worker slots (buttons and agent jobs).
+    centerLayout->addWidget(new TaskPanel(dispatcher,center));
     center->setMinimumWidth(240);
     m_ai=new AiAssistantPanel(dispatcher,m_splitter);
     m_splitter->addWidget(m_nav);

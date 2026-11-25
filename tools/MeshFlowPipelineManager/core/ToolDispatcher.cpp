@@ -60,6 +60,7 @@ ToolCall* ToolDispatcher::invokeAsync(const QString& toolId,const QJsonObject& a
     auto handler=m_registry.handler(toolId);
     auto cancel=call->m_cancel;
     m_pool.start([call,handler,arguments,cancel,toolId]{
+        QMetaObject::invokeMethod(call,[call]{emit call->started();},Qt::QueuedConnection);
         // Progress is coalesced to ~30 updates a second; the last one is always delivered.
         auto lastProgress=std::make_shared<QElapsedTimer>();
         ToolContext context;

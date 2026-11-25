@@ -136,6 +136,8 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/Widgets.cpp
     ui/SingleInstance.h
     ui/SingleInstance.cpp
+    ui/TaskPanel.h
+    ui/TaskPanel.cpp
     MeshFlow.qrc
     MeshFlow.rc
 )

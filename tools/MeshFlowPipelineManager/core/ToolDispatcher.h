@@ -17,6 +17,8 @@ public:
     void cancel() {m_cancel->store(true);}
     bool isCancelRequested() const {return m_cancel->load();}
 signals:
+    // A worker thread took the call (until then it waits in the queue).
+    void started();
     void progress(const MeshFlow::ToolProgress& progress);
     void logMessage(MeshFlow::LogLevel level,const QString& message);
     void finished(const MeshFlow::ToolResult& result);
@@ -49,6 +51,7 @@ public:
     // Runs on the dispatcher's worker pool. Never returns null; a refused call finishes with an error.
     ToolCall* invokeAsync(const QString& toolId,const QJsonObject& arguments,Caller caller,const CallOptions& options={});
     bool hasActiveCalls() const {return !m_active.isEmpty();}
+    int maxConcurrentCalls() const {return m_pool.maxThreadCount();}
     void cancelAll();
     bool waitForIdle(int msecs=-1);
 signals:
