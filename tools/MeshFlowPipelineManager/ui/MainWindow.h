@@ -20,6 +20,7 @@ class PackSourceBar;
 class PackageBuilderPage;
 class MediaGalleryPage;
 class MarketplacePage;
+class ListingEditorPage;
 class UnrealIntegrationPage;
 
 class MainWindow final : public QMainWindow {
@@ -78,6 +79,7 @@ private:
     BlenderProcessingPage* m_blender=nullptr;
     MediaGalleryPage* m_mediaGallery=nullptr;
     MarketplacePage* m_marketplace=nullptr;
+    ListingEditorPage* m_listingEditor=nullptr;
     UnrealIntegrationPage* m_unreal=nullptr;
     QListWidget* m_channelLog=nullptr;
     QHash<QString,QWidget*> m_pages;

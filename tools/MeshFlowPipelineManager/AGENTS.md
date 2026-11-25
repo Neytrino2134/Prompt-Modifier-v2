@@ -55,8 +55,6 @@ Sequence:
    clears the previous pack in the configured UEFN hub before export. Verify
    the hub identity before approving this operation. An explicit `uefn_project`
    argument selects the .uefnproject for this job without changing saved UI settings.
-   The optional `format` argument selects `FBX` or `GLB` for that UEFN job without
-   changing the saved source format. Invalid formats are rejected before hub cleanup.
 5. `unreal.list_exports`, `pack_root`. Check ZIP integrity, ProjectInfoUE and/or
    ProjectInfoUEFN, image outputs and elapsed reports. Use the returned folders.
    A renders-only partial folder is not treated as the latest complete project.
@@ -72,3 +70,45 @@ Make focused edits here and preserve unrelated changes in the enclosing PM2
 checkout. Build `MeshFlowPipelineManager` and relevant tests with the shared
 CMake build. A live workflow and output verification are required before
 claiming that the external application integration works.
+
+## Listing preparation (Listing Editor)
+
+Before Marketplace Publishing a pack needs its listing data (preset and
+`<pack>/Marketplace/FabListing.json`). Prepare it with the `listing.*` tools;
+the Listing Editor page shows the same data and reloads when an agent saves.
+
+1. `listing.facts`, `pack_root`: numbers from the Output reports (assets, static
+   meshes, LOD wording, triangles, size range, materials, maps, formats, media).
+2. `listing.get`, `pack_root`: the current preset and its versions. A pack without
+   one: `listing.create` with `pack_root` and optionally `from_pack` (another pack's
+   preset), otherwise the template with {placeholders}.
+3. Write title, description and tags from the facts only. `listing.template` gives
+   the house structure and the rules (title <= 80 characters, single-word tags,
+   N LODs (LOD0–LOD{N-1}), collision Auto-generated).
+4. `listing.validate`, then `listing.save` with `pack_root`, `manifest` and a `kind`
+   such as `agent`. Save refuses while errors remain; files.* come from Output.
+5. Prices are the user's decision: keep the preset's prices or ask.
+
+Then the upload sequence: `market.create_listing`, `market.fill_info`,
+`market.upload_media` (thumbnail, gallery), `market.add_format` per step
+(format_ue ... format_gltf), `market.validate_listing`. Never submit without the
+user's explicit request (`market.submit_for_review` needs `approved: true`).
+
+## Full asset pack by number
+
+"Сделай ассет пак N" authorizes a full local delivery. Resolve N to the unique
+source pack, then run the UE 5.8 and UEFN branches of the sequence above with the
+production settings. Use a verified successful branch from the same source
+revision when recovering a partial job. Confirm the exact hub identity through
+readiness. The configured hubs are temporary and prior imports may be cleared
+through the scoped tools without a separate user confirmation. Keep finished
+deliveries and source assets outside the cleanup scope.
+
+Recover from correctable hub state and rerun the failed branch. After a timeout,
+check the persisted job state before retrying. Treat missing required artifacts
+as incomplete even if the worker exits successfully. Verify both project ZIPs,
+ProjectInfo JSON, documentation ZIPs and requested media before reporting success.
+
+After a plugin deployment, confirm that the editor serving MCP was restarted
+with the new files. Resolve duplicate instances of the same temporary hub
+before retrying a failed workflow.

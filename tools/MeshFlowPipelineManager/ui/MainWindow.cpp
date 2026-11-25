@@ -10,6 +10,7 @@
 #include "PackSourceBar.h"
 #include "PackageBuilderPage.h"
 #include "PlaceholderPage.h"
+#include "ListingEditorPage.h"
 #include "TaskPanel.h"
 #include "SettingsPage.h"
 #include "Widgets.h"
@@ -133,6 +134,8 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_pages.insert("media_gallery",m_mediaGallery);
     m_unreal=new UnrealIntegrationPage(dispatcher,m_stack);
     m_pages.insert("unreal",m_unreal);
+    m_listingEditor=new ListingEditorPage(dispatcher,m_stack);
+    m_pages.insert("listing_editor",m_listingEditor);
     m_marketplace=new MarketplacePage(dispatcher,m_stack);
     connect(m_marketplace,&MarketplacePage::settingsRequested,this,[this]{showPage("settings");});
     m_pages.insert("marketplace",m_marketplace);
@@ -188,6 +191,11 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     connect(m_marketplace,&MarketplacePage::packSourceRequested,this,[this](const QString& root){
         m_packBar->setRootSilently(root);
         onPackSourceChanged(root);
+    });
+    connect(m_listingEditor,&ListingEditorPage::marketplaceRequested,this,[this](const QString& root){
+        m_packBar->setRootSilently(root);
+        onPackSourceChanged(root);
+        showPage("marketplace");
     });
     for(auto* page:std::initializer_list<QObject*>{m_mediaGallery,m_unreal,m_marketplace})
         connect(page,SIGNAL(packFolderRequested()),m_packBar,SLOT(chooseFolder()));
@@ -495,6 +503,7 @@ void MainWindow::applyPackSource(const QString& root) {
     m_mediaGallery->followPackageBuilder(root);
     m_unreal->followPackageBuilder(root);
     m_marketplace->followPackageBuilder(root);
+    m_listingEditor->followPackageBuilder(root);
 }
 void MainWindow::onPackSourceChanged(const QString& root) {
     // A stage that is copying, building or filling a listing keeps working on its pack: refuse

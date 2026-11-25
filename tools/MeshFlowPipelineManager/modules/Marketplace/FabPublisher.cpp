@@ -1,5 +1,6 @@
 #include "FabPublisher.h"
 #include "core/ToolRegistry.h"
+#include "ListingEditor.h"
 #include "ListingPresets.h"
 #include "modules/PackageBuilder/PackageTypes.h"
 #include <QDateTime>
@@ -967,5 +968,7 @@ void registerTools(ToolRegistry& registry) {
     validate.description="Checks title and description of the open Fab listing and reads back its settings and errors. Read-only."+bridgeNote;
     validate.inputSchema={{"type","object"},{"properties",QJsonObject{}}};
     registry.registerTool(validate,validateTool);
+    // Listing preparation (local data only): listing.* tools of the Listing Editor.
+    registerListingTools(registry);
 }
 }

@@ -31,6 +31,10 @@ const QList<ModuleInfo>& modules() {
          "Prepares the FAB media gallery: copies the pack's renders into the Photoshop templates' folders, opens the PSD templates, "
          "and copies the exported gallery into <pack>/MediaGallery/FAB.",
          {},"media_gallery"},
+        {"listing_editor","Listing Editor","Pipeline","archive",ModuleStatus::Ready,
+         "Prepares each pack's Fab listing before upload: facts from the pack's reports, template, editing, validation, "
+         "saved versions and <pack>/Marketplace/FabListing.json. Agents use the listing.* tools.",
+         {},"listing_editor"},
         {"marketplace","Marketplace Publishing","Pipeline","link",ModuleStatus::Ready,
          "Fills the Fab listing through the FAB Publisher Assistant Chrome extension: pack reports into Included formats, "
          "listing fields and validation. Nothing is submitted for review.",

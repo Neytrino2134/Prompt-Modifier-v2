@@ -6,6 +6,7 @@
 #include "modules/BlenderProcessing/BlenderTools.h"
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/Marketplace/FabPublisher.h"
+#include "modules/Marketplace/ListingEditor.h"
 #include "modules/Marketplace/ListingPresets.h"
 #include "modules/UnrealIntegration/UnrealPipeline.h"
 #include <QSettings>
@@ -336,6 +337,62 @@ private slots:
         QVERIFY(QJsonDocument::fromJson(bad.readAll()).object().value("error").toString().contains("Unknown tool"));
         bad.close();
         QFile::remove(bad.fileName());
+    }
+
+    void listingEditor() {
+        using namespace MeshFlow::Market;
+        // QSettings needs the test's own application name, or presets would land in the user's real folder.
+        QCoreApplication::setOrganizationName("MeshFlow");
+        QCoreApplication::setApplicationName("MeshFlowTests");
+        QTemporaryDir temp;
+        QSettings().setValue("marketplace/presets_root",temp.path()+"/presets");
+        QVERIFY(presetsRoot().startsWith(QDir::cleanPath(temp.path())));
+        const QString pack=temp.path()+"/03_Small_Rocks";
+        QDir().mkpath(pack+"/Output");
+        QFile ue(pack+"/Output/Pack_03_Small_Rocks_ProjectInfoUE.json");
+        QVERIFY(ue.open(QIODevice::WriteOnly));
+        ue.write(QJsonDocument(QJsonObject{{"geometry",QJsonObject{{"assets",20},{"unique_meshes",40},{"lods",6},{"nanite_enabled",true},
+            {"has_collision",true},{"collision_type","Auto-generated"},{"bounding_box_size",QJsonObject{{"min",73.9},{"max",132.0},{"average",80.0}}}}},
+            {"representations",QJsonObject{{"MID_Nanite",QJsonObject{{"mesh_count",20},{"triangles",QJsonObject{{"min",9090},{"max",11594},{"average",10396}}}}}}}}).toJson());
+        ue.close();
+        QFile zip(pack+"/Output/Pack_03_Small_Rocks_UE_Project_5_8.zip");
+        QVERIFY(zip.open(QIODevice::WriteOnly));zip.write("PK");zip.close();
+        const auto facts=packFacts(pack);
+        QCOMPARE(facts.value("assets").toInt(),20);
+        QCOMPARE(facts.value("lod_wording").toString(),QStringLiteral("6 LODs (LOD0–LOD5)"));
+        QCOMPARE(facts.value("size_largest_side_m").toObject().value("max").toDouble(),1.3);
+        // The template keeps placeholders: validation refuses it until the text is written.
+        QStringList warnings;
+        QVERIFY(validateListing(listingTemplate(),&warnings).join(' ').contains("placeholder"));
+        QJsonObject manifest=listingTemplate();
+        auto product=manifest.value("product").toObject();
+        product.insert("title","Small Red Desert Rocks – 20 Nanite Rocks with LODs");
+        product.insert("description","# Small Red Desert Rocks\n\n- 20 rocks\n- 6 LODs (LOD0–LOD5)");
+        product.insert("tags",QJsonArray{"Desert","Red Rock"});
+        manifest.insert("product",product);
+        QVERIFY(validateListing(manifest).join(' ').contains("more than one word"));
+        product.insert("tags",QJsonArray{"Desert","Rock","Red","Rock"});
+        manifest.insert("product",product);
+        // Agents save through listing.save: the files come from Output, the pack copy is written.
+        ToolRegistry registry;
+        MeshFlow::Market::registerTools(registry);
+        PathPolicy policy;
+        ToolDispatcher dispatcher(registry,policy);
+        dispatcher.setAgentAutoApprove(true);
+        CallOptions granted;granted.grantedRoots<<pack;
+        QVERIFY(!dispatcher.invokeSync("listing.save",{{"pack_root",pack},{"manifest",manifest}},Caller::Agent).ok);   // outside the granted folders
+        const auto saved=dispatcher.invokeSync("listing.save",{{"pack_root",pack},{"manifest",manifest},{"kind","agent"}},Caller::Agent,nullptr,granted);
+        QVERIFY2(saved.ok,qPrintable(saved.error));
+        const auto copy=loadPresetFile(listingDataPath(pack));
+        QCOMPARE(copy.value("product").toObject().value("tags").toArray().size(),3);   // duplicate removed
+        QVERIFY(copy.value("files").toObject().value("unrealProject").toString().endsWith("_UE_Project_5_8.zip"));
+        QCOMPARE(presetHistory(pack).first().kind,QStringLiteral("agent"));
+        const auto read=dispatcher.invokeSync("listing.get",{{"pack_root",pack}},Caller::Agent,nullptr,granted);
+        QVERIFY(read.ok && read.data.value("validation").toObject().value("ok").toBool());
+        QVERIFY(!dispatcher.invokeSync("listing.create",{{"pack_root",pack}},Caller::Agent,nullptr,granted).ok);   // exists, no force
+        const auto presets=listPresets();
+        QVERIFY(std::any_of(presets.begin(),presets.end(),[](const QJsonValue& row){return row.toObject().value("pack").toString()==QLatin1String("03_Small_Rocks");}));
+        QSettings().remove("marketplace/presets_root");
     }
 
     void agentPolicy() {

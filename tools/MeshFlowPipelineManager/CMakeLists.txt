@@ -97,6 +97,8 @@ add_library(MeshFlowCore STATIC
     modules/Marketplace/FabPublisher.cpp
     modules/Marketplace/ListingPresets.h
     modules/Marketplace/ListingPresets.cpp
+    modules/Marketplace/ListingEditor.h
+    modules/Marketplace/ListingEditor.cpp
     modules/UnrealIntegration/UnrealPipeline.h
     modules/UnrealIntegration/UnrealPipeline.cpp
 )
@@ -138,6 +140,8 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/SingleInstance.cpp
     ui/TaskPanel.h
     ui/TaskPanel.cpp
+    ui/ListingEditorPage.h
+    ui/ListingEditorPage.cpp
     MeshFlow.qrc
     MeshFlow.rc
 )
