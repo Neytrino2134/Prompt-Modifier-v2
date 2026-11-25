@@ -2208,3 +2208,17 @@ Off: this size is resized the plain smooth way. The setting is per size.	Вык�
 Cut transparency	Отсечь прозрачность
 Makes every pixel fully opaque or fully transparent, so edges have no semi-transparent fringe. The setting is per size.	Делает каждый пиксель полностью непрозрачным или полностью прозрачным, без полупрозрачной каймы. Настройка отдельная для каждого размера.
 Pixels that are at least this opaque become fully opaque, the rest fully transparent	Пиксели не прозрачнее этого порога становятся полностью непрозрачными, остальные - полностью прозрачными
+Magic wand - selects pixels of a similar color	Волшебная палочка - выделяет пиксели похожего цвета
+Fill - an area or the selection	Заливка - области или выделенного
+How different a color may be from the clicked one (0 = exactly the same)	Насколько цвет может отличаться от выбранного (0 - только точно такой же)
+Contiguous	Только смежные
+On: only the connected area. Off: every pixel of a similar color.	Вкл: только связная область. Выкл: все пиксели похожего цвета.
+Fill selection	Залить выделенное
+Fills the selected pixels with the current color	Заливает выделенные пиксели текущим цветом
+Clear pixels	Очистить
+Makes the selected pixels transparent (Delete)	Делает выделенные пиксели прозрачными (Delete)
+Deselect	Снять выделение
+Removes the selection (Ctrl+D or Esc)	Снимает выделение (Ctrl+D или Esc)
+Drag to select. Shift adds, Ctrl subtracts.	Перетащите, чтобы выделить. Shift добавляет, Ctrl вычитает.
+Shift adds, Ctrl subtracts.	Shift добавляет, Ctrl вычитает.
+Click fills the area or the selection, right click makes it transparent.	Клик заливает область или выделенное, правый клик делает прозрачным.

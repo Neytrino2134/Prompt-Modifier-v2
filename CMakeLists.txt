@@ -64,6 +64,13 @@ target_link_libraries(VectorClipboardTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widge
 add_executable(IconReduceTool tests/IconReduceTool.cpp src/core/icon/IconEncoder.cpp)
 target_include_directories(IconReduceTool PRIVATE src)
 target_link_libraries(IconReduceTool PRIVATE Qt6::Core Qt6::Gui)
+add_executable(IconEditorToolsTests tests/IconEditorToolsTests.cpp src/app/IconPixelEditor.cpp src/app/IconPixelEditor.h src/core/icon/IconEncoder.cpp)
+target_include_directories(IconEditorToolsTests PRIVATE src)
+target_link_libraries(IconEditorToolsTests PRIVATE ShortcutSystem Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg)
+if(MSVC)
+    target_compile_options(IconEditorToolsTests PRIVATE /utf-8)
+    target_compile_definitions(IconEditorToolsTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
 add_executable(ComfyWorkflowRunner tools/ComfyWorkflowRunner.cpp
     ${COMFY_PROVIDER_SOURCES} src/services/ImageEditorPlan.cpp src/services/ImageExecutionService.cpp src/services/GenerationQueue.cpp src/services/GenerationQueue.h
     src/canvas/CanvasEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}

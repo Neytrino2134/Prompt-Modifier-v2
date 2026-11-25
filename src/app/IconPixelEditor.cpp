@@ -41,7 +41,7 @@ namespace {
 // Colours follow the active application theme.
 QColor tc(const char* hex) { return Theme::color(QColor(hex)); }
 
-enum class Tool { Hand, Zoom, Pencil, Picker, Eraser, Smudge };
+enum class Tool { Hand, Zoom, Pencil, Picker, Eraser, Smudge, RectSelect, Wand, Fill };
 
 // Source picture preview: a click reports the position inside the shown (aspect-fitted) picture.
 class SourceLabel final : public QLabel {
@@ -88,6 +88,26 @@ QIcon toolIcon(Tool tool, const QColor& color) {
             p.drawLine(QPointF(3.5, 13.5), QPointF(9, 11.5));
             p.drawLine(QPointF(4.5, 17), QPointF(11, 14.5));
             p.drawLine(QPointF(7, 19.5), QPointF(12.5, 17.5));
+        } else if (tool == Tool::RectSelect) {   // dashed marquee
+            QPen dashed(c, 1.6, Qt::CustomDashLine, Qt::FlatCap);
+            dashed.setDashPattern({2.2, 1.5});
+            p.setPen(dashed);
+            p.drawRect(QRectF(3.5, 5, 15, 12));
+        } else if (tool == Tool::Wand) {         // stick with a sparkle at its tip
+            p.drawLine(QPointF(4, 18.5), QPointF(12, 10.5));
+            p.drawLine(QPointF(15, 2.5), QPointF(15, 5));
+            p.drawLine(QPointF(15, 10), QPointF(15, 12.5));
+            p.drawLine(QPointF(10, 7.5), QPointF(12.3, 7.5));
+            p.drawLine(QPointF(17.7, 7.5), QPointF(20, 7.5));
+            p.drawLine(QPointF(17, 5.5), QPointF(18.6, 3.9));
+        } else if (tool == Tool::Fill) {         // tilted bucket with a drop
+            p.drawPolygon(QPolygonF() << QPointF(3, 11) << QPointF(10, 4) << QPointF(16.5, 10.5) << QPointF(9.5, 17.5));
+            p.drawLine(QPointF(3.5, 11), QPointF(16, 11));
+            p.drawLine(QPointF(7, 2.5), QPointF(10.5, 6));
+            QPainterPath drop(QPointF(18.5, 13));
+            drop.quadTo(QPointF(22, 18), QPointF(18.5, 19));
+            drop.quadTo(QPointF(15, 18), QPointF(18.5, 13));
+            p.fillPath(drop, c);
         } else {
             p.translate(11, 11);
             p.rotate(-38);
@@ -144,7 +164,7 @@ public:
     // Alt or Ctrl held: the eyedropper works until released. The real keyboard state is queried, so a
     // missed key event (for example Alt taken by the window menu) cannot leave the tool stuck or dead.
     void syncModifiers() {
-        if (m_stroking || m_panning || m_dolly) return;
+        if (m_stroking || m_panning || m_dolly || m_selecting) return;
         const auto mods = QGuiApplication::queryKeyboardModifiers();
         holdPicker(mods.testFlag(Qt::AltModifier));
     }
@@ -158,6 +178,19 @@ public:
     }
     void stepBrush(int delta) { brush = std::clamp(brush + delta, 1, std::max(1, m_size / 4)); if (brushChanged) brushChanged(brush); }
     std::function<void(int)> brushChanged;
+    // Selection: empty = nothing selected. While something is selected every painting tool stays inside it.
+    int tolerance = 32;        // 0-255: largest channel difference the magic wand and the fill still accept
+    bool contiguous = true;    // wand / fill: only the connected area, or every matching pixel
+    bool hasSelection() const { return !m_selection.empty(); }
+    void clearSelection() { m_selecting = false; if (m_selection.empty()) return; m_selection.clear(); update(); }
+    void selectAll() { m_selection.assign(size_t(m_size) * m_size, 1); update(); }
+    void fillSelection(const QColor& fill) {
+        if (m_selection.empty()) return;
+        pushUndo();
+        fillMask(m_selection, fill);
+        update();
+        if (changed) changed();
+    }
     bool undo() { return step(m_undo, m_redo); }
     bool redo() { return step(m_redo, m_undo); }
     void fit() {
@@ -198,6 +231,24 @@ protected:
                 p.drawLine(QPointF(area.left(), area.top() + i * m_zoom), QPointF(area.right(), area.top() + i * m_zoom));
             }
         }
+        if (!m_selection.empty()) {   // tinted pixels with a black / white dashed outline
+            QVector<QLineF> edges;
+            const auto on = [this](int x, int y) { return inside(QPoint(x, y)) && m_selection[size_t(y) * m_size + x]; };
+            for (int y = 0; y < m_size; ++y)
+                for (int x = 0; x < m_size; ++x) {
+                    if (!on(x, y)) continue;
+                    const QRectF cell(area.left() + x * m_zoom, area.top() + y * m_zoom, m_zoom, m_zoom);
+                    p.fillRect(cell, QColor(56, 189, 248, 48));
+                    if (!on(x, y - 1)) edges << QLineF(cell.topLeft(), cell.topRight());
+                    if (!on(x, y + 1)) edges << QLineF(cell.bottomLeft(), cell.bottomRight());
+                    if (!on(x - 1, y)) edges << QLineF(cell.topLeft(), cell.bottomLeft());
+                    if (!on(x + 1, y)) edges << QLineF(cell.topRight(), cell.bottomRight());
+                }
+            p.setPen(QPen(QColor(0, 0, 0, 220), 1));
+            p.drawLines(edges);
+            p.setPen(QPen(Qt::white, 1, Qt::DashLine));
+            p.drawLines(edges);
+        }
         p.setPen(QPen(tc("#38bdf8"), 1));
         p.setBrush(Qt::NoBrush);
         p.drawRect(area.adjusted(-0.5, -0.5, 0.5, 0.5));
@@ -235,6 +286,31 @@ protected:
         const QPoint pixel = pixelAt(e->position());
         if (m_tool == Tool::Picker) {
             if (inside(pixel) && picked) picked(m_image.pixelColor(pixel));
+            return;
+        }
+        if (m_tool == Tool::RectSelect || m_tool == Tool::Wand) {   // Shift adds, Ctrl subtracts, right click deselects
+            if (e->button() == Qt::RightButton) { clearSelection(); return; }
+            const int mode = e->modifiers().testFlag(Qt::ShiftModifier) ? 1 : e->modifiers().testFlag(Qt::ControlModifier) ? 2 : 0;
+            if (m_tool == Tool::Wand) {
+                if (inside(pixel)) { combineSelection(matching(pixel), m_selection, mode); update(); }
+                else if (mode == 0) clearSelection();
+                return;
+            }
+            m_selecting = true;
+            m_selectMoved = false;
+            m_selectMode = mode;
+            m_selectBase = m_selection;
+            m_selectFrom = clamped(pixel);
+            if (mode == 0) m_selection.clear();
+            update();
+            return;
+        }
+        if (m_tool == Tool::Fill) {   // inside a selection: fill the selection; otherwise the matching area
+            if (!inside(pixel) || !selected(pixel)) return;
+            pushUndo();
+            fillMask(hasSelection() ? m_selection : matching(pixel), e->button() == Qt::RightButton ? QColor(0, 0, 0, 0) : color);
+            update();
+            if (changed) changed();
             return;
         }
         if (m_tool == Tool::Smudge) {   // the finger picks up the colour under it and drags it along
@@ -281,6 +357,8 @@ protected:
         } else if (m_panning) {
             m_offset += e->position() - m_lastScreen;
             update();
+        } else if (m_selecting) {
+            dragRect(pixel);
         } else if (m_stroking) {
             drawLine(m_lastPixel, pixel, m_tool == Tool::Smudge);
             m_lastPixel = pixel;
@@ -293,6 +371,11 @@ protected:
         const bool wasStroking = m_stroking;
         if (m_dolly && !m_dollyMoved) zoomAt(m_dollyStart, m_dollyOut ? 0.5 : 2.0);
         m_dolly = false;
+        if (m_selecting) {   // a click without a drag deselects
+            if (!m_selectMoved && m_selectMode == 0) m_selection.clear();
+            m_selecting = false;
+            update();
+        }
         if (wasStroking && m_tool != Tool::Smudge) {
             m_lastEnd = m_lastPixel;
             m_hasLast = true;
@@ -340,6 +423,66 @@ private:
         m_offset = anchor - source * m_zoom;
         update();
     }
+    QPoint clamped(QPoint pixel) const { return QPoint(std::clamp(pixel.x(), 0, m_size - 1), std::clamp(pixel.y(), 0, m_size - 1)); }
+    bool selected(QPoint pixel) const { return m_selection.empty() || m_selection[size_t(pixel.y()) * m_size + pixel.x()]; }
+    void fillMask(const std::vector<uchar>& mask, const QColor& fill) {
+        for (int y = 0; y < m_size; ++y)
+            for (int x = 0; x < m_size; ++x)
+                if (mask[size_t(y) * m_size + x]) m_image.setPixelColor(x, y, fill);
+    }
+    // Pixels whose colour (including alpha) is within the tolerance of the seed pixel.
+    std::vector<uchar> matching(QPoint seed) const {
+        std::vector<uchar> mask(size_t(m_size) * m_size, 0);
+        const QRgb ref = m_image.pixel(seed);
+        const auto same = [&](QRgb p) {
+            if (qAlpha(p) == 0 && qAlpha(ref) == 0) return true;   // transparent is transparent whatever its colour
+            return std::max({std::abs(qRed(p) - qRed(ref)), std::abs(qGreen(p) - qGreen(ref)),
+                             std::abs(qBlue(p) - qBlue(ref)), std::abs(qAlpha(p) - qAlpha(ref))}) <= tolerance;
+        };
+        if (!contiguous) {
+            for (int y = 0; y < m_size; ++y)
+                for (int x = 0; x < m_size; ++x)
+                    mask[size_t(y) * m_size + x] = same(m_image.pixel(x, y)) ? 1 : 0;
+            return mask;
+        }
+        std::vector<QPoint> open{seed};
+        mask[size_t(seed.y()) * m_size + seed.x()] = 1;
+        while (!open.empty()) {
+            const QPoint at = open.back();
+            open.pop_back();
+            for (const QPoint step : {QPoint(1, 0), QPoint(-1, 0), QPoint(0, 1), QPoint(0, -1)}) {
+                const QPoint next = at + step;
+                if (!inside(next)) continue;
+                uchar& flag = mask[size_t(next.y()) * m_size + next.x()];
+                if (flag || !same(m_image.pixel(next))) continue;
+                flag = 1;
+                open.push_back(next);
+            }
+        }
+        return mask;
+    }
+    // mode 0 replaces the selection with `mask`, 1 adds it to `base`, 2 removes it from `base`.
+    void combineSelection(const std::vector<uchar>& mask, std::vector<uchar> base, int mode) {
+        if (mode == 0) base = mask;
+        else {
+            base.resize(mask.size(), 0);
+            for (size_t i = 0; i < mask.size(); ++i)
+                if (mask[i]) base[i] = mode == 1 ? 1 : 0;
+        }
+        if (std::none_of(base.begin(), base.end(), [](uchar v) { return v != 0; })) base.clear();
+        m_selection = std::move(base);
+    }
+    void dragRect(QPoint pixel) {
+        const QPoint to = clamped(pixel);
+        if (to != m_selectFrom) m_selectMoved = true;
+        if (!m_selectMoved) return;
+        std::vector<uchar> mask(size_t(m_size) * m_size, 0);
+        for (int y = std::min(m_selectFrom.y(), to.y()); y <= std::max(m_selectFrom.y(), to.y()); ++y)
+            for (int x = std::min(m_selectFrom.x(), to.x()); x <= std::max(m_selectFrom.x(), to.x()); ++x)
+                mask[size_t(y) * m_size + x] = 1;
+        combineSelection(mask, m_selectBase, m_selectMode);
+        update();
+    }
     // One finger step: every pixel under the brush becomes `strength` carried colour + the rest its own,
     // then the carried colour drifts towards what it passed over. Alpha is snapped so edges stay crisp.
     void smudgeStep(QPoint center) {
@@ -350,7 +493,7 @@ private:
         for (int dy = 0; dy < brush; ++dy)
             for (int dx = 0; dx < brush; ++dx) {
                 const QPoint pixel(center.x() + first + dx, center.y() + first + dy);
-                if (!inside(pixel)) continue;
+                if (!inside(pixel) || !selected(pixel)) continue;
                 const QRgb p = m_image.pixel(pixel);
                 const double a = qAlpha(p) / 255.0;
                 const double now[4] = {double(qAlpha(p)), qRed(p) * a, qGreen(p) * a, qBlue(p) * a};
@@ -375,7 +518,7 @@ private:
         for (int dy = 0; dy < brush; ++dy)
             for (int dx = 0; dx < brush; ++dx) {
                 const QPoint pixel(center.x() + first + dx, center.y() + first + dy);
-                if (!inside(pixel)) continue;
+                if (!inside(pixel) || !selected(pixel)) continue;
                 m_image.setPixelColor(pixel, m_erase ? QColor(0, 0, 0, 0) : color);
             }
     }
@@ -427,6 +570,10 @@ private:
     double m_carry[4] = {0, 0, 0, 0};   // premultiplied a, r, g, b carried by the finger
     bool m_altHeld = false;
     Tool m_altPrevious = Tool::Pencil;
+    std::vector<uchar> m_selection, m_selectBase;
+    bool m_selecting = false, m_selectMoved = false;
+    int m_selectMode = 0;
+    QPoint m_selectFrom;
 
     friend class IconPixelEditor;
 };
@@ -459,7 +606,7 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     tools->setStyleSheet(panelStyle + toolStyle);
     auto* toolColumn = new QVBoxLayout(tools);
     toolColumn->setContentsMargins(8, 8, 8, 8);
-    toolColumn->setSpacing(6);
+    toolColumn->setSpacing(4);
     m_canvas = new IconPixelCanvas(size, body);
     auto* group = new QButtonGroup(tools);
     group->setExclusive(true);
@@ -467,10 +614,13 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     for (const Entry& entry : {Entry{Tool::Hand, "Hand", "UI::IconPixelEditor.hand"}, Entry{Tool::Zoom, "Zoom - right click zooms out", "UI::IconPixelEditor.zoom"},
                                Entry{Tool::Pencil, "Pencil - right click erases", "UI::IconPixelEditor.pencil"},
                                Entry{Tool::Picker, "Eyedropper", "UI::IconPixelEditor.picker"}, Entry{Tool::Eraser, "Alpha eraser", "UI::IconPixelEditor.eraser"},
-                               Entry{Tool::Smudge, "Finger - drags the neighbouring pixels along the stroke", "UI::IconPixelEditor.smudge"}}) {
+                               Entry{Tool::Smudge, "Finger - drags the neighbouring pixels along the stroke", "UI::IconPixelEditor.smudge"},
+                               Entry{Tool::RectSelect, "Rectangular selection", "UI::IconPixelEditor.select"},
+                               Entry{Tool::Wand, "Magic wand - selects pixels of a similar color", "UI::IconPixelEditor.wand"},
+                               Entry{Tool::Fill, "Fill - an area or the selection", "UI::IconPixelEditor.fill"}}) {
         auto* button = new QToolButton(tools);
         button->setCheckable(true);
-        button->setFixedSize(42, 42);
+        button->setFixedSize(42, 38);
         button->setIcon(toolIcon(entry.tool, tc("#b8d2f0")));
         button->setIconSize(QSize(22, 22));
         button->setToolTip(I18n::text(entry.tip));
@@ -487,7 +637,7 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     toolColumn->addSpacing(6);
     const auto actionButton = [&](IconType icon, const char* tip, const char* id, std::function<void()> action) {
         auto* button = new QToolButton(tools);
-        button->setFixedSize(42, 36);
+        button->setFixedSize(42, 32);
         button->setIcon(VectorIcons::get(icon, 20, tc("#b8d2f0").name(), "#ffffff", "#ffffff"));
         button->setIconSize(QSize(20, 20));
         button->setToolTip(I18n::text(tip));
@@ -670,19 +820,65 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
         m_canvas->strengthChanged = [strengthSlider](int value) { strengthSlider->setValue(value); };
     sliderGroup(blendGroup, "Blending", "How quickly the dragged color mixes with the pixels it passes over (0 = never, the streak keeps its color)", 0, 100,
                 m_canvas->smudgeBlend, [this](int v) { m_canvas->smudgeBlend = v; });
+    QWidget *toleranceGroup = nullptr, *contiguousGroup = nullptr, *selectionGroup = nullptr;
+    {
+        auto* layout = makeGroup(toleranceGroup);
+        layout->addWidget(new QLabel(I18n::text("Tolerance"), toleranceGroup));
+        auto* slider = new QSlider(Qt::Horizontal, toleranceGroup);
+        slider->setRange(0, 255);
+        slider->setValue(m_canvas->tolerance);
+        slider->setFixedWidth(140);
+        slider->setToolTip(I18n::text("How different a color may be from the clicked one (0 = exactly the same)"));
+        auto* value = new QLabel(QString::number(m_canvas->tolerance), toleranceGroup);
+        value->setFixedWidth(28);
+        layout->addWidget(slider);
+        layout->addWidget(value);
+        connect(slider, &QSlider::valueChanged, this, [this, value](int v) { m_canvas->tolerance = v; value->setText(QString::number(v)); });
+    }
+    {
+        auto* layout = makeGroup(contiguousGroup);
+        auto* box = new QCheckBox(I18n::text("Contiguous"), contiguousGroup);
+        box->setChecked(m_canvas->contiguous);
+        box->setCursor(Qt::PointingHandCursor);
+        box->setToolTip(I18n::text("On: only the connected area. Off: every pixel of a similar color."));
+        layout->addWidget(box);
+        connect(box, &QCheckBox::toggled, this, [this](bool on) { m_canvas->contiguous = on; });
+    }
+    {
+        auto* layout = makeGroup(selectionGroup);
+        const auto command = [&](const QString& title, const QString& tip, std::function<void()> action) {
+            auto* button = new QPushButton(I18n::text(title), selectionGroup);
+            button->setAutoDefault(false);
+            button->setCursor(Qt::PointingHandCursor);
+            button->setToolTip(I18n::text(tip));
+            button->setFixedHeight(28);
+            layout->addWidget(button);
+            connect(button, &QPushButton::clicked, this, [action] { action(); });
+        };
+        command("Fill selection", "Fills the selected pixels with the current color", [this] { m_canvas->fillSelection(m_color); });
+        command("Clear pixels", "Makes the selected pixels transparent (Delete)", [this] { m_canvas->fillSelection(QColor(0, 0, 0, 0)); });
+        command("Deselect", "Removes the selection (Ctrl+D or Esc)", [this] { m_canvas->clearSelection(); });
+    }
     auto* toolHint = new QLabel(optionsBar);
     toolHint->setStyleSheet(mutedStyle);
+    toolHint->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); // a long hint never widens the window
     optionsRow->addWidget(toolHint, 1);
     m_toolOptions = [=](int toolId) {
         const Tool tool = Tool(toolId);
         brushGroup->setVisible(tool == Tool::Pencil || tool == Tool::Eraser || tool == Tool::Smudge);
         strengthGroup->setVisible(tool == Tool::Smudge);
         blendGroup->setVisible(tool == Tool::Smudge);
+        toleranceGroup->setVisible(tool == Tool::Wand || tool == Tool::Fill);
+        contiguousGroup->setVisible(tool == Tool::Wand || tool == Tool::Fill);
+        selectionGroup->setVisible(tool == Tool::RectSelect || tool == Tool::Wand);
         const char* text = tool == Tool::Hand ? "Drag to pan the picture. Space also holds the hand."
                          : tool == Tool::Zoom ? "Click to zoom in, right click to zoom out, drag left/right to zoom smoothly."
                          : tool == Tool::Picker ? "Click a pixel to take its color. Alt switches to this tool while held."
                          : tool == Tool::Pencil ? "Right click erases, Shift + click draws a straight line, Ctrl + wheel changes the brush size."
                          : tool == Tool::Eraser ? "Makes pixels transparent."
+                         : tool == Tool::RectSelect ? "Drag to select. Shift adds, Ctrl subtracts."
+                         : tool == Tool::Wand ? "Shift adds, Ctrl subtracts."
+                         : tool == Tool::Fill ? "Click fills the area or the selection, right click makes it transparent."
                                                 : "Drag to pull the neighbouring pixels along the stroke. Ctrl + wheel changes the strength.";
         toolHint->setText(I18n::text(text));
     };
@@ -731,6 +927,8 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
         if (m_canvas->brushChanged) m_canvas->brushChanged(settings.value("brush", 1).toInt());
         if (m_canvas->strengthChanged) m_canvas->strengthChanged(std::clamp(settings.value("fingerStrength", m_canvas->smudgeStrength).toInt(), 10, 100));
         if (auto* slider = blendGroup->findChild<QSlider*>()) slider->setValue(std::clamp(settings.value("fingerBlend", m_canvas->smudgeBlend).toInt(), 0, 100));
+        if (auto* slider = toleranceGroup->findChild<QSlider*>()) slider->setValue(std::clamp(settings.value("tolerance", m_canvas->tolerance).toInt(), 0, 255));
+        if (auto* box = contiguousGroup->findChild<QCheckBox*>()) box->setChecked(settings.value("contiguous", true).toBool());
         const int toolId = settings.value("tool", int(Tool::Pencil)).toInt();
         if (auto* button = m_toolButtons.value(toolId)) button->click();
         if (settings.value("maximized", false).toBool()) setWindowState(windowState() | Qt::WindowMaximized);
@@ -746,6 +944,8 @@ IconPixelEditor::~IconPixelEditor() {
     settings.setValue("brush", m_canvas->brush);
     settings.setValue("fingerStrength", m_canvas->smudgeStrength);
     settings.setValue("fingerBlend", m_canvas->smudgeBlend);
+    settings.setValue("tolerance", m_canvas->tolerance);
+    settings.setValue("contiguous", m_canvas->contiguous);
     settings.setValue("tool", int(m_canvas->m_altHeld ? m_canvas->m_altPrevious : m_canvas->m_tool));
     settings.setValue("maximized", isMaximized() || property("manualMaximize").toBool());
 }
@@ -993,6 +1193,13 @@ void IconPixelEditor::keyPressEvent(QKeyEvent* event) {
     const auto pick = [this](Tool tool) { if (auto* button = m_toolButtons.value(int(tool))) button->click(); };
     if (event->key() == Qt::Key_Alt) m_canvas->syncModifiers();
     else if (is("UI::IconPixelEditor.smudge")) pick(Tool::Smudge);
+    else if (event->key() == Qt::Key_Escape && m_canvas->hasSelection()) m_canvas->clearSelection(); // Esc deselects before it closes
+    else if (is("UI::IconPixelEditor.select")) pick(Tool::RectSelect);
+    else if (is("UI::IconPixelEditor.wand")) pick(Tool::Wand);
+    else if (is("UI::IconPixelEditor.fill")) pick(Tool::Fill);
+    else if (is("UI::IconPixelEditor.select_all")) m_canvas->selectAll();
+    else if (is("UI::IconPixelEditor.deselect")) m_canvas->clearSelection();
+    else if (is("UI::IconPixelEditor.delete_selection") && m_canvas->hasSelection()) m_canvas->fillSelection(QColor(0, 0, 0, 0));
     else if (is("UI::IconPixelEditor.hold_hand")) { if (!event->isAutoRepeat()) m_canvas->holdHand(true); }
     else if (is("UI::IconPixelEditor.hand")) pick(Tool::Hand);
     else if (is("UI::IconPixelEditor.zoom")) pick(Tool::Zoom);

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "ShortcutRegistry.h"
 namespace UI {
 inline void registerPixFlowShortcutCatalog(){auto& registry=ShortcutRegistry::instance();
@@ -76,6 +76,12 @@ registry.add("UI::IconPixelEditor.pencil","Редактор иконок","Ка�
 registry.add("UI::IconPixelEditor.picker","Редактор иконок","Пипетка",{QKeySequence("I")});
 registry.add("UI::IconPixelEditor.eraser","Редактор иконок","Альфа-ластик",{QKeySequence("E")});
 registry.add("UI::IconPixelEditor.smudge","Редактор иконок","Палец",{QKeySequence("S")});
+registry.add("UI::IconPixelEditor.select","Редактор иконок","Прямоугольное выделение",{QKeySequence("M")});
+registry.add("UI::IconPixelEditor.wand","Редактор иконок","Волшебная палочка",{QKeySequence("W")});
+registry.add("UI::IconPixelEditor.fill","Редактор иконок","Заливка",{QKeySequence("G")});
+registry.add("UI::IconPixelEditor.select_all","Редактор иконок","Выделить всё",{QKeySequence("Ctrl+A")});
+registry.add("UI::IconPixelEditor.deselect","Редактор иконок","Снять выделение",{QKeySequence("Ctrl+D")});
+registry.add("UI::IconPixelEditor.delete_selection","Редактор иконок","Очистить выделенное",{QKeySequence("Delete")});
 registry.add("UI::IconPixelEditor.fit","Редактор иконок","Вписать в окно",{QKeySequence("F")});
 registry.add("UI::IconPixelEditor.undo","Редактор иконок","Назад",{QKeySequence("Ctrl+Z")});
 registry.add("UI::IconPixelEditor.redo","Редактор иконок","Вперёд",{QKeySequence("Ctrl+Shift+Z"),QKeySequence("Ctrl+Y")});
