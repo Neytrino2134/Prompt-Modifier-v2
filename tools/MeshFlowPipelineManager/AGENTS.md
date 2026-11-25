@@ -55,6 +55,8 @@ Sequence:
    clears the previous pack in the configured UEFN hub before export. Verify
    the hub identity before approving this operation. An explicit `uefn_project`
    argument selects the .uefnproject for this job without changing saved UI settings.
+   The optional `format` argument selects `FBX` or `GLB` for that UEFN job without
+   changing the saved source format. Invalid formats are rejected before hub cleanup.
 5. `unreal.list_exports`, `pack_root`. Check ZIP integrity, ProjectInfoUE and/or
    ProjectInfoUEFN, image outputs and elapsed reports. Use the returned folders.
    A renders-only partial folder is not treated as the latest complete project.
