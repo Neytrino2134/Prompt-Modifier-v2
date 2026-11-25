@@ -12,6 +12,7 @@
 #include "ui/MeshFlowTheme.h"
 #include "ui/SettingsPage.h"
 #include "ui/SingleInstance.h"
+#include "ui/Widgets.h"
 #include <QApplication>
 #include <QIcon>
 #include <QFile>
@@ -122,6 +123,7 @@ int main(int argc,char** argv) {
         return 0; // the running window comes to front
 
     MeshFlow::Ui::Theme::apply(app);
+    MeshFlow::Ui::installWheelGuard(&app);
 
     // Tool layer shared by the UI and any future agent adapter.
     MeshFlow::ToolRegistry registry;

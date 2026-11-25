@@ -1,5 +1,9 @@
 #include "Widgets.h"
 #include "MeshFlowTheme.h"
+#include <QAbstractItemView>
+#include <QAbstractSpinBox>
+#include <QComboBox>
+#include <QCoreApplication>
 #include <QEvent>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -103,5 +107,30 @@ QScrollArea* makeScrollPane(QWidget* content,QWidget* parent) {
     content->setAutoFillBackground(false);
     scroll->viewport()->setAutoFillBackground(false);
     return scroll;
+}
+
+namespace {
+class WheelGuard final : public QObject {
+public:
+    using QObject::QObject;
+protected:
+    bool eventFilter(QObject* watched,QEvent* event) override {
+        if(event->type()!=QEvent::Wheel)return false;
+        auto* widget=qobject_cast<QWidget*>(watched);
+        if(!widget)return false;
+        // The spin box's inner line edit receives the wheel first: look at its owner.
+        QWidget* field=widget;
+        while(field && !qobject_cast<QAbstractSpinBox*>(field) && !qobject_cast<QComboBox*>(field))field=field->parentWidget();
+        if(!field || field->hasFocus())return false;
+        if(qobject_cast<QComboBox*>(field) && static_cast<QComboBox*>(field)->view() && static_cast<QComboBox*>(field)->view()->isVisible())return false;
+        field->setFocusPolicy(Qt::StrongFocus);
+        // Hand the wheel to the container so the page scrolls as if the field were not there.
+        if(auto* parent=field->parentWidget())QCoreApplication::sendEvent(parent,event);
+        return true;
+    }
+};
+}
+void installWheelGuard(QObject* application) {
+    if(application)application->installEventFilter(new WheelGuard(application));
 }
 }

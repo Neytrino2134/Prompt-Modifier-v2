@@ -370,6 +370,8 @@ ToolResult runUeTool(const QJsonObject& args,ToolContext& context) {
 }
 
 ToolResult clearHub(const UnrealConfig& config,ToolContext& context);
+bool connectUefn(McpClient& uefn,int port,QString* error);
+QJsonObject openUefnProject(McpClient& uefn,QString* error);
 
 ToolResult runUefnTool(const QJsonObject& args,ToolContext& context) {
     auto config=UnrealConfig::load();
@@ -383,6 +385,23 @@ ToolResult runUefnTool(const QJsonObject& args,ToolContext& context) {
     McpClient ue(config.uePort);
     QString error;
     if(!connectUe(ue,context,&error))return ToolResult::failure(error);
+    // The export runs in the UEFN already open with the hub. Without that check the exporter
+    // starts a second UEFN on the configured port, which stops at Recent Projects.
+    {
+        McpClient uefn(config.uefnPort);
+        if(!connectUefn(uefn,config.uefnPort,&error))
+            return ToolResult::failure(QStringLiteral("%1 Check the UEFN port in Unreal Integration (UEFN's MCP default is 8001); "
+                                                      "MeshFlow does not start a second UEFN.").arg(error));
+        const auto open=openUefnProject(uefn,&error);
+        if(!error.isEmpty())return ToolResult::failure(error);
+        const QString openFile=open.value("file").toString();
+        if(openFile.isEmpty() || QFileInfo(openFile).absoluteFilePath().compare(QFileInfo(config.uefnProject).absoluteFilePath(),Qt::CaseInsensitive)!=0)
+            return ToolResult::failure(QStringLiteral("UEFN on port %1 has %2 open, not the hub %3. Open the hub project in that UEFN, then retry.")
+                                           .arg(config.uefnPort)
+                                           .arg(openFile.isEmpty()?QStringLiteral("no project (Recent Projects)"):QDir::toNativeSeparators(openFile),
+                                                QDir::toNativeSeparators(config.uefnProject)));
+        context.info(QStringLiteral("UEFN on port %1 has the hub open: %2").arg(config.uefnPort).arg(QDir::toNativeSeparators(openFile)));
+    }
     // The hub is re-used: the previous pack goes first (backup, folders, demo actors).
     const auto cleared=clearHub(config,context);
     if(!cleared.ok || cleared.cancelled)return cleared;

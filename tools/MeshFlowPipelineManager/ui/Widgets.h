@@ -22,4 +22,7 @@ QLabel* makeMutedLabel(const QString& text,QWidget* parent=nullptr);
 QScrollArea* makeScrollPane(QWidget* content,QWidget* parent=nullptr);
 // Puts a small button at the right end of a group box's title row (outside its layout).
 void pinToTitle(QGroupBox* box,QPushButton* button);
+// The mouse wheel scrolls the page instead of changing spin boxes and combo boxes that do
+// not have keyboard focus (a scroll over a port field once changed the UEFN port).
+void installWheelGuard(QObject* application);
 }
