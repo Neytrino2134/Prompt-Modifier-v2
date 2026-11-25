@@ -180,6 +180,11 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
         applyPackSource(m_appliedPack);
     }
     connect(m_packBar,&PackSourceBar::rootChanged,this,&MainWindow::onPackSourceChanged);
+    // Marketplace follows the listing open in Chrome to its pack.
+    connect(m_marketplace,&MarketplacePage::packSourceRequested,this,[this](const QString& root){
+        m_packBar->setRootSilently(root);
+        onPackSourceChanged(root);
+    });
     for(auto* page:std::initializer_list<QObject*>{m_mediaGallery,m_unreal,m_marketplace})
         connect(page,SIGNAL(packFolderRequested()),m_packBar,SLOT(chooseFolder()));
     m_ai->refreshGrantedFolders();

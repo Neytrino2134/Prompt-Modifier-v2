@@ -6,6 +6,8 @@
 
 class QCheckBox;
 class QComboBox;
+class QDoubleSpinBox;
+class QTimer;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
@@ -30,6 +32,8 @@ signals:
     void settingsRequested();
     // A step needs a pack but the pipeline Source folder is empty or missing.
     void packFolderRequested();
+    // The listing open in Chrome belongs to another pack: switch the pipeline Source to it.
+    void packSourceRequested(const QString& packRoot);
 protected:
     void showEvent(QShowEvent* event) override;
 private:
@@ -38,6 +42,15 @@ private:
     QWidget* createStepsBox();
     QWidget* createFormatsBox();
     QWidget* createUploadBox();     // Upload to Fab: sub-steps with their state from FabUpload.json
+    // Listing Preset: the pack's main information, autosaved with a history (Market::ListingPresets).
+    QWidget* createPresetBox();
+    void loadPreset();
+    void showPreset(const QJsonObject& manifest);
+    QJsonObject presetFromFields() const;
+    void presetEdited();
+    bool savePresetNow(const QString& kind);
+    void updatePresetHistory();
+    void detectOpenListing();
     void updateUpload();
     void runUploadStep(const QString& step);
     QWidget* createProgressBox();
@@ -90,6 +103,23 @@ private:
     QCheckBox* m_includeListing=nullptr;
     QCheckBox* m_replaceTags=nullptr;
     QTableWidget* m_formats=nullptr;
+    QLineEdit* m_presetTitle=nullptr;
+    QLabel* m_presetTitleCount=nullptr;
+    QPlainTextEdit* m_presetDescription=nullptr;
+    QLineEdit* m_presetCategory=nullptr;
+    QLineEdit* m_presetTags=nullptr;
+    QLabel* m_presetTagCount=nullptr;
+    QDoubleSpinBox* m_presetPersonal=nullptr;
+    QDoubleSpinBox* m_presetProfessional=nullptr;
+    QCheckBox* m_presetAi=nullptr;
+    QCheckBox* m_presetReplaceTags=nullptr;
+    QComboBox* m_presetHistory=nullptr;
+    QLabel* m_presetStatus=nullptr;
+    QTimer* m_presetTimer=nullptr;
+    QJsonObject m_preset;          // the whole manifest; the fields edit its main information
+    QString m_presetPack;
+    bool m_presetLoading=false;
+    bool m_presetDirty=false;
     QTableWidget* m_upload=nullptr;
     QLabel* m_uploadListing=nullptr;
     QProgressBar* m_uploadProgress=nullptr;

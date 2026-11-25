@@ -93,6 +93,8 @@ add_library(MeshFlowCore STATIC
     modules/MediaGallery/MediaGallery.cpp
     modules/Marketplace/FabPublisher.h
     modules/Marketplace/FabPublisher.cpp
+    modules/Marketplace/ListingPresets.h
+    modules/Marketplace/ListingPresets.cpp
     modules/UnrealIntegration/UnrealPipeline.h
     modules/UnrealIntegration/UnrealPipeline.cpp
 )

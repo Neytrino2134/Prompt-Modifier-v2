@@ -1,5 +1,6 @@
 #include "FabPublisher.h"
 #include "core/ToolRegistry.h"
+#include "ListingPresets.h"
 #include "modules/PackageBuilder/PackageTypes.h"
 #include <QDateTime>
 #include <QDir>
@@ -611,6 +612,7 @@ ToolResult createListingTool(const QJsonObject& args,ToolContext& context) {
     state.insert("created_at",QDateTime::currentDateTime().toString(Qt::ISODate));
     state=withUploadStep(state,QStringLiteral("create"),QStringLiteral("done"),QStringLiteral("Draft %1").arg(id));
     if(!saveUploadState(pack,state,&error))return ToolResult::failure(QStringLiteral("Listing %1 was created, but %2").arg(id,error),result.data);
+    rememberListing(id,pack);
     context.info(QStringLiteral("New listing %1 saved to %2").arg(id,QDir::toNativeSeparators(uploadStatePath(pack))));
     result.data.insert("listing_id",id);
     result.data.insert("state",state);
@@ -645,6 +647,7 @@ ToolResult fillInfoTool(const QJsonObject& args,ToolContext& context) {
     if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
     QString id;
     if(const auto problem=requirePackListing(client,state,context,&id);!problem.isEmpty())return ToolResult::failure(problem);
+    rememberListing(id,pack);
     const auto fail=[&](const ToolResult& r){
         state=withUploadStep(state,QStringLiteral("info"),QStringLiteral("failed"),r.error);
         QString e;saveUploadState(pack,state,&e);

@@ -5,6 +5,7 @@
 #include "modules/BlenderProcessing/BlenderTools.h"
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/Marketplace/FabPublisher.h"
+#include "modules/Marketplace/ListingPresets.h"
 #include "modules/UnrealIntegration/UnrealPipeline.h"
 #include <QSettings>
 #include <QRegularExpression>
@@ -429,6 +430,41 @@ private slots:
         QCOMPARE(version.value("versionTitle").toString(),QStringLiteral("Pack_01_Desert_Rocks"));
         QCOMPARE(version.value("engineVersions").toArray(),QJsonArray{"5.8"});
         QCOMPARE(version.value("targetPlatforms").toArray(),QJsonArray{"Windows"});
+        // Listing presets: imported from the pack, autosaved, versioned, linked to the listing.
+        {
+            QCoreApplication::setOrganizationName("MeshFlow");
+            QCoreApplication::setApplicationName("MeshFlowTests");
+            QSettings().setValue("marketplace/presets_root",temp.path()+"/Presets");
+            writeFile(pack+"/Marketplace/FabListing.json",R"({"schemaVersion":"1.0","product":{"title":"Rocks v1","tags":["Rock"]}})");
+            QString source;
+            auto preset=loadLatestPreset(pack,&source);
+            QCOMPARE(source,QStringLiteral("pack"));
+            QCOMPARE(preset.value("product").toObject().value("title").toString(),QStringLiteral("Rocks v1"));
+            QCOMPARE(presetHistory(pack).size(),1);                    // the import is a version
+            auto product=preset.value("product").toObject();
+            product.insert("title","Rocks v2");
+            preset.insert("product",product);
+            QString error;
+            QVERIFY2(savePreset(pack,preset,"autosave",&error),qPrintable(error));
+            QCOMPARE(presetHistory(pack).size(),1);                    // autosave: latest only
+            QCOMPARE(loadLatestPreset(pack,&source).value("product").toObject().value("title").toString(),QStringLiteral("Rocks v2"));
+            QCOMPARE(source,QStringLiteral("preset"));
+            // The fill step reads the pack copy: it follows the latest preset.
+            QFile copy(pack+"/Marketplace/FabListing.json");
+            QVERIFY(copy.open(QIODevice::ReadOnly));
+            QVERIFY(copy.readAll().contains("Rocks v2"));
+            copy.close();
+            QTest::qWait(1100);                                         // history names have second resolution
+            QVERIFY(savePreset(pack,preset,"saved",&error));
+            const auto history=presetHistory(pack);
+            QCOMPARE(history.size(),2);
+            QCOMPARE(history.first().kind,QStringLiteral("saved"));
+            QCOMPARE(loadPresetFile(history.last().file).value("product").toObject().value("title").toString(),QStringLiteral("Rocks v1"));
+            // The pack's listing id (FabUpload.json above) is indexed for Detect Open Listing.
+            QCOMPARE(QDir::cleanPath(packForListing("abc-123-def")),QDir::cleanPath(QFileInfo(pack).absoluteFilePath()));
+            QVERIFY(packForListing("unknown-listing").isEmpty());
+            QSettings().remove("marketplace/presets_root");
+        }
         // Blender uploads only the Lowpoly archive.
         const auto blender=uploadArchives(pack,"format_blender");
         QCOMPARE(blender.size(),1);

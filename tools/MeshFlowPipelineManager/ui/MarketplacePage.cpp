@@ -3,6 +3,9 @@
 #include "Widgets.h"
 #include "app/UiDesign.h"
 #include "modules/Marketplace/FabPublisher.h"
+#include "modules/Marketplace/ListingPresets.h"
+#include <QDoubleSpinBox>
+#include <QTimer>
 #include "modules/PackageBuilder/PackageTypes.h"
 #include <QApplication>
 #include <QCheckBox>
@@ -86,6 +89,7 @@ MarketplacePage::MarketplacePage(ToolDispatcher& dispatcher,QWidget* parent):QWi
     columns->addWidget(createStepsBox(),3);
     columns->addWidget(createBridgeBox(),2);
     bodyLayout->addLayout(columns);
+    bodyLayout->addWidget(createPresetBox());
     bodyLayout->addWidget(createUploadBox());
     bodyLayout->addWidget(createFormatsBox());
     bodyLayout->addWidget(createProgressBox(),1);
@@ -300,6 +304,278 @@ QWidget* MarketplacePage::createFormatsBox() {
     note->setWordWrap(true);
     layout->addWidget(note);
     return box;
+}
+
+QWidget* MarketplacePage::createPresetBox() {
+    auto* box=new QGroupBox("Listing Preset",this);
+    auto* layout=new QVBoxLayout(box);
+    layout->setSpacing(6);
+    auto* head=new QHBoxLayout;
+    auto* detect=actionButton("Detect Open Listing","search",box);
+    detect->setToolTip("Reads the listing open in Chrome and switches to its pack, loading the pack's latest preset");
+    connect(detect,&QPushButton::clicked,this,&MarketplacePage::detectOpenListing);
+    head->addWidget(detect);
+    head->addWidget(new QLabel("Version",box));
+    m_presetHistory=new QComboBox(box);
+    m_presetHistory->setMinimumWidth(260);
+    m_presetHistory->setToolTip("Latest is autosaved while you edit; Save Version and every fill keep a dated copy");
+    head->addWidget(m_presetHistory);
+    auto* restore=actionButton("Restore","reload",box);
+    restore->setToolTip("Load the selected version into the editor (it becomes the latest preset)");
+    connect(restore,&QPushButton::clicked,this,[this]{
+        const QString file=m_presetHistory->currentData().toString();
+        if(file.isEmpty())return;
+        const auto manifest=Market::loadPresetFile(file);
+        if(manifest.isEmpty()) {appendLog(LogLevel::Error,QStringLiteral("Cannot read %1").arg(QDir::toNativeSeparators(file)));return;}
+        showPreset(manifest);
+        if(savePresetNow(QStringLiteral("restored")))appendLog(LogLevel::Info,QStringLiteral("Preset restored from %1").arg(m_presetHistory->currentText()));
+    });
+    head->addWidget(restore);
+    auto* save=actionButton("Save Version","document",box);
+    connect(save,&QPushButton::clicked,this,[this]{if(savePresetNow(QStringLiteral("saved")))appendLog(LogLevel::Info,"Preset version saved.");});
+    head->addWidget(save);
+    auto* folder=actionButton("Open Folder","folder",box);
+    connect(folder,&QPushButton::clicked,this,[this]{
+        const QString dir=Market::presetFolder(packRoot());
+        if(!dir.isEmpty()) {QDir().mkpath(dir);QDesktopServices::openUrl(QUrl::fromLocalFile(dir));}
+    });
+    head->addWidget(folder);
+    head->addStretch(1);
+    auto* fill=actionButton("Save && Fill on Fab","play",box,"primary");
+    fill->setToolTip("Saves a version and runs Main information for the pack's listing (it must be open in Chrome)");
+    connect(fill,&QPushButton::clicked,this,[this]{if(savePresetNow(QStringLiteral("filled")))runUploadStep(QStringLiteral("info"));});
+    head->addWidget(fill);
+    layout->addLayout(head);
+
+    auto* form=new QGridLayout;
+    form->setHorizontalSpacing(10);
+    form->setVerticalSpacing(6);
+    m_presetTitle=new QLineEdit(box);
+    m_presetTitleCount=valueLabel(box);
+    form->addWidget(new QLabel("Title",box),0,0);
+    form->addWidget(m_presetTitle,0,1,1,3);
+    form->addWidget(m_presetTitleCount,0,4);
+    m_presetDescription=new QPlainTextEdit(box);
+    m_presetDescription->setMinimumHeight(220);
+    m_presetDescription->setPlaceholderText("Markdown description, as it is filled on Fab");
+    form->addWidget(new QLabel("Description",box),1,0,Qt::AlignTop);
+    form->addWidget(m_presetDescription,1,1,1,4);
+    m_presetCategory=new QLineEdit(box);
+    m_presetCategory->setPlaceholderText("Environments / Desert");
+    form->addWidget(new QLabel("Category",box),2,0);
+    form->addWidget(m_presetCategory,2,1);
+    m_presetPersonal=new QDoubleSpinBox(box);
+    m_presetProfessional=new QDoubleSpinBox(box);
+    for(auto* price:{m_presetPersonal,m_presetProfessional}) {price->setRange(0,9999);price->setDecimals(2);price->setPrefix("$ ");}
+    auto* prices=new QHBoxLayout;
+    prices->addWidget(new QLabel("Personal",box));
+    prices->addWidget(m_presetPersonal);
+    prices->addWidget(new QLabel("Professional",box));
+    prices->addWidget(m_presetProfessional);
+    form->addLayout(prices,2,2,1,3);
+    m_presetTags=new QLineEdit(box);
+    m_presetTags->setPlaceholderText("Comma-separated, one word each works best (Fab rejected \"Red Rock\")");
+    m_presetTagCount=valueLabel(box);
+    form->addWidget(new QLabel("Tags",box),3,0);
+    form->addWidget(m_presetTags,3,1,1,3);
+    form->addWidget(m_presetTagCount,3,4);
+    m_presetAi=new QCheckBox("AI-generated content (disclosure)",box);
+    m_presetReplaceTags=new QCheckBox("Replace the listing's tags when filling",box);
+    auto* flags=new QHBoxLayout;
+    flags->addWidget(m_presetAi);
+    flags->addWidget(m_presetReplaceTags);
+    flags->addStretch(1);
+    form->addLayout(flags,4,1,1,4);
+    form->setColumnStretch(1,2);
+    form->setColumnStretch(2,1);
+    layout->addLayout(form);
+    m_presetStatus=new QLabel(box);
+    m_presetStatus->setObjectName("cardText");
+    m_presetStatus->setWordWrap(true);
+    layout->addWidget(m_presetStatus);
+
+    m_presetTimer=new QTimer(this);
+    m_presetTimer->setSingleShot(true);
+    m_presetTimer->setInterval(1500);
+    connect(m_presetTimer,&QTimer::timeout,this,[this]{if(m_presetDirty)savePresetNow(QStringLiteral("autosave"));});
+    connect(m_presetTitle,&QLineEdit::textChanged,this,&MarketplacePage::presetEdited);
+    connect(m_presetDescription,&QPlainTextEdit::textChanged,this,&MarketplacePage::presetEdited);
+    connect(m_presetCategory,&QLineEdit::textChanged,this,&MarketplacePage::presetEdited);
+    connect(m_presetTags,&QLineEdit::textChanged,this,&MarketplacePage::presetEdited);
+    connect(m_presetPersonal,&QDoubleSpinBox::valueChanged,this,&MarketplacePage::presetEdited);
+    connect(m_presetProfessional,&QDoubleSpinBox::valueChanged,this,&MarketplacePage::presetEdited);
+    connect(m_presetAi,&QCheckBox::toggled,this,&MarketplacePage::presetEdited);
+    connect(m_presetReplaceTags,&QCheckBox::toggled,this,&MarketplacePage::presetEdited);
+    return box;
+}
+
+namespace {
+QStringList splitTags(const QString& text) {
+    QStringList tags;
+    for(const auto& part:text.split(',',Qt::SkipEmptyParts))if(const QString tag=part.trimmed();!tag.isEmpty() && !tags.contains(tag,Qt::CaseInsensitive))tags<<tag;
+    return tags;
+}
+}
+
+void MarketplacePage::loadPreset() {
+    // Never lose edits of the previous pack.
+    if(m_presetDirty && !m_presetPack.isEmpty() && m_presetPack!=packRoot())savePresetNow(QStringLiteral("autosave"));
+    m_presetPack=packRoot();
+    QString source;
+    QDateTime at;
+    const auto manifest=m_presetPack.isEmpty()?QJsonObject():Market::loadLatestPreset(m_presetPack,&source,&at);
+    showPreset(manifest);
+    m_presetDirty=false;
+    if(m_presetPack.isEmpty())m_presetStatus->setText("Choose a pack (Source) or click Detect Open Listing.");
+    else if(manifest.isEmpty())m_presetStatus->setText(QStringLiteral("No preset for %1 yet: type the listing information, it is saved as you go.").arg(QFileInfo(m_presetPack).fileName()));
+    else m_presetStatus->setText(QStringLiteral("%1 · %2 %3 · %4").arg(QFileInfo(m_presetPack).fileName(),
+        source==QLatin1String("pack")?QStringLiteral("imported from the pack's FabListing.json,"):QStringLiteral("latest preset,"),
+        at.toString(QStringLiteral("yyyy-MM-dd HH:mm")),QDir::toNativeSeparators(Market::presetFolder(m_presetPack))));
+    updatePresetHistory();
+}
+
+void MarketplacePage::showPreset(const QJsonObject& manifest) {
+    m_presetLoading=true;
+    m_preset=manifest;
+    const auto product=manifest.value("product").toObject();
+    const auto pricing=manifest.value("pricing").toObject();
+    m_presetTitle->setText(product.value("title").toString());
+    m_presetDescription->setPlainText(product.value("description").toString());
+    m_presetCategory->setText(product.value("category").toString());
+    QStringList tags;
+    for(const auto& t:product.value("tags").toArray())tags<<t.toString();
+    m_presetTags->setText(tags.join(", "));
+    m_presetPersonal->setValue(pricing.value("personal").toDouble());
+    m_presetProfessional->setValue(pricing.value("professional").toDouble());
+    m_presetAi->setChecked(product.value("aiGenerated").toBool());
+    m_presetReplaceTags->setChecked(manifest.value("fab").toObject().value("replaceTags").toBool());
+    m_presetLoading=false;
+    m_presetTitleCount->setText(QStringLiteral("%1 / 80").arg(m_presetTitle->text().size()));
+    m_presetTagCount->setText(QStringLiteral("%1 tags").arg(tags.size()));
+}
+
+QJsonObject MarketplacePage::presetFromFields() const {
+    QJsonObject manifest=m_preset;
+    if(!manifest.contains("schemaVersion"))manifest.insert("schemaVersion","1.0");
+    auto product=manifest.value("product").toObject();
+    product.insert("title",m_presetTitle->text().trimmed());
+    product.insert("description",m_presetDescription->toPlainText());
+    if(!product.contains("descriptionFormat"))product.insert("descriptionFormat","markdown");
+    const QString category=m_presetCategory->text().trimmed();
+    product.insert("category",category);
+    product.insert("tags",QJsonArray::fromStringList(splitTags(m_presetTags->text())));
+    product.insert("aiGenerated",m_presetAi->isChecked());
+    manifest.insert("product",product);
+    auto fab=manifest.value("fab").toObject();
+    if(!fab.contains("productType"))fab.insert("productType","3D");
+    QStringList path;
+    for(const auto& part:category.split('/',Qt::SkipEmptyParts))path<<part.trimmed();
+    if(!path.isEmpty())fab.insert("categoryPath",QJsonArray::fromStringList(path));
+    fab.insert("replaceTags",m_presetReplaceTags->isChecked());
+    if(!fab.contains("applyPricing"))fab.insert("applyPricing",true);
+    if(!fab.contains("applyAiDisclosure"))fab.insert("applyAiDisclosure",true);
+    manifest.insert("fab",fab);
+    auto pricing=manifest.value("pricing").toObject();
+    if(!pricing.contains("license"))pricing.insert("license","standard");
+    pricing.insert("personal",m_presetPersonal->value());
+    pricing.insert("professional",m_presetProfessional->value());
+    manifest.insert("pricing",pricing);
+    return manifest;
+}
+
+void MarketplacePage::presetEdited() {
+    if(m_presetLoading)return;
+    m_presetTitleCount->setText(QStringLiteral("%1 / 80").arg(m_presetTitle->text().size()));
+    setTone(m_presetTitleCount,m_presetTitle->text().size()>80?kBad:nullptr);
+    m_presetTagCount->setText(QStringLiteral("%1 tags").arg(splitTags(m_presetTags->text()).size()));
+    if(m_presetPack.isEmpty())return;
+    m_presetDirty=true;
+    m_presetStatus->setText("Unsaved changes…");
+    m_presetTimer->start();
+}
+
+bool MarketplacePage::savePresetNow(const QString& kind) {
+    if(m_presetPack.isEmpty() || m_presetPack!=packRoot()) {
+        if(kind!=QLatin1String("autosave"))QMessageBox::information(this,"Listing Preset","Choose the pack first (Source or Detect Open Listing).");
+        return false;
+    }
+    const auto manifest=presetFromFields();
+    if(manifest.value("product").toObject().value("title").toString().isEmpty()) {
+        if(kind!=QLatin1String("autosave"))QMessageBox::information(this,"Listing Preset","The preset needs a title.");
+        return false;
+    }
+    QString error;
+    if(!Market::savePreset(m_presetPack,manifest,kind,&error)) {
+        appendLog(LogLevel::Error,error);
+        m_presetStatus->setText(error);
+        return false;
+    }
+    m_preset=manifest;
+    m_presetDirty=false;
+    m_presetTimer->stop();
+    m_presetStatus->setText(QStringLiteral("%1 %2 · %3").arg(kind==QLatin1String("autosave")?QStringLiteral("Autosaved"):QStringLiteral("Saved (%1)").arg(kind),
+        QTime::currentTime().toString("HH:mm:ss"),QDir::toNativeSeparators(Market::presetFolder(m_presetPack))));
+    if(kind!=QLatin1String("autosave"))updatePresetHistory();
+    return true;
+}
+
+void MarketplacePage::updatePresetHistory() {
+    m_presetHistory->clear();
+    m_presetHistory->addItem(QStringLiteral("Latest"),QString());
+    for(const auto& v:Market::presetHistory(m_presetPack))
+        m_presetHistory->addItem(QStringLiteral("%1 · %2").arg(v.at.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")),v.kind),v.file);
+}
+
+void MarketplacePage::detectOpenListing() {
+    if(isBusy())return;
+    if(m_presetDirty)savePresetNow(QStringLiteral("autosave"));
+    m_current->setText(QStringLiteral("Reading the listing open in Chrome…"));
+    m_call=m_dispatcher.invokeAsync("market.bridge_status",{},Caller::Ui);
+    setBusy(true);
+    connect(m_call,&ToolCall::logMessage,this,&MarketplacePage::appendLog);
+    connect(m_call,&ToolCall::finished,this,[this](const ToolResult& result){
+        m_call=nullptr;
+        showStatus(result.data,result.ok?QString():result.error);
+        setBusy(false);
+        m_current->clear();
+        if(!result.ok) {appendLog(LogLevel::Error,result.error);return;}
+        const QString id=result.data.value("listing_id").toString();
+        if(id.isEmpty()) {appendLog(LogLevel::Warning,"No Fab listing editor is open in the active Chrome tab.");return;}
+        const QString pack=Market::packForListing(id);
+        if(pack.isEmpty()) {
+            // Unknown listing: offer to link it to the current pack.
+            if(packRoot().isEmpty() || !QFileInfo(packRoot()).isDir()) {
+                QMessageBox::information(this,"Listing Preset",QStringLiteral("Listing %1 is not linked to a pack yet. Choose its pack as Source, then click Detect again.").arg(id));
+                return;
+            }
+            if(QMessageBox::question(this,"Listing Preset",QStringLiteral("Listing %1 is not linked to a pack yet.\n\nLink it to %2?").arg(id,QFileInfo(packRoot()).fileName()))!=QMessageBox::Yes)return;
+            auto state=Market::loadUploadState(packRoot());
+            if(!state.value("listing_id").toString().isEmpty() && state.value("listing_id").toString()!=id) {
+                QMessageBox::warning(this,"Listing Preset",QStringLiteral("%1 already belongs to listing %2.").arg(QFileInfo(packRoot()).fileName(),state.value("listing_id").toString()));
+                return;
+            }
+            if(state.value("listing_id").toString().isEmpty()) {
+                state.insert("pack",QFileInfo(packRoot()).fileName());
+                state.insert("listing_id",id);
+                state.insert("listing_path",QStringLiteral("/portal/listings/%1/edit").arg(id));
+                state=Market::withUploadStep(state,QStringLiteral("create"),QStringLiteral("done"),QStringLiteral("Linked to existing listing %1").arg(id));
+                QString error;
+                if(!Market::saveUploadState(packRoot(),state,&error)) {appendLog(LogLevel::Error,error);return;}
+            }
+            Market::rememberListing(id,packRoot());
+            appendLog(LogLevel::Info,QStringLiteral("Listing %1 linked to %2.").arg(id,QFileInfo(packRoot()).fileName()));
+            updateUpload();
+            loadPreset();
+            return;
+        }
+        if(QDir::cleanPath(pack).compare(packRoot(),Qt::CaseInsensitive)==0) {
+            appendLog(LogLevel::Info,QStringLiteral("Listing %1 is %2 (already selected).").arg(id,QFileInfo(pack).fileName()));
+            loadPreset();
+            return;
+        }
+        appendLog(LogLevel::Info,QStringLiteral("Listing %1 is %2: switching Source.").arg(id,QFileInfo(pack).fileName()));
+        emit packSourceRequested(pack);
+    });
 }
 
 QWidget* MarketplacePage::createUploadBox() {
@@ -637,6 +913,7 @@ void MarketplacePage::refresh() {
     setTone(m_gallery,images>0?nullptr:kMuted);
     updateFormats();
     updateUpload();
+    if(m_presetPack!=packRoot())loadPreset();
     setBusy(false);
 }
 
