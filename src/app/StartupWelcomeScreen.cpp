@@ -165,6 +165,9 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
             QPainter painter(&mark);
             QSvgRenderer renderer(QStringLiteral(":/icons/p2.svg"));
             renderer.render(&painter, QRectF(0, 0, mark.width(), mark.height()));
+            // Tint the whole mark with the colour of "Modifier 2" in the title below.
+            painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            painter.fillRect(mark.rect(), QColor("#18a9dd"));
         }
         mark.setDevicePixelRatio(ratio);
         logo->setPixmap(mark);
@@ -178,14 +181,37 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     welcome->setAlignment(Qt::AlignCenter);
     welcome->setStyleSheet("color:#4fdfff;font-size:12px;font-weight:800;letter-spacing:5px;margin-top:18px;");
     root->addWidget(welcome);
-    auto *title = new QLabel(QString("<span style=\"font-family:'%1';font-size:48pt;font-weight:900;\">"
-                                    "<span style='color:#f7fbff'>Prompt</span> "
-                                    "<span style='color:#18a9dd'>Modifier 2</span></span>")
-                                .arg(App::Application::getTitleFontFamily().toHtmlEscaped()), this);
+    // Large display text is drawn from the glyph outlines: QLabel text at this size gets ClearType, which
+    // leaves coloured fringes and hard stair steps. Filled paths are smoothed evenly in both directions.
+    auto *title = new QLabel(this);
+    title->setObjectName("welcomeTitle");
+    title->setAccessibleName("Prompt Modifier 2");
     title->setProperty("i18nKeepText", true);
-    title->setTextFormat(Qt::RichText);
     title->setAlignment(Qt::AlignCenter);
-    title->setFont(App::Application::getTitleFont(48, QFont::Black));
+    {
+        QFont font = App::Application::getTitleFont(48, QFont::Black);
+        font.setHintingPreference(QFont::PreferNoHinting);
+        const QFontMetricsF metrics(font);
+        const QString first = QStringLiteral("Prompt "), second = QStringLiteral("Modifier 2");
+        const qreal split = metrics.horizontalAdvance(first), width = split + metrics.horizontalAdvance(second) + 4;
+        const qreal ratio = std::max<qreal>(1.0, devicePixelRatioF());
+        QPixmap text(int(std::ceil(width * ratio)), int(std::ceil(metrics.height() * ratio)));
+        text.setDevicePixelRatio(ratio);
+        text.fill(Qt::transparent);
+        {
+            QPainter painter(&text);
+            painter.setRenderHint(QPainter::Antialiasing);
+            const auto draw = [&](qreal x, const QString &word, const QColor &color) {
+                QPainterPath path;
+                path.addText(QPointF(x, metrics.ascent()), font, word);
+                path.setFillRule(Qt::WindingFill); // variable fonts have overlapping contours
+                painter.fillPath(path, color);
+            };
+            draw(2, first, QColor("#f7fbff"));
+            draw(2 + split, second, QColor("#18a9dd"));
+        }
+        title->setPixmap(text);
+    }
     root->addWidget(title);
     auto *flow = new QLabel("IDEAS  IN  FLOW", this);
     flow->setAlignment(Qt::AlignCenter);
