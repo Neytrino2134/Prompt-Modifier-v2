@@ -38,12 +38,16 @@ public:
     ~ToolDispatcher() override;
     const ToolRegistry& registry() const {return m_registry;}
     PathPolicy& pathPolicy() {return m_policy;}
+    // Agent control mode: agent calls of tools that need confirmation run without a dialog
+    // (except alwaysAsk tools, which still need CallOptions::approved).
+    void setAgentAutoApprove(bool on) {m_agentAutoApprove=on;}
+    bool agentAutoApprove() const {return m_agentAutoApprove;}
     // Empty when the call is allowed, otherwise the reason it is refused.
-    QString checkCall(const QString& toolId,const QJsonObject& arguments,Caller caller) const;
+    QString checkCall(const QString& toolId,const QJsonObject& arguments,Caller caller,const CallOptions& options={}) const;
     // Runs in the calling thread (tests, future agent adapters that already run off the GUI thread).
-    ToolResult invokeSync(const QString& toolId,const QJsonObject& arguments,Caller caller,ToolContext* context=nullptr) const;
+    ToolResult invokeSync(const QString& toolId,const QJsonObject& arguments,Caller caller,ToolContext* context=nullptr,const CallOptions& options={}) const;
     // Runs on the dispatcher's worker pool. Never returns null; a refused call finishes with an error.
-    ToolCall* invokeAsync(const QString& toolId,const QJsonObject& arguments,Caller caller);
+    ToolCall* invokeAsync(const QString& toolId,const QJsonObject& arguments,Caller caller,const CallOptions& options={});
     bool hasActiveCalls() const {return !m_active.isEmpty();}
     void cancelAll();
     bool waitForIdle(int msecs=-1);
@@ -55,6 +59,7 @@ private:
     PathPolicy& m_policy;
     QThreadPool m_pool;
     QSet<ToolCall*> m_active;
+    bool m_agentAutoApprove=false;
 };
 }
 Q_DECLARE_METATYPE(MeshFlow::ToolProgress)

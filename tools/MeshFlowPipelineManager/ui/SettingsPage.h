@@ -9,7 +9,10 @@ public:
     explicit SettingsPage(QWidget* parent=nullptr);
     static bool singleInstance();
     static qint64 largeArchiveBytes();
+    // Agent control mode: agent calls run without confirmation dialogs (default on).
+    static bool agentAutoApprove();
 signals:
+    void agentControlChanged(bool autoApprove);
     void resetLayoutRequested();
     void largeArchiveLimitChanged();
     void blenderSettingsChanged();

@@ -896,6 +896,7 @@ void registerTools(ToolRegistry& registry) {
         {"pack_root",stringProperty("Optional: the pack whose Marketplace/FabUpload.json records the submission (Upload to Fab stage 5)")}}}};
     submit.pathArguments={"pack_root"};
     submit.requiresConfirmation=true;
+    submit.alwaysAsk=true; // agent control mode never sends a listing to review on its own
     registry.registerTool(submit,submitTool);
 
     ToolDescriptor uploadState;

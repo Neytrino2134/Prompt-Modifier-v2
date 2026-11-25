@@ -62,6 +62,8 @@ add_library(MeshFlowCore STATIC
     core/PathPolicy.cpp
     core/McpAdapter.h
     core/McpAdapter.cpp
+    core/AgentJobs.h
+    core/AgentJobs.cpp
     core/PipelineCatalog.h
     core/PipelineCatalog.cpp
     core/PlannedTools.h

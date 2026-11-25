@@ -29,6 +29,8 @@ public:
     void showPage(const QString& id);
     void bringToFront();
     void onChannelMessage(const QJsonObject& message);
+    // An agent job of the local channel changed state (AgentJobs::jobChanged).
+    void onAgentJob(const QString& jobId,const QString& tool,const QString& state,const QString& detail);
 protected:
     void closeEvent(QCloseEvent* event) override;
     void changeEvent(QEvent* event) override;

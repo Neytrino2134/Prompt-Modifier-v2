@@ -102,6 +102,25 @@ MarketplacePage::MarketplacePage(ToolDispatcher& dispatcher,QWidget* parent):QWi
     m_pack->setText(QDir::toNativeSeparators(pack));
     showStatus({},QString());
     setBusy(false);
+
+    // Agent calls (local channel) run in this core without dialogs: mirror their log and
+    // result here and reload what they may have changed (upload state, formats, Output).
+    connect(&m_dispatcher,&ToolDispatcher::callStarted,this,[this](ToolCall* call){
+        if(call->caller()!=Caller::Agent || !call->toolId().startsWith(QLatin1String("market.")))return;
+        const QString tool=call->toolId();
+        appendLog(LogLevel::Info,QStringLiteral("Agent → %1").arg(tool));
+        setChip(m_chip,QStringLiteral("Agent: %1…").arg(tool),ChipState::Busy);
+        connect(call,&ToolCall::logMessage,this,&MarketplacePage::appendLog);
+        connect(call,&ToolCall::finished,this,[this,tool](const ToolResult& result){
+            if(result.ok)appendLog(LogLevel::Info,QStringLiteral("Agent → %1: done.").arg(tool));
+            else appendLog(result.cancelled?LogLevel::Warning:LogLevel::Error,QStringLiteral("Agent → %1: %2").arg(tool,result.error));
+            setChip(m_chip,result.ok?QStringLiteral("Done"):result.cancelled?QStringLiteral("Cancelled"):QStringLiteral("Failed"),
+                    result.ok?ChipState::Ready:result.cancelled?ChipState::Warning:ChipState::Error);
+            if(tool==QLatin1String("market.bridge_status"))showStatus(result.data,result.ok?QString():result.error);
+            updateUpload();
+            updateFormats();
+        });
+    });
 }
 
 QWidget* MarketplacePage::createPackBox() {

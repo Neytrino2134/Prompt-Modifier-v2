@@ -5,9 +5,22 @@ call the installed AssetPackPipeline through Unreal MCP. Do not bypass Manager
 by starting the plugin workflow directly when the user requests Manager control.
 
 Run `build-jump/MeshFlowPipelineManager.exe --agent-request <absolute-request.json>`.
-This starts a windowless Manager worker using the same registered tools as the UI.
-The resident GUI stays open. This is a CLI transport, not an MCP server and not
-the resident GUI's unfinished `job.submit` IPC handler.
+
+Agent control (smoke mode): never drive MeshFlow by clicking its buttons. Any
+registered tool (`package.*`, `market.*`, `unreal.*`, `blender.*`, `media.*`) can
+be called this way. When the MeshFlow window is running, the request is sent over
+its local channel (`job.submit`) and runs in that window's core: no dialogs, the
+call and its log show in the UI (AI Assistant tool calls, Marketplace log), and the
+CLI process waits, streams the log to stderr and writes every status to
+`result_path`. Without a running window the same tools run headless. Either way
+each job also leaves `%LOCALAPPDATA%/MeshFlow/MeshFlowPipelineManager/AgentJobs/<jobId>.json`.
+Start it with `Start-Process ... -Wait -PassThru`: the exit code is 0 for `done`.
+`"tool": "meshflow.list_tools"` returns every tool with its input schema.
+
+Agent calls of tools that need confirmation run without a dialog while Settings →
+AI Agent Control is on (default). `market.submit_for_review` still needs
+`"approved": true`, set only when the user explicitly asked to submit. Paths must
+lie inside `granted_roots` / `authorized_pack_root` or the folders granted in the UI.
 
 Request example:
 
@@ -15,7 +28,7 @@ Request example:
 {
   "tool": "unreal.run_ue",
   "arguments": {"pack_root": "D:/Art/02_Rocks", "operation": "prepare"},
-  "authorized_pack_root": "D:/Art/02_Rocks",
+  "granted_roots": ["D:/Art/02_Rocks"],
   "approved": true,
   "result_path": "D:/Jobs/rocks-ue-result.json"
 }

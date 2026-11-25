@@ -13,7 +13,9 @@ SingleInstance::SingleInstance(QObject* parent):QObject(parent),m_server(new QLo
                 while(socket->canReadLine()) {
                     const auto message=MeshFlowIpc::decode(socket->readLine(64*1024));
                     if(message.isEmpty())continue;
-                    if(message.value("type").toString()==MeshFlowIpc::TypeActivate)emit activateRequested();
+                    const auto type=message.value("type").toString();
+                    if(type==MeshFlowIpc::TypeActivate)emit activateRequested();
+                    else if(type.startsWith(QLatin1String("job.")))emit requestReceived(message,socket);
                     else emit messageReceived(message);
                 }
             });

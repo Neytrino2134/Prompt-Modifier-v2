@@ -12,6 +12,7 @@
 #include <functional>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QLabel>
 #include <QPushButton>
 #include <QSettings>
 #include <QSpinBox>
@@ -19,6 +20,7 @@
 
 namespace MeshFlow::Ui {
 bool SettingsPage::singleInstance() {return QSettings().value("app/single_instance",true).toBool();}
+bool SettingsPage::agentAutoApprove() {return QSettings().value("agent/auto_approve",true).toBool();}
 qint64 SettingsPage::largeArchiveBytes() {return qint64(QSettings().value("package/large_archive_mb",4096).toInt())*1024*1024;}
 
 SettingsPage::SettingsPage(QWidget* parent):QWidget(parent) {
@@ -41,6 +43,18 @@ SettingsPage::SettingsPage(QWidget* parent):QWidget(parent) {
     connect(reset,&QPushButton::clicked,this,&SettingsPage::resetLayoutRequested);
     appForm->addRow(reset);
     bodyLayout->addWidget(app);
+
+    auto* agent=new QGroupBox("AI Agent Control",body);
+    auto* agentForm=new QFormLayout(agent);
+    auto* autoApprove=new QCheckBox("Agent calls run without confirmation dialogs (Submit for review still needs approved=true)",agent);
+    autoApprove->setChecked(agentAutoApprove());
+    connect(autoApprove,&QCheckBox::toggled,this,[this](bool on){QSettings().setValue("agent/auto_approve",on);emit agentControlChanged(on);});
+    agentForm->addRow(autoApprove);
+    auto* agentNote=new QLabel("Agents send jobs with MeshFlowPipelineManager.exe --agent-request (see AGENTS.md). They run in this window's core "
+                               "and show in the AI Assistant tool calls; only the folders granted in the request or in the UI are reachable.",agent);
+    agentNote->setWordWrap(true);
+    agentForm->addRow(agentNote);
+    bodyLayout->addWidget(agent);
 
     auto* packages=new QGroupBox("Package Builder",body);
     auto* packageForm=new QFormLayout(packages);

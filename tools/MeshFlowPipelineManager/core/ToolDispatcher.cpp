@@ -17,19 +17,25 @@ ToolDispatcher::~ToolDispatcher() {
     cancelAll();
     m_pool.waitForDone();
 }
-QString ToolDispatcher::checkCall(const QString& toolId,const QJsonObject& arguments,Caller caller) const {
+QString ToolDispatcher::checkCall(const QString& toolId,const QJsonObject& arguments,Caller caller,const CallOptions& options) const {
     const auto descriptor=m_registry.descriptor(toolId);
     if(!descriptor)return QStringLiteral("Unknown tool: %1").arg(toolId);
     if(!descriptor->available)return QStringLiteral("%1 is not available: %2").arg(toolId,descriptor->unavailableReason);
     if(caller==Caller::Agent) {
-        if(descriptor->requiresConfirmation)
-            return QStringLiteral("%1 changes files and needs the user's confirmation in MeshFlow; agents cannot run it directly yet.").arg(toolId);
-        if(const auto violation=m_policy.violation(*descriptor,arguments);!violation.isEmpty())return violation;
+        if(descriptor->alwaysAsk && !options.approved)
+            return QStringLiteral("%1 needs the user's explicit approval: pass approved=true only after the user asked for it.").arg(toolId);
+        if(descriptor->requiresConfirmation && !options.approved && !m_agentAutoApprove)
+            return QStringLiteral("%1 changes files and needs the user's approval: enable agent control in MeshFlow or pass approved=true.").arg(toolId);
+        // The UI-granted folders plus the roots granted for this call.
+        PathPolicy policy;
+        for(const auto& root:m_policy.allowedRoots())policy.allow(root);
+        for(const auto& root:options.grantedRoots)policy.allow(root);
+        if(const auto violation=policy.violation(*descriptor,arguments);!violation.isEmpty())return violation;
     }
     return {};
 }
-ToolResult ToolDispatcher::invokeSync(const QString& toolId,const QJsonObject& arguments,Caller caller,ToolContext* context) const {
-    if(const auto refusal=checkCall(toolId,arguments,caller);!refusal.isEmpty())return ToolResult::failure(refusal);
+ToolResult ToolDispatcher::invokeSync(const QString& toolId,const QJsonObject& arguments,Caller caller,ToolContext* context,const CallOptions& options) const {
+    if(const auto refusal=checkCall(toolId,arguments,caller,options);!refusal.isEmpty())return ToolResult::failure(refusal);
     ToolContext fallback;
     auto handler=m_registry.handler(toolId);
     try {
@@ -38,7 +44,7 @@ ToolResult ToolDispatcher::invokeSync(const QString& toolId,const QJsonObject& a
         return ToolResult::failure(QStringLiteral("%1 failed: %2").arg(toolId,QString::fromLocal8Bit(e.what())));
     }
 }
-ToolCall* ToolDispatcher::invokeAsync(const QString& toolId,const QJsonObject& arguments,Caller caller) {
+ToolCall* ToolDispatcher::invokeAsync(const QString& toolId,const QJsonObject& arguments,Caller caller,const CallOptions& options) {
     auto* call=new ToolCall(toolId,caller);
     m_active.insert(call);
     connect(call,&ToolCall::finished,this,[this,call,toolId](const ToolResult& result){
@@ -46,7 +52,7 @@ ToolCall* ToolDispatcher::invokeAsync(const QString& toolId,const QJsonObject& a
         emit callFinished(toolId,result);
     });
     emit callStarted(call);
-    const auto refusal=checkCall(toolId,arguments,caller);
+    const auto refusal=checkCall(toolId,arguments,caller,options);
     if(!refusal.isEmpty()) {
         QTimer::singleShot(0,call,[call,refusal]{emit call->finished(ToolResult::failure(refusal));call->deleteLater();});
         return call;

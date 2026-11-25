@@ -29,7 +29,14 @@ struct ToolDescriptor {
     bool available=true;
     QString unavailableReason;
     bool writesFiles=false;      // creates or replaces files on disk
-    bool requiresConfirmation=false; // an agent may not run it without an explicit user approval
+    bool requiresConfirmation=false; // the UI asks before it runs; agents need approval (see CallOptions)
+    bool alwaysAsk=false;            // even in agent control mode an agent must pass approved=true (Submit for review)
+};
+
+// How an agent call is authorized. UI calls ignore it.
+struct CallOptions {
+    bool approved=false;        // the user approved this operation for the agent
+    QStringList grantedRoots;   // extra folders the agent may touch in this call only
 };
 
 struct ToolProgress {

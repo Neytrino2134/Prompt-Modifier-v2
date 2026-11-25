@@ -1,4 +1,5 @@
 // MeshFlow core tests. Every test builds a tiny synthetic project in a temporary folder.
+#include "core/AgentJobs.h"
 #include "core/McpAdapter.h"
 #include "core/PlannedTools.h"
 #include "core/ToolDispatcher.h"
@@ -314,6 +315,29 @@ private slots:
         QCOMPARE(report.fileEntries,3);
     }
 
+    void agentJobs() {
+        // Jobs of the local channel run through the dispatcher and leave a job file with the outcome.
+        AgentJobs jobs(*dispatcher);
+        QSignalSpy changed(&jobs,&AgentJobs::jobChanged);
+        const auto listId=jobs.submit({{"jobId","test-list-tools"},{"tool","meshflow.list_tools"}},nullptr);
+        QCOMPARE(listId,QStringLiteral("test-list-tools"));
+        QFile listed(AgentJobs::jobPath(listId));
+        QVERIFY(listed.open(QIODevice::ReadOnly));
+        const auto list=QJsonDocument::fromJson(listed.readAll()).object();
+        QCOMPARE(list.value("state").toString(),QStringLiteral("done"));
+        QVERIFY(!list.value("data").toObject().value("tools").toArray().isEmpty());
+        listed.close();
+        QFile::remove(listed.fileName());
+        // A refused call (unknown tool) finishes as failed, asynchronously.
+        const auto badId=jobs.submit({{"jobId","test-unknown"},{"tool","nope.tool"}},nullptr);
+        QTRY_VERIFY(std::any_of(changed.cbegin(),changed.cend(),[&](const QList<QVariant>& a){return a.at(0).toString()==badId && a.at(2).toString()==QLatin1String("failed");}));
+        QFile bad(AgentJobs::jobPath(badId));
+        QVERIFY(bad.open(QIODevice::ReadOnly));
+        QVERIFY(QJsonDocument::fromJson(bad.readAll()).object().value("error").toString().contains("Unknown tool"));
+        bad.close();
+        QFile::remove(bad.fileName());
+    }
+
     void agentPolicy() {
         QTemporaryDir temp;
         const QString root=makeProject(temp.path());
@@ -328,6 +352,18 @@ private slots:
         // Writing tools need the user's confirmation; agents cannot run them directly.
         QVERIFY(!dispatcher->invokeSync("package.build_archives",{{"project_root",root}},Caller::Agent).ok);
         QVERIFY(!QFileInfo::exists(root+"/Output/Desert_Stones_FBX.zip"));
+        // Agent control mode: no dialog, but the path policy still applies; per-call roots extend it.
+        dispatcher->setAgentAutoApprove(true);
+        QVERIFY(dispatcher->checkCall("package.build_archives",{{"project_root",root}},Caller::Agent).isEmpty());
+        policy.revokeAll();
+        QVERIFY(dispatcher->checkCall("package.build_archives",{{"project_root",root}},Caller::Agent).contains("outside"));
+        CallOptions granted;granted.grantedRoots<<root;
+        QVERIFY(dispatcher->checkCall("package.build_archives",{{"project_root",root}},Caller::Agent,granted).isEmpty());
+        QVERIFY(policy.allowedRoots().isEmpty());   // per-call roots do not stay granted
+        dispatcher->setAgentAutoApprove(false);
+        CallOptions approved;approved.approved=true;approved.grantedRoots<<root;
+        QVERIFY(dispatcher->checkCall("package.build_archives",{{"project_root",root}},Caller::Agent,approved).isEmpty());
+        policy.allow(root);
         // Planned tools are listed but never executable.
         const auto planned=dispatcher->invokeSync("generation.queue_concepts",{},Caller::Ui);
         QVERIFY(!planned.ok);
@@ -405,6 +441,13 @@ private slots:
         policy.allow(pack);
         ToolDispatcher dispatcher(registry,policy);
         QVERIFY(!dispatcher.invokeSync("market.create_listing",{{"pack_root",pack}},Caller::Agent).ok);   // needs confirmation
+        // Agent control mode runs Fab steps without dialogs, but never Submit for review on its own.
+        dispatcher.setAgentAutoApprove(true);
+        QVERIFY(dispatcher.checkCall("market.fill_formats",{},Caller::Agent).isEmpty());
+        QVERIFY(dispatcher.checkCall("market.submit_for_review",{},Caller::Agent).contains("explicit approval"));
+        CallOptions yes;yes.approved=true;
+        QVERIFY(dispatcher.checkCall("market.submit_for_review",{},Caller::Agent,yes).isEmpty());
+        dispatcher.setAgentAutoApprove(false);
         const auto refused=dispatcher.invokeSync("market.create_listing",{{"pack_root",pack}},Caller::Ui);
         QVERIFY(!refused.ok && refused.error.contains("already has Fab listing abc-123-def"));
         // Stage 2 needs the pack's listing data first.

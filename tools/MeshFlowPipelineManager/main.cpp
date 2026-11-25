@@ -1,4 +1,5 @@
 // MeshFlow Pipeline Manager v0.1 — standalone pipeline shell of the Prompt Modifier 2 ecosystem.
+#include "core/AgentJobs.h"
 #include "core/PlannedTools.h"
 #include "core/ToolDispatcher.h"
 #include "meshflow/MeshFlowIpc.h"
@@ -15,8 +16,11 @@
 #include <QIcon>
 #include <QFile>
 #include <QSaveFile>
+#include <QJsonArray>
 #include <QJsonDocument>
+#include <QLocalSocket>
 #include <QTimer>
+#include <QUuid>
 #include <cstdio>
 
 int main(int argc,char** argv) {
@@ -25,8 +29,9 @@ int main(int argc,char** argv) {
     QApplication::setApplicationName("MeshFlowPipelineManager");
     QApplication::setApplicationVersion("0.1.0");
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/PipelineManager.ico")));
-    // Explicit CLI calls use the same registry and workflow as Unreal Integration.
-    // They do not activate or interrupt the resident GUI instance.
+    // Agent control: --agent-request <request.json> runs one registered tool as Caller::Agent,
+    // with no dialogs. A running MeshFlow executes it itself (the UI shows the call and its
+    // log); otherwise this process runs it headless. See AGENTS.md.
     const auto arguments = app.arguments();
     if(arguments.contains("--agent-request")) {
         const int index = arguments.indexOf("--agent-request");
@@ -37,41 +42,75 @@ int main(int argc,char** argv) {
         if(!document.isObject())return 2;
         const auto input = document.object();
         const auto tool = input.value("tool").toString();
-        const auto params = input.value("arguments").toObject();
-        const auto root = input.value("authorized_pack_root").toString();
-        const bool approved = input.value("approved").toBool();
         const auto output = input.value("result_path").toString();
-        if(!tool.startsWith("unreal.") || root.isEmpty() || output.isEmpty())return 2;
-        MeshFlow::ToolRegistry registry;
-        MeshFlow::Unreal::registerTools(registry);
-        MeshFlow::PathPolicy policy;
-        policy.allow(root);
-        const auto descriptor = registry.descriptor(tool);
-        if(!descriptor || !policy.violation(*descriptor,params).isEmpty())return 2;
-        if(descriptor->requiresConfirmation && !approved)return 2;
-        MeshFlow::ToolDispatcher dispatcher(registry,policy);
+        if(tool.isEmpty() || output.isEmpty())return 2;
         auto write = [output](const QJsonObject& value) {
             QSaveFile file(output);
             if(!file.open(QIODevice::WriteOnly))return false;
             file.write(QJsonDocument(value).toJson(QJsonDocument::Indented));
             return file.commit();
         };
-        if(!write({{"state","queued"},{"tool",tool}}))return 2;
-        QTimer::singleShot(0,&app,[&] {
-            auto* call=dispatcher.invokeAsync(tool,params,MeshFlow::Caller::Ui);
-            QObject::connect(call,&MeshFlow::ToolCall::progress,&app,[&](const MeshFlow::ToolProgress& progress) {
-                write({{"state","running"},{"tool",tool},{"progress",progress.overall},{"current",progress.current}});
+        auto stderrLine = [](const QString& level,const QString& message) {
+            std::fprintf(stderr,"%s %s\n",level.toUtf8().constData(),message.toUtf8().constData());
+            std::fflush(stderr);
+        };
+        QJsonArray roots = input.value("granted_roots").toArray();
+        if(input.value("authorized_pack_root").isString())roots.append(input.value("authorized_pack_root"));
+        const QString jobId = input.value("job_id").toString(QUuid::createUuid().toString(QUuid::WithoutBraces));
+        const QJsonObject payload{{"jobId",jobId},{"tool",tool},{"arguments",input.value("arguments").toObject()},
+                                  {"approved",input.value("approved").toBool()},{"granted_roots",roots}};
+        if(!write({{"state","queued"},{"tool",tool},{"jobId",jobId}}))return 2;
+        auto isTerminal = [](const QString& state){return state==QLatin1String("done") || state==QLatin1String("failed") || state==QLatin1String("cancelled");};
+
+        // 1) The resident MeshFlow runs the job: same core, visible in its UI.
+        QLocalSocket socket;
+        socket.connectToServer(MeshFlowIpc::serverName());
+        if(socket.waitForConnected(500)) {
+            socket.write(MeshFlowIpc::encode(MeshFlowIpc::TypeJobSubmit,payload));
+            socket.flush();
+            QString state;
+            QObject::connect(&socket,&QLocalSocket::readyRead,&app,[&] {
+                while(socket.canReadLine()) {
+                    const auto message = MeshFlowIpc::decode(socket.readLine());
+                    const auto body = message.value("payload").toObject();
+                    if(message.value("type").toString()==QLatin1String("job.log")) {stderrLine(body.value("level").toString(),body.value("message").toString());continue;}
+                    if(message.value("type").toString()!=MeshFlowIpc::TypeJobStatus || body.value("jobId").toString()!=jobId)continue;
+                    state = body.value("state").toString();
+                    write(body);
+                    if(isTerminal(state)) {app.exit(body.value("ok").toBool()?0:1);return;}
+                }
             });
-            QObject::connect(call,&MeshFlow::ToolCall::logMessage,&app,[](MeshFlow::LogLevel level,const QString& message) {
-                std::fprintf(stderr,"%s %s\n",MeshFlow::toString(level).toUtf8().constData(),message.toUtf8().constData());
-                std::fflush(stderr);
+            QObject::connect(&socket,&QLocalSocket::disconnected,&app,[&] {
+                if(isTerminal(state))return;
+                // The window went away mid-job: report what its job file says.
+                QFile record(MeshFlow::AgentJobs::jobPath(jobId));
+                if(record.open(QIODevice::ReadOnly)) {const auto last=QJsonDocument::fromJson(record.readAll()).object();write(last);app.exit(last.value("ok").toBool()?0:1);}
+                else {write({{"state","failed"},{"tool",tool},{"jobId",jobId},{"ok",false},{"error","MeshFlow closed the agent channel before the job finished."}});app.exit(1);}
             });
-            QObject::connect(call,&MeshFlow::ToolCall::finished,&app,[&](const MeshFlow::ToolResult& result) {
-                const bool saved=write({{"state",result.ok?"done":result.cancelled?"cancelled":"failed"},
-                    {"tool",tool},{"ok",result.ok},{"error",result.error},{"data",result.data}});
-                app.exit(saved && result.ok?0:1);
-            });
+            return app.exec();
+        }
+
+        // 2) No resident MeshFlow: run the same tools headless.
+        MeshFlow::ToolRegistry registry;
+        MeshFlow::Package::registerTools(registry);
+        MeshFlow::Blender::registerTools(registry);
+        MeshFlow::Media::registerTools(registry);
+        MeshFlow::Market::registerTools(registry);
+        MeshFlow::Unreal::registerTools(registry);
+        MeshFlow::PathPolicy policy;
+        MeshFlow::ToolDispatcher dispatcher(registry,policy);
+        dispatcher.setAgentAutoApprove(MeshFlow::Ui::SettingsPage::agentAutoApprove());
+        MeshFlow::AgentJobs jobs(dispatcher);
+        QObject::connect(&jobs,&MeshFlow::AgentJobs::jobChanged,&app,[&](const QString& id,const QString&,const QString& state,const QString&) {
+            if(id!=jobId || !isTerminal(state))return;
+            QFile record(MeshFlow::AgentJobs::jobPath(jobId));
+            const auto last = record.open(QIODevice::ReadOnly)?QJsonDocument::fromJson(record.readAll()).object():QJsonObject{};
+            for(const auto& line:last.value("log").toArray())stderrLine(line.toObject().value("level").toString(),line.toObject().value("message").toString());
+            QJsonObject status=last;status.remove("log");
+            write(status);
+            app.exit(status.value("ok").toBool()?0:1);
         });
+        QTimer::singleShot(0,&app,[&]{jobs.submit(payload,nullptr);});
         return app.exec();
     }
     // Closing the window hides it to the tray; the app ends only through Exit (tray menu).
@@ -94,10 +133,15 @@ int main(int argc,char** argv) {
     MeshFlow::registerPlannedTools(registry);
     MeshFlow::PathPolicy policy;
     MeshFlow::ToolDispatcher dispatcher(registry,policy);
+    dispatcher.setAgentAutoApprove(MeshFlow::Ui::SettingsPage::agentAutoApprove());
+    // Agent jobs arrive over the same local channel and run in this process.
+    MeshFlow::AgentJobs jobs(dispatcher);
 
     MeshFlow::Ui::MainWindow window(dispatcher,listening);
     QObject::connect(&channel,&MeshFlow::Ui::SingleInstance::activateRequested,&window,&MeshFlow::Ui::MainWindow::bringToFront);
     QObject::connect(&channel,&MeshFlow::Ui::SingleInstance::messageReceived,&window,&MeshFlow::Ui::MainWindow::onChannelMessage);
+    QObject::connect(&channel,&MeshFlow::Ui::SingleInstance::requestReceived,&jobs,[&jobs](const QJsonObject& message,QLocalSocket* socket){jobs.handle(message,socket);});
+    QObject::connect(&jobs,&MeshFlow::AgentJobs::jobChanged,&window,&MeshFlow::Ui::MainWindow::onAgentJob);
     window.show();
     return app.exec();
 }

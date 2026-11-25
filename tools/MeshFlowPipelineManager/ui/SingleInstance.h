@@ -3,6 +3,7 @@
 #include <QObject>
 
 class QLocalServer;
+class QLocalSocket;
 
 namespace MeshFlow::Ui {
 // Local channel of the running MeshFlow (src/meshflow/MeshFlowIpc.h). It brings the
@@ -16,6 +17,8 @@ public:
 signals:
     void activateRequested();
     void messageReceived(const QJsonObject& message);
+    // job.* requests of an agent; the socket stays open for the replies.
+    void requestReceived(const QJsonObject& message,QLocalSocket* socket);
 private:
     QLocalServer* m_server=nullptr;
 };

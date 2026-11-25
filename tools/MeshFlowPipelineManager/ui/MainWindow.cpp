@@ -136,6 +136,7 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     auto* settings=new SettingsPage(m_stack);
     connect(settings,&SettingsPage::marketplaceSettingsChanged,m_marketplace,&MarketplacePage::refresh);
     connect(settings,&SettingsPage::resetLayoutRequested,this,&MainWindow::resetLayout);
+    connect(settings,&SettingsPage::agentControlChanged,this,[this](bool on){m_dispatcher.setAgentAutoApprove(on);});
     connect(settings,&SettingsPage::mediaGallerySettingsChanged,m_mediaGallery,&MediaGalleryPage::refresh);
     connect(m_blender,&BlenderProcessingPage::settingsRequested,this,[this]{showPage("settings");});
     connect(m_mediaGallery,&MediaGalleryPage::settingsRequested,this,[this]{showPage("settings");});
@@ -464,6 +465,13 @@ void MainWindow::onChannelMessage(const QJsonObject& message) {
     if(!m_channelLog)return;
     m_channelLog->addItem(QStringLiteral("%1  %2  %3 (not processed in v0.1)").arg(QTime::currentTime().toString("HH:mm:ss"),
         message.value("type").toString(),QString::fromUtf8(QJsonDocument(message.value("payload").toObject()).toJson(QJsonDocument::Compact)).left(300)));
+}
+
+void MainWindow::onAgentJob(const QString& jobId,const QString& tool,const QString& state,const QString& detail) {
+    if(!m_channelLog)return;
+    m_channelLog->addItem(QStringLiteral("%1  agent job %2  %3  %4%5").arg(QTime::currentTime().toString("HH:mm:ss"),jobId.left(8),tool,state,
+                                                                         detail.isEmpty()?QString():QStringLiteral(": ")+detail.left(200)));
+    m_channelLog->scrollToBottom();
 }
 
 void MainWindow::showPage(const QString& id) {
