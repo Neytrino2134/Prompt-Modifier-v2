@@ -375,6 +375,8 @@ QJsonObject openUefnProject(McpClient& uefn,QString* error);
 
 ToolResult runUefnTool(const QJsonObject& args,ToolContext& context) {
     auto config=UnrealConfig::load();
+    if(args.contains("format"))config.format=args.value("format").toString().toUpper();
+    if(config.format!="FBX" && config.format!="GLB")return ToolResult::failure("format must be FBX or GLB");
     // Agent jobs can name the live hub without changing the user's saved UI selection.
     if(args.contains("uefn_project"))config.uefnProject=clean(args.value("uefn_project").toString());
     const QString pack=args.value("pack_root").toString();
@@ -745,6 +747,8 @@ void registerTools(ToolRegistry& registry) {
     uefn.inputSchema={{"type","object"},{"properties",pack},{"required",QJsonArray{"pack_root"}}};
     auto uefnProperties=pack;
     uefnProperties.insert("uefn_project",stringProperty("Optional explicit UEFN hub .uefnproject; otherwise uses the saved UI setting."));
+    uefnProperties.insert("format",QJsonObject{{"type","string"},{"enum",QJsonArray{"FBX","GLB"}},
+        {"description","Source format for this job; otherwise uses the saved UI setting."}});
     uefn.inputSchema.insert("properties",uefnProperties);
     uefn.pathArguments={"pack_root"};
     uefn.writesFiles=true;uefn.requiresConfirmation=true;
