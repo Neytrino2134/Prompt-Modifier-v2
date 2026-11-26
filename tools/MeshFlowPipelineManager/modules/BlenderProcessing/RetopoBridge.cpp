@@ -116,6 +116,8 @@ int indexValue(const QJsonValue& value,int fallback) {
 QJsonObject PipelineOptions::toJson() const {
     QJsonObject json{{"preset",preset},{"engine",engine},{"name_index",indexText(nameIndex)},{"version_index",indexText(versionIndex)},
                      {"export_fbx",exportFbx},{"export_glb",exportGlb},{"fbx_normal_maps",fbxNormalMaps},{"fbx_smoothing",fbxSmoothing}};
+    json.insert("lod_preset",lodPreset);
+    json.insert("render_lods",renderLods);
     if(zbrush()) {
         json.insert("skip_rebake",skipRebake);
         json.insert("topology_guard_high",topologyGuardHigh && !skipRebake);
@@ -128,6 +130,8 @@ PipelineOptions PipelineOptions::fromJson(const QJsonObject& json) {
     o.skipRebake=json.value("skip_rebake").toBool(o.skipRebake);
     o.topologyGuardHigh=json.value("topology_guard_high").toBool(o.topologyGuardHigh);
     o.engine=json.value("engine").toString(o.engine);
+    o.lodPreset=json.value("lod_preset").toString(o.lodPreset);
+    o.renderLods=json.value("render_lods").toBool(o.renderLods);
     o.nameIndex=indexValue(json.value("name_index"),o.nameIndex);
     o.versionIndex=indexValue(json.value("version_index"),o.versionIndex);
     o.exportFbx=json.value("export_fbx").toBool(o.exportFbx);
@@ -142,6 +146,8 @@ QStringList PipelineOptions::problems() const {
     if(engine!=QLatin1String("FAB") && engine!=QLatin1String("UNITY"))p<<QStringLiteral("Pipeline must be Unreal (FAB) or Unity");
     if(nameIndex<0 || versionIndex<0 || versionIndex>9999 || nameIndex>(engine==QLatin1String("UNITY")?99:9999))
         p<<QStringLiteral("Name Index and Version Index must be numbers (Unity Name Index: 00–99)");
+    if(!QStringList{"simple","standard","detailed","complex","custom"}.contains(lodPreset))
+        p<<QStringLiteral("Unknown LOD preset");
     if(!exportFbx && !exportGlb)p<<QStringLiteral("Choose FBX, GLB or both");
     if(!QStringList{"OPENGL","DIRECTX","BOTH"}.contains(fbxNormalMaps))p<<QStringLiteral("Unknown FBX normal maps mode");
     if(!QStringList{"FACE","EDGE","OFF"}.contains(fbxSmoothing))p<<QStringLiteral("Unknown FBX smoothing mode");
@@ -152,6 +158,7 @@ QStringList PipelineOptions::stages() const {
                   QStringLiteral("Export Prepared GLB / FBX"),QStringLiteral("Export Blend")};
     if(zbrush())s<<QStringLiteral("Export ZBrush / Build ZTL")<<QStringLiteral("Cleanup Temporary Collections / Mesh");
     s<<QStringLiteral("Auto Render");
+    if(renderLods)s<<QStringLiteral("LOD Renders");
     return s;
 }
 QString PipelineOptions::summary() const {
@@ -162,6 +169,7 @@ QString PipelineOptions::summary() const {
     if(zbrush() && skipRebake)text+=QStringLiteral(" (skip rebake)");
     text+=QStringLiteral(" · %1 · %2/%3 · %4").arg(engine==QLatin1String("UNITY")?QStringLiteral("Unity"):QStringLiteral("Unreal (FAB)"),
                                                    indexText(nameIndex),indexText(versionIndex),formats.join('+'));
+    text+=QStringLiteral(" · LOD %1").arg(lodPreset);
     if(exportFbx && engine!=QLatin1String("UNITY"))text+=QStringLiteral(" · normals %1 · smoothing %2").arg(fbxNormalMaps.toLower(),fbxSmoothing.toLower());
     return text;
 }
@@ -182,16 +190,33 @@ SourceCheck checkSource(const QString& sourceDir,const QString& assetName,const 
     const QString name=normalizeAssetName(assetName);
     if(name.isEmpty())check.errors<<QStringLiteral("Provide a usable asset name (letters or digits).");
     check.blendPath=workingBlendPath(folder.absoluteFilePath(),name);
+    const QDir root(folder.absoluteFilePath());
+    const QString marker=root.filePath(QStringLiteral("pack.layout.json"));
+    QString meshRoot=root.absolutePath();
+    if(QFileInfo::exists(marker)) {
+        const auto layout=readJson(marker);
+        const QFileInfo blend(root.filePath(folder.fileName()+QStringLiteral(".blend")));
+        const QFileInfo sources(root.filePath(QStringLiteral("!SourceFiles")));
+        check.prepared=layout && layout->value("version").toInt()==1
+            && layout->value("blend").toString()==blend.fileName()
+            && layout->value("source_dir").toString()==sources.fileName()
+            && blend.isFile() && sources.isDir() && !blend.isSymLink() && !sources.isSymLink();
+        if(!check.prepared) {
+            check.errors<<QStringLiteral("The prepared pack layout is invalid.");
+            return check;
+        }
+        check.blendPath=QDir::toNativeSeparators(blend.absoluteFilePath());
+        meshRoot=sources.absoluteFilePath();
+    }
     if(!name.isEmpty()) {
-        const QDir dir(folder.absoluteFilePath());
+        const QDir& dir=root;
         const QString stem=QFileInfo(check.blendPath).completeBaseName();
-        if(QFileInfo::exists(check.blendPath) || !dir.entryList({stem+QStringLiteral("_Generated_*.blend")},QDir::Files).isEmpty()
+        if((!check.prepared && QFileInfo::exists(check.blendPath)) || !dir.entryList({stem+QStringLiteral("_Generated_*.blend")},QDir::Files).isEmpty()
            || QFileInfo::exists(dir.filePath(stem+QStringLiteral("_import_manifest.json"))))
             check.errors<<QStringLiteral("A working project %1 already exists in this folder. The pipeline needs a fresh pack folder.").arg(QFileInfo(check.blendPath).fileName());
     }
     const auto extensions=extensionsFor(importFormat);
-    QDirIterator it(folder.absoluteFilePath(),QDir::Files|QDir::Hidden|QDir::NoSymLinks,QDirIterator::Subdirectories);
-    const QDir root(folder.absoluteFilePath());
+    QDirIterator it(meshRoot,QDir::Files|QDir::Hidden|QDir::NoSymLinks,QDirIterator::Subdirectories);
     while(it.hasNext()) {
         const QString path=it.next();
         if(extensions.contains(QFileInfo(path).suffix().toLower()))check.meshes<<QDir::toNativeSeparators(root.relativeFilePath(path));
@@ -281,7 +306,7 @@ QString createSessionDirectory(QString* error) {
     return {};
 }
 
-LaunchResult launchWorker(const WorkerConfig& config,const QString& sessionDir,const QString& blendPath) {
+LaunchResult launchWorker(const WorkerConfig& config,const QString& sessionDir,const QString& blendPath,bool preserveStartup) {
     LaunchResult result;
     if(const auto issues=config.problems();!issues.isEmpty()) {result.error=issues.join('\n');return result;}
     QProcess process;
@@ -296,7 +321,7 @@ LaunchResult launchWorker(const WorkerConfig& config,const QString& sessionDir,c
     process.setWorkingDirectory(QFileInfo(config.blenderExecutable()).absolutePath());
     auto environment=QProcessEnvironment::systemEnvironment();
     environment.insert(QStringLiteral("AIRETOPO_AGENT_SESSION"),QDir::toNativeSeparators(sessionDir));
-    if(blendPath.isEmpty())environment.insert(QStringLiteral("AIRETOPO_AGENT_FRESH"),QStringLiteral("1"));
+    if(blendPath.isEmpty() && !preserveStartup)environment.insert(QStringLiteral("AIRETOPO_AGENT_FRESH"),QStringLiteral("1"));
     else environment.remove(QStringLiteral("AIRETOPO_AGENT_FRESH"));
     if(!config.addonPackage.isEmpty())environment.insert(QStringLiteral("AIRETOPO_AGENT_PACKAGE"),config.addonPackage);
     else environment.remove(QStringLiteral("AIRETOPO_AGENT_PACKAGE"));

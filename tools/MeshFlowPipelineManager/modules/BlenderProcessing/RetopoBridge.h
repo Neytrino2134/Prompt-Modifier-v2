@@ -50,6 +50,8 @@ struct PipelineOptions {
     bool skipRebake=false;                        // ZBrush preset only
     bool topologyGuardHigh=true;                  // ZBrush preset, when not skipping the rebake
     QString engine=QStringLiteral("FAB");         // FAB (Unreal) | UNITY
+    QString lodPreset=QStringLiteral("standard");
+    bool renderLods=true;
     int nameIndex=0;
     int versionIndex=1;
     bool exportFbx=true;
@@ -72,6 +74,7 @@ struct SourceCheck {
     QStringList errors;
     QStringList meshes;      // source meshes found (relative paths)
     QString blendPath;
+    bool prepared=false;
 };
 SourceCheck checkSource(const QString& sourceDir,const QString& assetName,const QString& importFormat);
 
@@ -104,7 +107,7 @@ double nowUnix();
 // (AIRETOPO_AGENT_FRESH=1) for pipeline.start; otherwise Blender opens that project.
 // Console output goes to Session::logFile(). Returns the pid or an error.
 struct LaunchResult {qint64 pid=0;QString error;};
-LaunchResult launchWorker(const WorkerConfig& config,const QString& sessionDir,const QString& blendPath);
+LaunchResult launchWorker(const WorkerConfig& config,const QString& sessionDir,const QString& blendPath,bool preserveStartup=false);
 // A fresh, unique session folder under MeshFlow's local data.
 QString createSessionDirectory(QString* error=nullptr);
 QString dataDirectory(); // <AppLocalData>/blender

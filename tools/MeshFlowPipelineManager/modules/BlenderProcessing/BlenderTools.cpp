@@ -117,6 +117,49 @@ ToolResult bridgeCall(const QString& storeDir,const QString& action,QJsonObject 
     }
 }
 
+ToolResult preparePack(const QJsonObject& args,ToolContext& context) {
+    const QFileInfo source(args.value("source_dir").toString());
+    if(!source.isAbsolute() || !source.isDir())
+        return ToolResult::failure(QStringLiteral("Choose an existing absolute pack folder."));
+    QString error;
+    const QString directory=createSessionDirectory(&error);
+    if(directory.isEmpty())return ToolResult::failure(error);
+    const auto launch=launchWorker(WorkerConfig::load(),directory,{},true);
+    if(!launch.error.isEmpty())return ToolResult::failure(launch.error);
+    const Session session(directory);
+    if(const auto failure=waitForSession(session,launch.pid,context);!failure.isEmpty()) {
+        terminateProcess(launch.pid);
+        return ToolResult::failure(failure);
+    }
+    const auto info=session.info().value_or(QJsonObject{});
+    if(!info.value("capabilities").toArray().contains(QStringLiteral("pack.prepare"))) {
+        terminateProcess(launch.pid);
+        return ToolResult::failure(QStringLiteral("Install an AI Retopo Toolkit version with pack preparation."));
+    }
+    const QString id=newJobId();
+    const auto failure=session.submit(id,QStringLiteral("pack.prepare"),{{"source_dir",source.absoluteFilePath()}});
+    if(!failure.isEmpty()) {
+        terminateProcess(launch.pid);
+        return ToolResult::failure(failure);
+    }
+    QElapsedTimer timer;
+    timer.start();
+    while(timer.elapsed()<120000) {
+        const auto status=session.status(id);
+        const auto state=status.value("state").toString();
+        if(state==QLatin1String("completed") || state==QLatin1String("failed")) {
+            terminateProcess(launch.pid);
+            if(state==QLatin1String("failed"))return ToolResult::failure(status.value("error").toString(),status);
+            return ToolResult::success({{"job_id",id},{"session_dir",directory},{"layout",status.value("result")}});
+        }
+        if(!processAlive(launch.pid))return ToolResult::failure(QStringLiteral("Blender closed during pack preparation."),status);
+        if(context.isCancelled())return ToolResult::cancel({{"job_id",id},{"session_dir",directory}});
+        QThread::msleep(300);
+    }
+    return ToolResult::failure(QStringLiteral("Blender has not finished pack preparation. Check the worker log."),
+                               {{"job_id",id},{"session_dir",directory}});
+}
+
 ToolResult pipelineStart(const QString& storeDir,const QJsonObject& args,ToolContext& context) {
     const auto config=WorkerConfig::load();
     if(const auto issues=config.problems();!issues.isEmpty())return ToolResult::failure(issues.join('\n'));
@@ -150,7 +193,7 @@ ToolResult pipelineStart(const QString& storeDir,const QJsonObject& args,ToolCon
     record.startedAt=nowUnix();
     context.info(QStringLiteral("Pack %1: %2 source mesh(es), asset name %3").arg(source).arg(check.meshes.size()).arg(name));
     context.info(QStringLiteral("Phase 2: %1").arg(options.summary()));
-    const auto launch=launchWorker(config,sessionDir,{});
+    const auto launch=launchWorker(config,sessionDir,check.prepared?check.blendPath:QString());
     if(!launch.error.isEmpty())return ToolResult::failure(launch.error);
     record.pid=launch.pid;
     store.save(record,true);
@@ -170,6 +213,12 @@ ToolResult pipelineStart(const QString& storeDir,const QJsonObject& args,ToolCon
     if(const auto info=session.info();info && info->value("pid").toInteger()>0)record.pid=info->value("pid").toInteger();
     store.setWorker(sessionDir,record.pid,{});
 
+    const auto info=session.info().value_or(QJsonObject{});
+    if(!info.value("capabilities").toArray().contains(QStringLiteral("pipeline.lod_settings"))) {
+        record.options.remove("lod_preset");
+        record.options.remove("render_lods");
+        context.info(QStringLiteral("This add-on version uses its own LOD and LOD render settings."));
+    }
     const QJsonObject request{{"source_dir",source},{"asset_name",name},{"import_format",format},{"options",record.options}};
     if(const auto failure=session.submit(record.jobId,QStringLiteral("pipeline.start"),request);!failure.isEmpty()) {
         record.state=JobState::Failed;
@@ -257,6 +306,18 @@ JobRecord refreshJob(JobStore& store,JobRecord record,Observation* out) {
 void registerTools(ToolRegistry& registry,const QString& storeDir) {
     {
         ToolDescriptor d;
+        d.id="blender.prepare_pack";
+        d.module="blender";
+        d.title="Prepare Blender Pack";
+        d.description="Organize source folders and archives in !SourceFiles, name the references and save the Blender user startup scene as the working blend.";
+        d.inputSchema=schema({{"source_dir",stringProperty("New pack folder")}},{"source_dir"});
+        d.pathArguments={"source_dir"};
+        d.writesFiles=true;
+        d.requiresConfirmation=true;
+        registry.registerTool(d,[](const QJsonObject& a,ToolContext& c){return preparePack(a,c);});
+    }
+    {
+        ToolDescriptor d;
         d.id="blender.pipeline_start";
         d.module="blender";
         d.title="Start Blender Pipeline";
@@ -270,6 +331,8 @@ void registerTools(ToolRegistry& registry,const QString& storeDir) {
                                   {"skip_rebake",QJsonObject{{"type","boolean"},{"description","UNREAL_ZBRUSH only: skip the Retopo_01 / Resculpting_01 rebake"}}},
                                   {"topology_guard_high",QJsonObject{{"type","boolean"},{"description","UNREAL_ZBRUSH only: Topology Guard on the HIGH remesh"}}},
                                   {"engine",QJsonObject{{"type","string"},{"enum",QJsonArray{"FAB","UNITY"}}}},
+                                  {"lod_preset",QJsonObject{{"type","string"},{"enum",QJsonArray{"simple","standard","detailed","complex","custom"}}}},
+                                  {"render_lods",QJsonObject{{"type","boolean"}}},
                                   {"name_index",QJsonObject{{"type","string"},{"description","e.g. \"00\""}}},
                                   {"version_index",QJsonObject{{"type","string"},{"description","e.g. \"01\""}}},
                                   {"export_fbx",QJsonObject{{"type","boolean"}}},{"export_glb",QJsonObject{{"type","boolean"}}},

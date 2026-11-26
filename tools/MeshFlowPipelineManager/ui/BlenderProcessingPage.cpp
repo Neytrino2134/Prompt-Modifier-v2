@@ -168,7 +168,11 @@ QWidget* BlenderProcessingPage::createPackBox() {
     m_start->setAutoDefault(false);
     m_start->setCursor(Qt::PointingHandCursor);
     m_start->setMinimumHeight(34);
-    grid->addWidget(m_start,5,0,1,3);
+    m_prepare=new QPushButton("Prepare Pack",box);
+    m_prepare->setToolTip("Move sources to !SourceFiles, name the references and save your startup scene.");
+    grid->addWidget(m_prepare,5,0,1,3);
+    grid->addWidget(m_start,6,0,1,3);
+    connect(m_prepare,&QPushButton::clicked,this,&BlenderProcessingPage::prepare);
 
     connect(m_source,&QLineEdit::textChanged,this,&BlenderProcessingPage::sourceChanged);
     connect(m_asset,&QLineEdit::textEdited,this,[this]{m_assetEdited=!m_asset->text().trimmed().isEmpty();updateCheck();});
@@ -294,6 +298,16 @@ QWidget* BlenderProcessingPage::createPhase2Box() {
     m_smoothing->addItem("Normals Only","OFF");
     grid->addWidget(new QLabel("FBX Smoothing Groups",box),4,0);
     grid->addWidget(m_smoothing,4,1);
+    m_lodPreset=new QComboBox(box);
+    m_lodPreset->addItem("Simple","simple");
+    m_lodPreset->addItem("Standard","standard");
+    m_lodPreset->addItem("Detailed","detailed");
+    m_lodPreset->addItem("Complex","complex");
+    m_lodPreset->addItem("Custom","custom");
+    grid->addWidget(new QLabel("LOD Preset",box),5,0);
+    grid->addWidget(m_lodPreset,5,1);
+    m_renderLods=new QCheckBox("LOD Renders",box);
+    grid->addWidget(m_renderLods,6,0,1,2);
     layout->addLayout(grid);
     auto* assetHint=makeMutedLabel("Asset Name is the field in Pack.",box);
     assetHint->setWordWrap(false);
@@ -309,9 +323,9 @@ QWidget* BlenderProcessingPage::createPhase2Box() {
     connect(m_presetZbrush,&QPushButton::toggled,this,[this](bool on){if(on && !m_loadingOptions)m_guardHigh->setChecked(true);});
     for(auto* b:{m_presetUnreal,m_presetZbrush,m_engineFab,m_engineUnity,m_fbx,m_glb})
         connect(b,&QPushButton::toggled,this,&BlenderProcessingPage::optionsChanged);
-    for(auto* c:{m_skipRebake,m_guardHigh})connect(c,&QCheckBox::toggled,this,&BlenderProcessingPage::optionsChanged);
+    for(auto* c:{m_skipRebake,m_guardHigh,m_renderLods})connect(c,&QCheckBox::toggled,this,&BlenderProcessingPage::optionsChanged);
     for(auto* s:{m_nameIndex,m_versionIndex})connect(s,&QSpinBox::valueChanged,this,&BlenderProcessingPage::optionsChanged);
-    for(auto* c:{m_normalMaps,m_smoothing})connect(c,&QComboBox::currentIndexChanged,this,&BlenderProcessingPage::optionsChanged);
+    for(auto* c:{m_normalMaps,m_smoothing,m_lodPreset})connect(c,&QComboBox::currentIndexChanged,this,&BlenderProcessingPage::optionsChanged);
     return box;
 }
 
@@ -321,6 +335,8 @@ PipelineOptions BlenderProcessingPage::options() const {
     o.skipRebake=m_skipRebake->isChecked();
     o.topologyGuardHigh=m_guardHigh->isChecked();
     o.engine=m_engineUnity->isChecked()?QStringLiteral("UNITY"):QStringLiteral("FAB");
+    o.lodPreset=m_lodPreset->currentData().toString();
+    o.renderLods=m_renderLods->isChecked();
     o.nameIndex=m_nameIndex->value();
     o.versionIndex=m_versionIndex->value();
     o.exportFbx=m_fbx->isChecked();
@@ -335,6 +351,8 @@ void BlenderProcessingPage::setOptions(const PipelineOptions& o) {
     m_skipRebake->setChecked(o.skipRebake);
     m_guardHigh->setChecked(o.topologyGuardHigh);
     (o.engine==QLatin1String("UNITY")?m_engineUnity:m_engineFab)->setChecked(true);
+    m_lodPreset->setCurrentIndex(qMax(0,m_lodPreset->findData(o.lodPreset)));
+    m_renderLods->setChecked(o.renderLods);
     m_nameIndex->setValue(o.nameIndex);
     m_versionIndex->setValue(o.versionIndex);
     m_fbx->setChecked(o.exportFbx);
@@ -507,6 +525,10 @@ void BlenderProcessingPage::updateCheck() {
     const auto active=m_store.active();
     const bool busy=m_call || m_agentStarts>0 || (active && !isTerminal(active->state));
     const QStringList optionProblems=m_presetZbrush?options().problems():QStringList{};
+    const QFileInfo folder(m_source->text().trimmed());
+    m_prepare->setEnabled(!busy && workerOk && folder.isAbsolute() && folder.isDir()
+        && !QFileInfo::exists(QDir(folder.absoluteFilePath()).filePath(QStringLiteral("pack.layout.json")))
+        && QDir(folder.absoluteFilePath()).entryList({"*.blend"},QDir::Files).isEmpty());
     m_start->setEnabled(m_checkErrors.isEmpty() && workerOk && !busy && optionProblems.isEmpty());
     m_start->setToolTip(busy?QStringLiteral("A Blender pipeline is running"):!workerOk?config.problems().join('\n')
                             :!m_checkErrors.isEmpty()?m_checkErrors.join('\n'):optionProblems.join('\n'));
@@ -521,6 +543,26 @@ void BlenderProcessingPage::refreshWorker() {
     setChip(m_workerChip,problems.isEmpty()?QStringLiteral("Ready"):QStringLiteral("Not configured"),problems.isEmpty()?ChipState::Ready:ChipState::Error);
     m_workerChip->setToolTip(problems.join('\n'));
     setChip(m_headerChip,problems.isEmpty()?QStringLiteral("Ready"):QStringLiteral("Not configured"),problems.isEmpty()?ChipState::Ready:ChipState::Warning);
+}
+
+void BlenderProcessingPage::prepare() {
+    updateCheck();
+    if(!m_prepare->isEnabled())return;
+    const QString source=QFileInfo(m_source->text().trimmed()).absoluteFilePath();
+    const auto answer=QMessageBox::question(this,"Prepare Blender pack",
+        QStringLiteral("Move source folders and ZIP archives into !SourceFiles, rename the references and create the working blend in %1?").arg(source));
+    if(answer!=QMessageBox::Yes)return;
+    m_call=m_dispatcher.invokeAsync("blender.prepare_pack",{{"source_dir",source}},Caller::Ui);
+    connect(m_call,&ToolCall::finished,this,[this](const ToolResult& result){
+        m_call=nullptr;
+        if(result.ok)appendLog(QStringLiteral("Pack prepared; ready to start Phase 1 + Phase 2."),"#34d399");
+        else if(!result.cancelled) {
+            appendLog(result.error,"#f0687a");
+            QMessageBox::warning(this,"Prepare Blender pack",result.error);
+        }
+        updateCheck();
+    });
+    updateCheck();
 }
 
 void BlenderProcessingPage::start() {

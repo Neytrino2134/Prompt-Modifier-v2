@@ -47,6 +47,7 @@ private:
     void sourceChanged();
     void updateCheck();
     void refreshWorker();
+    void prepare();
     void start();
     void poll();
     void render(const Blender::JobRecord& record,const Blender::Observation& observation);
@@ -66,6 +67,7 @@ private:
     QLineEdit* m_blend=nullptr;
     QLabel* m_check=nullptr;
     QPushButton* m_start=nullptr;
+    QPushButton* m_prepare=nullptr;
     bool m_assetEdited=false;
     QStringList m_checkErrors;
 
@@ -80,6 +82,8 @@ private:
     QSpinBox* m_versionIndex=nullptr;
     QPushButton* m_fbx=nullptr;
     QPushButton* m_glb=nullptr;
+    QComboBox* m_lodPreset=nullptr;
+    QCheckBox* m_renderLods=nullptr;
     QComboBox* m_normalMaps=nullptr;
     QComboBox* m_smoothing=nullptr;
     QLabel* m_stages=nullptr;
