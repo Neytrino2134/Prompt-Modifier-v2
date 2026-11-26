@@ -103,6 +103,12 @@ add_library(MeshFlowCore STATIC
     modules/Marketplace/ListingEditor.cpp
     modules/UnrealIntegration/UnrealPipeline.h
     modules/UnrealIntegration/UnrealPipeline.cpp
+    modules/Projects/PackInspector.h
+    modules/Projects/PackInspector.cpp
+    modules/Projects/ProjectStore.h
+    modules/Projects/ProjectStore.cpp
+    modules/Queue/TaskQueue.h
+    modules/Queue/TaskQueue.cpp
 )
 target_include_directories(MeshFlowCore PUBLIC ${MESHFLOW_DIR} ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(MeshFlowCore PUBLIC Qt6::Core Qt6::Network PRIVATE MINIZIP::minizip-ng)
@@ -148,6 +154,14 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/Notifications.cpp
     ui/MiniWindow.h
     ui/MiniWindow.cpp
+    ui/BarChart.h
+    ui/BarChart.cpp
+    ui/ProjectsPage.h
+    ui/ProjectsPage.cpp
+    ui/StatisticsPage.h
+    ui/StatisticsPage.cpp
+    ui/TaskQueuePage.h
+    ui/TaskQueuePage.cpp
     ui/ListingEditorPage.h
     ui/ListingEditorPage.cpp
     MeshFlow.qrc

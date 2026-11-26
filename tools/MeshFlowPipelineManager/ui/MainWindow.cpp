@@ -12,6 +12,10 @@
 #include "PackSourceBar.h"
 #include "PackageBuilderPage.h"
 #include "PlaceholderPage.h"
+#include "ProjectsPage.h"
+#include "StatisticsPage.h"
+#include "TaskQueuePage.h"
+#include "modules/Queue/TaskQueue.h"
 #include "ListingEditorPage.h"
 #include "TaskPanel.h"
 #include "SettingsPage.h"
@@ -156,6 +160,7 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     connect(m_blender,&BlenderProcessingPage::settingsRequested,this,[this]{showPage("settings");});
     connect(m_mediaGallery,&MediaGalleryPage::settingsRequested,this,[this]{showPage("settings");});
     m_pages.insert("settings",settings);
+    createProductionPages();
     for(const auto& module:Pipeline::modules()) {
         if(m_pages.contains(module.id))continue;
         QWidget* extra=nullptr;
@@ -216,6 +221,32 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
 }
 
 MainWindow::~MainWindow() {delete m_mini;}
+
+void MainWindow::createProductionPages() {
+    const QDir appData(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
+    m_queue=new Queue::TaskQueue(m_dispatcher,appData.filePath(QStringLiteral("queue.json")),this);
+    auto* projects=new ProjectsPage(m_dispatcher,m_stack);
+    auto* statistics=new StatisticsPage(m_dispatcher,m_stack);
+    auto* queue=new TaskQueuePage(*m_queue,m_dispatcher,m_stack);
+    m_pages.insert("projects",projects);
+    m_pages.insert("statistics",statistics);
+    m_pages.insert("task_queue",queue);
+    connect(projects,&ProjectsPage::sourceRequested,this,[this](const QString& root){
+        m_packBar->setRootSilently(root);
+        onPackSourceChanged(root);
+    });
+    connect(projects,&ProjectsPage::queueRequested,this,[this,queue](const QStringList& packs){
+        queue->addPacks(packs);
+        showPage("task_queue");
+    });
+    connect(m_queue,&Queue::TaskQueue::stopped,this,[this](int done,int blocked,bool finished){
+        // The stages notify on their own; this one says the whole queue came to an end.
+        if(!finished || (!done && !blocked))return;
+        m_activity->setExternal(QStringLiteral("queue"),tr("Task queue"),QStringLiteral("task_queue"),{},-1);
+        m_activity->finishExternal(QStringLiteral("queue"),blocked==0,
+            tr("%1 pack(s) done, %2 waiting or failed").arg(done).arg(blocked),0);
+    });
+}
 
 void MainWindow::createActivityViews() {
     m_toasts=new ToastManager(this);
@@ -658,6 +689,11 @@ void MainWindow::closeEvent(QCloseEvent* event) {
                                 windowIcon(),4000);
         }
         return;
+    }
+    if(m_queue->isBusy()) {
+        const auto answer=QMessageBox::question(this,"MeshFlow","The task queue is working on a pack. Close anyway? The current step is cancelled and can be "
+                                                                 "retried later; a Blender or UEFN job keeps running on its own.");
+        if(answer!=QMessageBox::Yes) {event->ignore();return;}
     }
     if(m_packageBuilder->isBusy()) {
         const auto answer=QMessageBox::question(this,"MeshFlow","A build is running. Cancel it and close? Finished archives are kept; the unfinished one is removed.");

@@ -1,6 +1,9 @@
 // MeshFlow core tests. Every test builds a tiny synthetic project in a temporary folder.
 #include "core/ActivityTracker.h"
 #include "core/AgentJobs.h"
+#include "modules/Projects/PackInspector.h"
+#include "modules/Projects/ProjectStore.h"
+#include "modules/Queue/TaskQueue.h"
 #include "core/McpAdapter.h"
 #include "core/PlannedTools.h"
 #include "core/ToolDispatcher.h"
@@ -24,6 +27,7 @@
 #include <QDirIterator>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QMutex>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -1303,6 +1307,160 @@ private slots:
         read.id="x.read";
         QVERIFY(!ActivityTracker::notable(read,ActivityTracker::kLongTaskMs-1));
         QVERIFY(ActivityTracker::notable(read,ActivityTracker::kLongTaskMs));
+    }
+    // Stages, measured time, unique assets and publication state of one synthetic pack.
+    void projectInspectionAndStatistics() {
+        using namespace MeshFlow::Projects;
+        QTemporaryDir temp;
+        const QString library=temp.path()+"/library";
+        const QString pack=library+"/01_Desert_Rocks";
+        QDir().mkpath(library+"/notes");                 // not a pack
+        writeFile(pack+"/pack.layout.json","{}");
+        writeFile(pack+"/batch_reports/20261127_014828_aa/summary.json",R"({"phase":1,"timings":{"phase1_seconds":300,"phase2_seconds":null}})");
+        writeFile(pack+"/batch_reports/20261127_015344_bb_phase2/summary.json",
+                  R"({"phase":2,"timings":{"phase1_seconds":300,"phase2_seconds":200,"handoff_seconds":1}})");
+        writeFile(pack+"/!Blend/MeshInfo_BlendFinal.json",R"({"assets":[{"name":"a"},{"name":"b"},{"name":"c"}],"totals":{"meshes":18}})");
+        writeFile(pack+"/!Unreal/FinalProject/01_Desert_Rocks_Unreal_2026-11-25_10-00-00/PipelineReportUE.json",
+                  R"({"status":"partial","elapsed_seconds":100,"started_at_utc":"2026-11-25T05:00:00+00:00"})");
+        writeFile(pack+"/!Unreal/FinalProject/01_Desert_Rocks_Unreal_2026-11-25_11-00-00/PipelineReportUE.json",
+                  R"({"status":"passed","elapsed_seconds":50,"started_at_utc":"2026-11-25T06:00:00+00:00"})");
+        writeFile(pack+"/Marketplace/FabUpload.json",
+                  R"({"listing_id":"abc-123-def","steps":{"submit":{"status":"done","at":"2026-11-27T00:06:43"}}})");
+        QCOMPARE(findPacks(library),QStringList{pack});
+
+        auto record=inspectPack(pack);
+        const auto stage=[&record](const char* id){return record.value("stages").toObject().value(id).toObject();};
+        QCOMPARE(record.value("assets").toInt(),3);
+        QCOMPARE(stage("blender").value("state").toString(),QStringLiteral("done"));
+        QCOMPARE(stage("blender").value("seconds").toDouble(),501.0);
+        QCOMPARE(stage("unreal").value("state").toString(),QStringLiteral("done"));
+        QCOMPARE(stage("unreal").value("seconds").toDouble(),150.0);
+        QCOMPARE(stage("unreal").value("runs").toInt(),2);
+        QCOMPARE(stage("uefn").value("state").toString(),QStringLiteral("none"));
+        QVERIFY(stage("uefn").value("seconds").isNull());     // not measured is not zero
+        QCOMPARE(stage("draft").value("state").toString(),QStringLiteral("done"));
+        QCOMPARE(record.value("publication").toObject().value("status").toString(),QStringLiteral("in_review"));
+        QCOMPARE(record.value("machine_seconds").toDouble(),651.0);
+        // MID and LOW of an asset are one asset: the Unreal report wins over mesh lists.
+        writeFile(pack+"/Output/Pack_ProjectInfoUE.json",R"({"geometry":{"assets":2,"unique_meshes":4}})");
+        QCOMPARE(inspectPack(pack).value("assets").toInt(),2);
+        QVERIFY(!QFileInfo::exists(projectFilePath(pack)));  // inspecting writes nothing
+        // An older export without a timing report still counts as done, with no time.
+        writeFile(pack+"/!Unreal/FinalProject/01_Desert_Rocks_UEFN_2026-11-20_10-00-00/ProjectInfoUEFN.json","{}");
+        writeFile(pack+"/!Unreal/FinalProject/01_Desert_Rocks_UEFN_2026-11-20_10-00-00/Source.zip","zip");
+        record=inspectPack(pack);
+        QCOMPARE(stage("uefn").value("state").toString(),QStringLiteral("done"));
+        QVERIFY(stage("uefn").value("seconds").isNull());
+
+        ProjectStore store(temp.path()+"/projects.json");
+        QString error;
+        QCOMPARE(store.scan(library,&error).value("packs").toArray().size(),1);
+        QVERIFY2(error.isEmpty(),qPrintable(error));
+        QVERIFY(store.setState(pack,{{"status","sold"}},&error).isEmpty());
+        QVERIFY(error.contains("status must be"));
+        error.clear();
+        record=store.setState(pack,{{"status","published"},{"notes","ok"}},&error);
+        QVERIFY2(error.isEmpty(),qPrintable(error));
+        QCOMPARE(record.value("publication").toObject().value("source").toString(),QStringLiteral("manual"));
+        QCOMPARE(record.value("publication").toObject().value("published_at").toString(),QDate::currentDate().toString(Qt::ISODate));
+        QCOMPARE(record.value("publication").toObject().value("submitted_at").toString(),QStringLiteral("2026-11-27T00:06:43"));
+        store.recordRun(pack,"package","package.build_archives",QDateTime::currentDateTime(),12.5,true,false);
+        store.scan(library,&error);
+        record=store.packs().first().toObject();
+        QCOMPARE(stage("package").value("seconds").toDouble(),12.5);
+        auto totals=statistics(store.packs());
+        QCOMPARE(totals.value("packs").toInt(),1);
+        QCOMPARE(totals.value("assets").toInt(),2);
+        QCOMPARE(totals.value("seconds_per_asset").toDouble(),(651.0+12.5)/2);
+        // A test pack can be left out; a vanished pack stays in the database.
+        store.setState(pack,{{"excluded",true},{"status","auto"}},&error);
+        QCOMPARE(statistics(store.packs()).value("packs").toInt(),0);
+        QCOMPARE(store.packs().first().toObject().value("publication").toObject().value("status").toString(),QStringLiteral("in_review"));
+        QVERIFY(QDir(pack).removeRecursively());
+        store.scan(library,&error);
+        QVERIFY(store.packs().first().toObject().value("missing").toBool());
+        QCOMPARE(durationText(-1),QStringLiteral("—"));
+        QCOMPARE(durationText(3720),QStringLiteral("1 h 02 min"));
+        QCOMPARE(RunRecorder::stageOfTool("market.add_format"),QStringLiteral("draft"));
+        QVERIFY(RunRecorder::stageOfTool("unreal.run_ue").isEmpty());
+    }
+
+    // The queue runs the stages through the tools, skips satisfied ones and passes blocked packs.
+    void taskQueue() {
+        using namespace MeshFlow::Queue;
+        QTemporaryDir temp;
+        const QString first=temp.path()+"/01_First",second=temp.path()+"/02_Second";
+        writeFile(first+"/!SourceFiles/a.glb","glb");
+        writeFile(second+"/!SourceFiles/a.glb","glb");
+        ToolRegistry tools;
+        QStringList calls;
+        const auto add=[&tools](const QString& id,ToolHandler handler) {
+            ToolDescriptor d;d.id=id;d.module="test";d.title=id;
+            tools.registerTool(d,std::move(handler));
+        };
+        QMutex mutex;
+        const auto note=[&](const QString& text){QMutexLocker lock(&mutex);calls<<text;};
+        add("blender.prepare_pack",[&](const QJsonObject& a,ToolContext&){note("prepare "+QFileInfo(a.value("source_dir").toString()).fileName());return ToolResult::success({});});
+        add("blender.pipeline_start",[&](const QJsonObject& a,ToolContext&){
+            const QString root=QDir::fromNativeSeparators(a.value("source_dir").toString());
+            note("blender "+QFileInfo(root).fileName());
+            if(root.endsWith("02_Second"))return ToolResult::failure("remesh failed");
+            return ToolResult::success({{"job_id","job"},{"pid",0}});
+        });
+        add("blender.job_status",[&](const QJsonObject&,ToolContext&){return ToolResult::success({{"state","completed"}});});
+        add("unreal.run_ue",[&](const QJsonObject& a,ToolContext&){
+            const QString root=a.value("pack_root").toString();
+            note("unreal "+QFileInfo(root).fileName());
+            writeFile(root+"/!Unreal/FinalProject/x_Unreal_1/PipelineReportUE.json",R"({"status":"passed","elapsed_seconds":1})");
+            return ToolResult::success({});
+        });
+        add("unreal.run_uefn",[&](const QJsonObject&,ToolContext&){note("uefn");return ToolResult::success({});}); // leaves no report
+        PathPolicy paths;
+        ToolDispatcher dispatcher(tools,paths);
+        const QString state=temp.path()+"/queue.json";
+        {
+            TaskQueue queue(dispatcher,state);
+            queue.setPollInterval(20);
+            QCOMPARE(queue.add({first,second},{"unreal","blender","prepare","media"}),2);
+            QCOMPARE(queue.items().first().steps.first().stage,QStringLiteral("prepare")); // pipeline order
+            QVERIFY(!queue.writesToFab());
+            QSignalSpy stopped(&queue,&TaskQueue::stopped);
+            queue.start();
+            QVERIFY(stopped.wait(10000));
+            const auto& a=queue.items().at(0);
+            const auto& b=queue.items().at(1);
+            QCOMPARE(a.steps.at(0).status,StepStatus::Done);
+            QCOMPARE(a.steps.at(1).status,StepStatus::Done);   // blender followed to completion
+            QCOMPARE(a.steps.at(2).status,StepStatus::Done);   // unreal verified by its report
+            QCOMPARE(a.steps.at(3).status,StepStatus::Waiting); // photoshop is manual
+            QCOMPARE(b.steps.at(1).status,StepStatus::Failed);
+            QCOMPARE(b.steps.at(2).status,StepStatus::Pending); // blocked behind the failure
+            QCOMPARE(calls,(QStringList{"prepare 01_First","blender 01_First","unreal 01_First","prepare 02_Second","blender 02_Second"}));
+            QCOMPARE(stopped.first().at(1).toInt(),2);
+
+            // The gallery appears: Retry passes the manual step without calling anything.
+            writeFile(first+"/MediaGallery/FAB/01_Thumbnail.jpg","jpg");
+            writeFile(first+"/MediaGallery/FAB/02_A.jpg","jpg");
+            queue.retry(0);
+            queue.start();
+            QVERIFY(stopped.wait(10000));
+            QVERIFY(queue.items().at(0).finished());
+            QCOMPARE(calls.size(),5);
+            // A tool that reports success without the result is a failure; existing results are skipped.
+            queue.clearFinished();
+            queue.remove(0);
+            QVERIFY(queue.items().isEmpty());
+            queue.add({first},{"unreal","uefn"});
+            queue.start();
+            QVERIFY(stopped.wait(10000));
+            QCOMPARE(queue.items().at(0).steps.at(0).message,QStringLiteral("Already done"));
+            QCOMPARE(queue.items().at(0).steps.at(1).status,StepStatus::Failed);
+        }
+        // The queue survives a restart.
+        TaskQueue again(dispatcher,state);
+        QCOMPARE(again.items().size(),1);
+        QCOMPARE(again.items().at(0).steps.at(1).status,StepStatus::Failed);
+        QVERIFY(!again.isRunning());
     }
 };
 

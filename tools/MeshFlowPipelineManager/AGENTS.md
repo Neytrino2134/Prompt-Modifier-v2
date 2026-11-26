@@ -98,6 +98,15 @@ Then the upload sequence: `market.create_listing`, `market.fill_info`,
 format_zbrush, then format_gltf: Fab's converted files from the GLB), `market.validate_listing`. Never submit without the
 user's explicit request (`market.submit_for_review` needs `approved: true`).
 
+## Project status and statistics
+
+`projects.scan` reads every pack of the library into MeshFlow's database, `projects.list`
+and `projects.stats` read it (unique assets: MID+LOW count once; only measured time).
+`projects.set_state` writes `<pack>/meshflow.project.json`; set `published` or `rejected`
+only on the user's word. Details: [docs/Statistics_and_TaskQueue.md](docs/Statistics_and_TaskQueue.md).
+The Task Queue tab runs stages for several packs; it has no agent tools. While it works,
+do not start Blender, Unreal or Fab jobs of your own.
+
 ## Full asset pack by number
 
 "Сделай ассет пак N" authorizes a full local delivery. Resolve N to the unique

@@ -46,6 +46,7 @@ ToolResult ToolDispatcher::invokeSync(const QString& toolId,const QJsonObject& a
 }
 ToolCall* ToolDispatcher::invokeAsync(const QString& toolId,const QJsonObject& arguments,Caller caller,const CallOptions& options) {
     auto* call=new ToolCall(toolId,caller);
+    call->m_arguments=arguments;
     m_active.insert(call);
     connect(call,&ToolCall::finished,this,[this,call,toolId](const ToolResult& result){
         m_active.remove(call);

@@ -8,6 +8,7 @@
 #include "modules/Marketplace/FabPublisher.h"
 #include "modules/UnrealIntegration/UnrealPipeline.h"
 #include "modules/PackageBuilder/PackageBuilderTools.h"
+#include "modules/Projects/ProjectStore.h"
 #include "ui/MainWindow.h"
 #include "ui/MeshFlowTheme.h"
 #include "ui/SettingsPage.h"
@@ -98,9 +99,11 @@ int main(int argc,char** argv) {
         MeshFlow::Media::registerTools(registry);
         MeshFlow::Market::registerTools(registry);
         MeshFlow::Unreal::registerTools(registry);
+        MeshFlow::Projects::registerTools(registry);
         MeshFlow::PathPolicy policy;
         MeshFlow::ToolDispatcher dispatcher(registry,policy);
         dispatcher.setAgentAutoApprove(MeshFlow::Ui::SettingsPage::agentAutoApprove());
+        MeshFlow::Projects::RunRecorder recorder(dispatcher);
         MeshFlow::AgentJobs jobs(dispatcher);
         QObject::connect(&jobs,&MeshFlow::AgentJobs::jobChanged,&app,[&](const QString& id,const QString&,const QString& state,const QString&) {
             if(id!=jobId || !isTerminal(state))return;
@@ -132,10 +135,13 @@ int main(int argc,char** argv) {
     MeshFlow::Media::registerTools(registry);
     MeshFlow::Market::registerTools(registry);
     MeshFlow::Unreal::registerTools(registry);
+    MeshFlow::Projects::registerTools(registry);
     MeshFlow::registerPlannedTools(registry);
     MeshFlow::PathPolicy policy;
     MeshFlow::ToolDispatcher dispatcher(registry,policy);
     dispatcher.setAgentAutoApprove(MeshFlow::Ui::SettingsPage::agentAutoApprove());
+    // Stage times of the tools that leave no report of their own.
+    MeshFlow::Projects::RunRecorder recorder(dispatcher);
     // Agent jobs arrive over the same local channel and run in this process.
     MeshFlow::AgentJobs jobs(dispatcher);
 

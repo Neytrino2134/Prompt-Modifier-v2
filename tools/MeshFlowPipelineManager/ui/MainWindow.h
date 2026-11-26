@@ -12,6 +12,7 @@ class QToolButton;
 class QSystemTrayIcon;
 
 namespace MeshFlow {class ActivityTracker;class ToolDispatcher;}
+namespace MeshFlow::Queue {class TaskQueue;}
 
 namespace MeshFlow::Ui {
 class AiAssistantPanel;
@@ -21,6 +22,7 @@ class PackSourceBar;
 class PackageBuilderPage;
 class MediaGalleryPage;
 class MiniWindow;
+class TaskQueuePage;
 class ToastManager;
 class MarketplacePage;
 class ListingEditorPage;
@@ -47,6 +49,7 @@ protected:
 private:
     QWidget* createTitleBar();
     void createActivityViews();     // popup notifications and the mini window
+    void createProductionPages();   // project status, statistics and the task queue
     void showTestNotification();
     void toggleMaximized();
     void toggleFullScreen();
@@ -81,6 +84,7 @@ private:
     ToastManager* m_toasts = nullptr;
     MiniWindow* m_mini = nullptr;       // top-level, owned here
     QToolButton* m_miniButton = nullptr;
+    Queue::TaskQueue* m_queue = nullptr;
     QAction* m_miniAction = nullptr;
     bool m_fullscreenWasMaximized = false;
     bool m_quitting = false;

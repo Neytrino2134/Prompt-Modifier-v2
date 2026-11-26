@@ -62,6 +62,7 @@ QFrame#card[active="true"]:hover { background:#173a58; }
 QLabel#cardTitle { color:#e3edfa; font-size:13px; font-weight:700; }
 QLabel#cardText { color:#8ea6c0; }
 QLabel#chainArrow { color:#4d6680; font-size:16px; }
+QLabel#statValue { color:#eef5ff; font-size:22px; font-weight:700; }
 QLabel[chip="true"] { border:0; border-radius:9px; padding:2px 9px; font-size:11px; font-weight:700; }
 QLabel[chip="true"][state="ready"] { background:#0f2e26; color:#34d399; }
 QLabel[chip="true"][state="idle"] { background:#1a2c42; color:#8ea6c0; }
@@ -84,6 +85,8 @@ QLineEdit:disabled, QComboBox:disabled, QPlainTextEdit:disabled { background:#0d
 QComboBox QAbstractItemView { background:#16263a; border:0; border-radius:8px; padding:4px; }
 QPlainTextEdit#log { font-family:Consolas,'Cascadia Mono',monospace; font-size:11px; background:#0a131e; }
 
+QListWidget::indicator { width:14px; height:14px; background:#2a4260; border:0; border-radius:4px; }
+QListWidget::indicator:checked { background:#00b4e6; }
 QCheckBox::indicator { border:0; background:#1a2c42; border-radius:4px; }
 QCheckBox::indicator:hover { background:#213a57; }
 QCheckBox::indicator:checked { background:#00b4e6; border:0; }

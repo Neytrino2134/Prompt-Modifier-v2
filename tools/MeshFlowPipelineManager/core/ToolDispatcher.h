@@ -14,6 +14,7 @@ class ToolCall final : public QObject {
 public:
     QString toolId() const {return m_toolId;}
     Caller caller() const {return m_caller;}
+    QJsonObject arguments() const {return m_arguments;}
     void cancel() {m_cancel->store(true);}
     bool isCancelRequested() const {return m_cancel->load();}
 signals:
@@ -27,6 +28,7 @@ private:
     ToolCall(QString toolId,Caller caller):m_toolId(std::move(toolId)),m_caller(caller){}
     QString m_toolId;
     Caller m_caller;
+    QJsonObject m_arguments;
     std::shared_ptr<std::atomic_bool> m_cancel=std::make_shared<std::atomic_bool>(false);
 };
 

@@ -46,6 +46,13 @@ ZIP пишет **minizip-ng 4.2.2** поверх **zlib-ng 2.3.3**. Обе би�
 - Данные для уведомлений и мини-окна даёт `core/ActivityTracker`; история успешных задач лежит в
   `%LOCALAPPDATA%\MeshFlow\MeshFlowPipelineManager\activity.json`.
 
+## Статистика, состояние проектов, очередь
+
+Вкладки **Project Status**, **Statistics** и **Task Queue**: этапы и публикация всех паков
+библиотеки, измеренное время производства и количество уникальных ассетов, поэтапный запуск
+нескольких паков от Blender до черновика на Fab (без отправки на ревью). Постановка и
+правила: [docs/Statistics_and_TaskQueue.md](docs/Statistics_and_TaskQueue.md).
+
 ## Тесты
 
 ```powershell
