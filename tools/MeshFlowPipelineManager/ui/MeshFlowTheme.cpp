@@ -21,6 +21,16 @@ QScrollArea#paneScroll, QScrollArea#paneScroll > QWidget > QWidget { background:
 QWidget#pageHeaderHost { background:#0d1826; border:0; }
 QFrame#taskPanel { background:#0d1826; border:0; border-top:1px solid #1f3247; }
 QLabel#taskPanelTitle { color:#e6eef7; font-size:13px; font-weight:700; }
+QWidget#miniWindow QLabel { background:transparent; }
+QLabel#miniTitle { color:#eef5ff; font-size:14px; font-weight:700; }
+QLabel#miniSection { color:#6f88a3; font-size:10px; font-weight:700; letter-spacing:1px; padding-top:2px; }
+QLabel#miniText { color:#e3edfa; font-size:12px; font-weight:600; }
+QLabel#miniMuted { color:#8ea6c0; font-size:11px; }
+QLabel#miniTime { color:#7fb4dd; font-size:11px; }
+QLabel#miniCheck { color:#34d399; font-size:13px; font-weight:700; }
+QFrame#miniCard { background:#14263b; border:0; border-radius:10px; }
+QPushButton#miniRecent { background:#111d2c; border:0; border-radius:8px; padding:0; }
+QPushButton#miniRecent:hover, QPushButton#miniRecent:focus { background:#172c44; }
 QWidget#packSourceBar { background:transparent; }
 QLabel#packSourceLabel { color:#9dc7f0; font-size:12px; font-weight:700; }
 QWidget#windowTitleBar QToolButton { padding:0; border:0; border-radius:6px; }

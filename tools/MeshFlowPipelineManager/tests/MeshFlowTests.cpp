@@ -1,4 +1,5 @@
 // MeshFlow core tests. Every test builds a tiny synthetic project in a temporary folder.
+#include "core/ActivityTracker.h"
 #include "core/AgentJobs.h"
 #include "core/McpAdapter.h"
 #include "core/PlannedTools.h"
@@ -1222,6 +1223,73 @@ private slots:
         QVERIFY(!noWorker.ok);
         QVERIFY(noWorker.error.contains("No Blender worker"));
         QVERIFY(!blenderDispatcher.invokeSync("blender.pipeline_status",{},Caller::Ui).ok);
+    }
+    void activityTracker() {
+        QTemporaryDir temp;
+        ToolRegistry tools;
+        const auto add=[&tools](const QString& id,bool writes,std::function<ToolResult()> body) {
+            ToolDescriptor d;
+            d.id=id;d.module="test";d.title=id.toUpper();d.writesFiles=writes;d.requiresConfirmation=writes;
+            tools.registerTool(d,[body](const QJsonObject&,ToolContext& context){context.info("working");return body();});
+        };
+        add("test.write",true,[]{return ToolResult::success({});});
+        add("test.read",false,[]{return ToolResult::success({});});
+        add("test.fail",true,[]{return ToolResult::failure("broken\nsecond line");});
+        add("test.cancel",true,[]{return ToolResult::cancel();});
+        PathPolicy paths;
+        ToolDispatcher calls(tools,paths);
+        const QString history=temp.path()+"/activity.json";
+        {
+            ActivityTracker tracker(calls,history);
+            QList<ActivityEntry> ended;
+            connect(&tracker,&ActivityTracker::taskFinished,this,[&ended](const ActivityEntry& e){ended<<e;});
+            const auto run=[&](const QString& id,Caller caller) {
+                auto* call=calls.invokeAsync(id,{},caller);
+                QSignalSpy finished(call,&ToolCall::finished);
+                QVERIFY(finished.wait(10000));
+            };
+            run("test.write",Caller::Ui);
+            run("test.read",Caller::Ui);   // quick and read-only: silent
+            run("test.cancel",Caller::Ui); // cancelled: silent
+            run("test.fail",Caller::Ui);
+            run("test.write",Caller::Agent); // refused (no approval): never started
+            QCOMPARE(ended.size(),2);
+            QVERIFY(ended.at(0).state==ActivityState::Done);
+            QCOMPARE(ended.at(0).title,QStringLiteral("TEST.WRITE"));
+            QCOMPARE(ended.at(0).detail,QStringLiteral("working"));
+            QVERIFY(ended.at(1).state==ActivityState::Failed);
+            QCOMPARE(ended.at(1).detail,QStringLiteral("broken"));
+            QCOMPARE(tracker.recentDone().size(),1);
+            QVERIFY(tracker.running().isEmpty());
+            QCOMPARE(tracker.queuedCount(),0);
+
+            // A job outside of the core: only a running one reports its end.
+            tracker.finishExternal("job:old",true,{},1000);
+            QCOMPARE(ended.size(),2);
+            tracker.setExternal("job:1","Pipeline","blender","phase 1",0.25,5000);
+            QCOMPARE(tracker.running().size(),1);
+            QVERIFY(tracker.running().first().durationMs>=5000);
+            tracker.finishExternal("job:1",true,"done",7000);
+            tracker.finishExternal("job:1",true,"done",7000);
+            QCOMPARE(ended.size(),3);
+            QCOMPARE(tracker.recentDone().first().title,QStringLiteral("Pipeline"));
+            for(int i=0;i<12;++i) {
+                tracker.setExternal("job:n","Job","blender",{},-1);
+                tracker.finishExternal("job:n",true,{},1);
+            }
+            QCOMPARE(tracker.recentDone().size(),ActivityTracker::kRecentLimit);
+        }
+        // The recent successful tasks survive a restart.
+        ActivityTracker again(calls,history);
+        QCOMPARE(again.recentDone().size(),ActivityTracker::kRecentLimit);
+        QCOMPARE(again.recentDone().first().title,QStringLiteral("Job"));
+        ToolDescriptor start;
+        start.id="blender.pipeline_start";start.writesFiles=true;
+        QVERIFY(!ActivityTracker::notable(start,60000));
+        ToolDescriptor read;
+        read.id="x.read";
+        QVERIFY(!ActivityTracker::notable(read,ActivityTracker::kLongTaskMs-1));
+        QVERIFY(ActivityTracker::notable(read,ActivityTracker::kLongTaskMs));
     }
 };
 

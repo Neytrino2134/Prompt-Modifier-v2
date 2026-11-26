@@ -5,13 +5,13 @@
 #include <QPointer>
 
 class QLabel;
-class QProgressBar;
 class QToolButton;
 class QTimer;
 
 namespace MeshFlow {class ToolCall;class ToolDispatcher;}
 
 namespace MeshFlow::Ui {
+class FlowBar;
 // Pinned at the bottom of the window: every tool call of the core (buttons and agent jobs)
 // with one row per worker slot. The title shows "Running n/max" and the queue.
 class TaskPanel final : public QFrame {
@@ -26,7 +26,7 @@ private:
         QLabel* title=nullptr;
         QLabel* detail=nullptr;
         QLabel* elapsed=nullptr;
-        QProgressBar* bar=nullptr;
+        FlowBar* bar=nullptr;
         QToolButton* cancel=nullptr;
     };
     void track(ToolCall* call);

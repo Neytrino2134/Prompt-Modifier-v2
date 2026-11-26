@@ -695,6 +695,9 @@ void BlenderProcessingPage::render(const JobRecord& record,const Observation& ob
     }
     for(const auto& issue:issues)m_issues->addItem(issue);
     m_issues->setVisible(!issues.isEmpty());
+    const QString summary=terminal?(record.state==JobState::Completed?QString():issues.value(0,stateTitle(record.state)))
+                                  :(stage.isEmpty()?observation.message:stage);
+    emit pipelineObserved(record,summary,percent<0?-1:percent/100.0);
 
     m_openBlend->setEnabled(QFileInfo::exists(s.value("blend").toString(record.blendPath)));
     m_openFolder->setEnabled(QFileInfo(record.sourceDir).isDir());

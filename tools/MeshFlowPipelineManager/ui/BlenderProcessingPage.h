@@ -32,6 +32,8 @@ public:
     void setSource(const QString& root);
 signals:
     void settingsRequested();
+    // The followed pipeline job, on every poll. Blender runs it outside of the core's calls.
+    void pipelineObserved(const MeshFlow::Blender::JobRecord& record,const QString& message,double progress);
 protected:
     void showEvent(QShowEvent* event) override;
 private:

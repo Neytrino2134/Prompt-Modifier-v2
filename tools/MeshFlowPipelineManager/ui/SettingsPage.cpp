@@ -1,4 +1,5 @@
 #include "SettingsPage.h"
+#include "Notifications.h"
 #include "Widgets.h"
 #include "meshflow/MeshFlowIpc.h"
 #include "modules/BlenderProcessing/RetopoBridge.h"
@@ -55,6 +56,24 @@ SettingsPage::SettingsPage(QWidget* parent):QWidget(parent) {
     agentNote->setWordWrap(true);
     agentForm->addRow(agentNote);
     bodyLayout->addWidget(agent);
+
+    auto* notify=new QGroupBox("Notifications",body);
+    auto* notifyForm=new QFormLayout(notify);
+    auto* popups=new QCheckBox("Show a popup in the corner of the screen when a task finishes",notify);
+    popups->setChecked(ToastManager::popupsEnabled());
+    auto* failures=new QCheckBox("Also show a popup when a task fails",notify);
+    failures->setChecked(ToastManager::failurePopupsEnabled());
+    failures->setEnabled(popups->isChecked());
+    connect(popups,&QCheckBox::toggled,this,[failures](bool on){QSettings().setValue("notifications/popups",on);failures->setEnabled(on);});
+    connect(failures,&QCheckBox::toggled,this,[](bool on){QSettings().setValue("notifications/failures",on);});
+    notifyForm->addRow(popups);
+    notifyForm->addRow(failures);
+    auto* test=new QPushButton("Show Test Notification",notify);
+    connect(test,&QPushButton::clicked,this,&SettingsPage::testNotificationRequested);
+    notifyForm->addRow(test);
+    notifyForm->addRow(makeMutedLabel("Reported: tasks that change files or listings, any task longer than 10 seconds and the Blender pipeline. "
+                                      "Quick checks stay silent.",notify));
+    bodyLayout->addWidget(notify);
 
     auto* packages=new QGroupBox("Package Builder",body);
     auto* packageForm=new QFormLayout(packages);

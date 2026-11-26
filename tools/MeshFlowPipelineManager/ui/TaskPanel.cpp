@@ -1,11 +1,11 @@
 #include "TaskPanel.h"
+#include "FlowBar.h"
 #include "MeshFlowTheme.h"
 #include "Widgets.h"
 #include "core/ToolDispatcher.h"
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QProgressBar>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -47,10 +47,8 @@ TaskPanel::TaskPanel(ToolDispatcher& dispatcher,QWidget* parent):QFrame(parent),
         slot.title=new QLabel(this);
         slot.title->setMinimumWidth(260);
         slot.title->setTextFormat(Qt::PlainText);
-        slot.bar=new QProgressBar(this);
-        slot.bar->setRange(0,1000);
-        slot.bar->setTextVisible(false);
-        slot.bar->setFixedHeight(8);
+        slot.bar=new FlowBar(this);
+        slot.bar->setFixedHeight(10);
         slot.elapsed=new QLabel(this);
         slot.elapsed->setMinimumWidth(56);
         slot.elapsed->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
@@ -91,8 +89,7 @@ void TaskPanel::track(ToolCall* call) {
     connect(call,&ToolCall::progress,this,[this,call](const ToolProgress& p){
         for(auto& slot:m_slots) {
             if(slot.call!=call)continue;
-            slot.bar->setRange(0,1000);
-            slot.bar->setValue(int(qBound(0.0,p.overall,1.0)*1000));
+            slot.bar->setProgress(qBound(0.0,p.overall,1.0));
             QString text=p.current;
             if(p.filesTotal>0)text+=QStringLiteral("  ·  %1/%2 files").arg(p.filesDone).arg(p.filesTotal);
             if(!text.trimmed().isEmpty())slot.detail->setText(text.trimmed());
@@ -116,7 +113,8 @@ void TaskPanel::place(ToolCall* call) {
         slot.title->setText(QStringLiteral("%1 · %2").arg(who,titleOf(slot.tool)));
         slot.title->setToolTip(slot.tool);
         slot.detail->setText(QStringLiteral("Running…"));
-        slot.bar->setRange(0,0); // busy until the first progress report
+        slot.bar->setState(FlowBar::State::Running);
+        slot.bar->setProgress(-1); // unknown until the first progress report
         slot.elapsed->setText(clock(0));
         slot.cancel->setEnabled(true);
         break;
@@ -130,8 +128,7 @@ void TaskPanel::release(ToolCall* call,bool ok,bool cancelled,const QString& err
         if(slot.call!=call)continue;
         const QString took=clock(slot.timer.elapsed());
         slot.call=nullptr;
-        slot.bar->setRange(0,1000);
-        slot.bar->setValue(ok?1000:0);
+        slot.bar->setState(ok?FlowBar::State::Done:cancelled?FlowBar::State::Idle:FlowBar::State::Failed);
         slot.cancel->setEnabled(false);
         slot.title->setText(QStringLiteral("Idle  (last: %1)").arg(titleOf(slot.tool)));
         slot.detail->setText(ok?QStringLiteral("Done in %1").arg(took)
@@ -147,8 +144,7 @@ void TaskPanel::showIdle(Slot& slot) {
     slot.title->setText(QStringLiteral("Idle"));
     slot.detail->clear();
     slot.elapsed->clear();
-    slot.bar->setRange(0,1000);
-    slot.bar->setValue(0);
+    slot.bar->setState(FlowBar::State::Idle);
     slot.cancel->setEnabled(false);
 }
 

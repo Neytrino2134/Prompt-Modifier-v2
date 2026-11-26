@@ -58,6 +58,8 @@ add_library(MeshFlowCore STATIC
     core/ToolRegistry.cpp
     core/ToolDispatcher.h
     core/ToolDispatcher.cpp
+    core/ActivityTracker.h
+    core/ActivityTracker.cpp
     core/PathPolicy.h
     core/PathPolicy.cpp
     core/McpAdapter.h
@@ -140,6 +142,12 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/SingleInstance.cpp
     ui/TaskPanel.h
     ui/TaskPanel.cpp
+    ui/FlowBar.h
+    ui/FlowBar.cpp
+    ui/Notifications.h
+    ui/Notifications.cpp
+    ui/MiniWindow.h
+    ui/MiniWindow.cpp
     ui/ListingEditorPage.h
     ui/ListingEditorPage.cpp
     MeshFlow.qrc

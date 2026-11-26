@@ -13,6 +13,7 @@ public:
     static bool agentAutoApprove();
 signals:
     void agentControlChanged(bool autoApprove);
+    void testNotificationRequested();
     void resetLayoutRequested();
     void largeArchiveLimitChanged();
     void blenderSettingsChanged();

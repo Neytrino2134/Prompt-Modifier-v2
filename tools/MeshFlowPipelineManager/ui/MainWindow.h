@@ -3,6 +3,7 @@
 #include <QJsonObject>
 #include <QMainWindow>
 
+class QAction;
 class QLabel;
 class QListWidget;
 class QSplitter;
@@ -10,7 +11,7 @@ class QStackedWidget;
 class QToolButton;
 class QSystemTrayIcon;
 
-namespace MeshFlow {class ToolDispatcher;}
+namespace MeshFlow {class ActivityTracker;class ToolDispatcher;}
 
 namespace MeshFlow::Ui {
 class AiAssistantPanel;
@@ -19,6 +20,8 @@ class NavigationPanel;
 class PackSourceBar;
 class PackageBuilderPage;
 class MediaGalleryPage;
+class MiniWindow;
+class ToastManager;
 class MarketplacePage;
 class ListingEditorPage;
 class UnrealIntegrationPage;
@@ -27,6 +30,7 @@ class MainWindow final : public QMainWindow {
     Q_OBJECT
 public:
     MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget* parent=nullptr);
+    ~MainWindow() override;
     void showPage(const QString& id);
     void bringToFront();
     void onChannelMessage(const QJsonObject& message);
@@ -42,6 +46,8 @@ protected:
 #endif
 private:
     QWidget* createTitleBar();
+    void createActivityViews();     // popup notifications and the mini window
+    void showTestNotification();
     void toggleMaximized();
     void toggleFullScreen();
     void snapToHalf(bool right);
@@ -71,6 +77,11 @@ private:
     QToolButton* m_maximizeButton = nullptr;
     QToolButton* m_fullscreenButton = nullptr;
     QSystemTrayIcon* m_tray = nullptr;
+    ActivityTracker* m_activity = nullptr;
+    ToastManager* m_toasts = nullptr;
+    MiniWindow* m_mini = nullptr;       // top-level, owned here
+    QToolButton* m_miniButton = nullptr;
+    QAction* m_miniAction = nullptr;
     bool m_fullscreenWasMaximized = false;
     bool m_quitting = false;
     bool m_trayHintShown = false;

@@ -3,6 +3,8 @@
 #include "BlenderProcessingPage.h"
 #include "DashboardPage.h"
 #include "MediaGalleryPage.h"
+#include "MiniWindow.h"
+#include "Notifications.h"
 #include "MarketplacePage.h"
 #include "UnrealIntegrationPage.h"
 #include "MeshFlowTheme.h"
@@ -14,10 +16,14 @@
 #include "TaskPanel.h"
 #include "SettingsPage.h"
 #include "Widgets.h"
+#include "core/ActivityTracker.h"
 #include "core/PipelineCatalog.h"
 #include "core/ToolDispatcher.h"
 #include "meshflow/MeshFlowIpc.h"
 #include <QApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QStandardPaths>
 #include <QCloseEvent>
 #include <QGroupBox>
 #include <QIcon>
@@ -52,6 +58,9 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     setWindowIcon(QIcon(QStringLiteral(":/icons/PipelineManager.ico")));
     setWindowFlag(Qt::FramelessWindowHint);
     setMinimumSize(520, 320);
+    // Before any page: it has to see every call from the first one.
+    m_activity=new ActivityTracker(dispatcher,
+        QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath(QStringLiteral("activity.json")),this);
 
     auto* frame = new QWidget(this);
     auto* frameLayout = new QVBoxLayout(frame);
@@ -200,7 +209,58 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     for(auto* page:std::initializer_list<QObject*>{m_mediaGallery,m_unreal,m_marketplace})
         connect(page,SIGNAL(packFolderRequested()),m_packBar,SLOT(chooseFolder()));
     m_ai->refreshGrantedFolders();
+    createActivityViews();
+    connect(settings,&SettingsPage::testNotificationRequested,this,&MainWindow::showTestNotification);
+    connect(settings,&SettingsPage::agentControlChanged,m_mini,&MiniWindow::refresh);
     restoreLayout();
+}
+
+MainWindow::~MainWindow() {delete m_mini;}
+
+void MainWindow::createActivityViews() {
+    m_toasts=new ToastManager(this);
+    m_mini=new MiniWindow(*m_activity,m_dispatcher);
+    m_mini->setPack(m_appliedPack);
+    m_toasts->setObstacle([this]{return m_mini && m_mini->isVisible()?m_mini->frameGeometry():QRect();});
+    connect(m_mini,&MiniWindow::moved,m_toasts,&ToastManager::reposition);
+    const auto open=[this](const QString& page){
+        if(!page.isEmpty())showPage(page);
+        bringToFront();
+    };
+    connect(m_mini,&MiniWindow::openRequested,this,open);
+    connect(m_toasts,&ToastManager::activated,this,[open](const ActivityEntry& entry){open(entry.module);});
+    connect(m_mini,&MiniWindow::shownChanged,this,[this](bool shown){
+        m_miniButton->setChecked(shown);
+        if(m_miniAction)m_miniAction->setChecked(shown);
+        m_toasts->reposition();
+    });
+    connect(m_activity,&ActivityTracker::taskFinished,this,[this](const ActivityEntry& entry){
+        if(!ToastManager::popupsEnabled())return;
+        if(entry.state==ActivityState::Failed && !ToastManager::failurePopupsEnabled())return;
+        m_toasts->show(entry);
+        QApplication::alert(this);
+    });
+    // The Blender pipeline runs in Blender: follow it through the page that monitors it.
+    connect(m_blender,&BlenderProcessingPage::pipelineObserved,this,[this](const Blender::JobRecord& record,const QString& message,double progress){
+        const QString key=QStringLiteral("blender:")+record.jobId;
+        const qint64 elapsed=record.startedAt>0
+            ?qint64(((record.finishedAt>0?record.finishedAt:QDateTime::currentMSecsSinceEpoch()/1000.0)-record.startedAt)*1000):0;
+        if(Blender::isTerminal(record.state))
+            m_activity->finishExternal(key,record.state==Blender::JobState::Completed,message,elapsed);
+        else
+            m_activity->setExternal(key,QStringLiteral("Blender pipeline · %1").arg(record.assetName),QStringLiteral("blender"),message,progress,elapsed);
+    });
+    if(MiniWindow::wasVisible())m_mini->setShown(true);
+}
+
+void MainWindow::showTestNotification() {
+    ActivityEntry entry;
+    entry.title=tr("Test notification");
+    entry.module=QStringLiteral("settings");
+    entry.detail=tr("This is how a finished task looks");
+    entry.state=ActivityState::Done;
+    entry.durationMs=83000;
+    m_toasts->show(entry);
 }
 
 QWidget* MainWindow::createTitleBar() {
@@ -268,6 +328,9 @@ QWidget* MainWindow::createTitleBar() {
         setWindowState(state);
         show();
     });
+    m_miniButton = button("windowMini", tr("Mini window"), IconType::GridDots);
+    m_miniButton->setCheckable(true);
+    connect(m_miniButton, &QToolButton::clicked, this, [this](bool on) { m_mini->setShown(on); });
     auto* hideButton = button("windowHide", tr("Hide to notification area"), IconType::PxEyeOff);
     if (QSystemTrayIcon::isSystemTrayAvailable()) {
         // Always in the notification area while MeshFlow runs; closing the window only hides it.
@@ -275,6 +338,9 @@ QWidget* MainWindow::createTitleBar() {
         m_tray->setToolTip(windowTitle());
         auto* trayMenu = new QMenu(this);
         trayMenu->addAction(windowIcon(), tr("Show MeshFlow"), this, &MainWindow::bringToFront);
+        m_miniAction = trayMenu->addAction(tr("Mini window"));
+        m_miniAction->setCheckable(true);
+        connect(m_miniAction, &QAction::triggered, this, [this](bool on) { m_mini->setShown(on); });
         QString section;
         for (const auto& module : Pipeline::modules()) {
             if (module.section.isEmpty() && module.id != "dashboard") continue; // dashboard-only stages have no tab
@@ -520,6 +586,7 @@ void MainWindow::onPackSourceChanged(const QString& root) {
         return;
     }
     m_appliedPack=root;
+    if(m_mini)m_mini->setPack(root);
     QSettings().setValue("pipeline/pack_root",root);
     applyPackSource(root);
 }
@@ -617,6 +684,8 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     m_dispatcher.cancelAll();
     m_dispatcher.waitForIdle(10000);
     if(m_tray)m_tray->hide();
+    m_mini->hide(); // keeps the user's choice and position for the next start
+    m_toasts->closeAll();
     event->accept();
     QMetaObject::invokeMethod(qApp,&QCoreApplication::quit,Qt::QueuedConnection);
 }
