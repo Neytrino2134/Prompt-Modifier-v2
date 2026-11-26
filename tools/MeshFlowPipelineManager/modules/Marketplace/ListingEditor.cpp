@@ -128,6 +128,13 @@ QJsonObject packFacts(const QString& packRoot) {
         facts.insert("unreal_maps",QJsonObject{{"count",scenes.value("levels_scenes")},{"maps",scenes.value("maps")},{"world_partition",scenes.value("world_partition_enabled")}});
         const auto compat=ue.value("compatibility_and_file_information").toObject();
         facts.insert("engine_versions",compat.value("supported_engine_versions"));
+        // The plugin records the MeshFlow LOD preset per mesh (meshes[].lod_settings.preset).
+        QStringList presets;
+        for(const auto& mesh:ue.value("meshes").toArray()) {
+            const QString preset=mesh.toObject().value("lod_settings").toObject().value("preset").toString();
+            if(!preset.isEmpty() && !presets.contains(preset))presets<<preset;
+        }
+        if(!presets.isEmpty())facts.insert("unreal_lod_preset",presets.join(QStringLiteral(" + ")));
     }
     // The pack's LOD standard comes from the Blender exports (Smart LOD presets, MeshInfo schema 2):
     // it wins over the Unreal report, which may predate a preset change.
@@ -151,7 +158,11 @@ QJsonObject packFacts(const QString& packRoot) {
         facts.insert("lod_triangles_per_asset",budgets);
         facts.insert("lod_source",name);
         if(unreal>0 && unreal!=lods)
-            facts.insert("lod_mismatch",QStringLiteral("ProjectInfoUE states %1 LODs, %2 states %3: re-export Unreal/UEFN with the pack's LOD preset.").arg(unreal).arg(name).arg(lods));
+            facts.insert("lod_mismatch",QStringLiteral("ProjectInfoUE states %1 LODs, %2 states %3: re-export Unreal/UEFN with the pack's LOD preset, "
+                                                       "then rebuild Output with Package Builder.").arg(unreal).arg(name).arg(lods));
+        else if(facts.contains("unreal_lod_preset") && facts.value("unreal_lod_preset").toString()!=mesh.value("meshflow_lod_preset").toString())
+            facts.insert("lod_mismatch",QStringLiteral("ProjectInfoUE uses LOD preset %1, %2 uses %3.").arg(facts.value("unreal_lod_preset").toString(),name,
+                                                                                                       mesh.value("meshflow_lod_preset").toString()));
         break;
     }
     if(!uefn.isEmpty()) {
