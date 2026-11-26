@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="279" height="318" viewBox="0 0 279 318">
+  <defs>
+    <linearGradient id="core-gradient" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#000A22"/>
+      <stop offset=".38" stop-color="#01102E"/>
+      <stop offset=".62" stop-color="#011D51"/>
+      <stop offset=".82" stop-color="#02349A"/>
+      <stop offset="1" stop-color="#0057F2"/>
+    </linearGradient>
+    <linearGradient id="left-recess" x1="62" y1="177" x2="39" y2="271" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0059EC"/>
+      <stop offset=".47" stop-color="#008BFC"/>
+      <stop offset="1" stop-color="#00B8FE"/>
+    </linearGradient>
+    <linearGradient id="right-recess" x1="215" y1="178" x2="239" y2="261" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0045E7"/>
+      <stop offset=".55" stop-color="#006BFD"/>
+      <stop offset="1" stop-color="#0063FD"/>
+    </linearGradient>
+    <linearGradient id="front-gradient" x1="26" y1="118" x2="269" y2="253" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#00F2FE"/>
+      <stop offset=".32" stop-color="#00E2FE"/>
+      <stop offset=".57" stop-color="#00C3FE"/>
+      <stop offset=".77" stop-color="#0094FE"/>
+      <stop offset="1" stop-color="#0053FD"/>
+    </linearGradient>
+    <radialGradient id="front-highlight" cx="113" cy="197" r="103" gradientUnits="userSpaceOnUse"
+      gradientTransform="translate(0 68.95) scale(1 .65)">
+      <stop stop-color="#00E8FE" stop-opacity=".94"/>
+      <stop offset="1" stop-color="#00E8FE" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lid-left-gradient" x1="47" y1="33" x2="160" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset=".16" stop-color="#00F8FE"/>
+      <stop offset=".43" stop-color="#00D1FE"/>
+      <stop offset=".78" stop-color="#0098FE"/>
+      <stop offset="1" stop-color="#0080FE"/>
+    </linearGradient>
+    <linearGradient id="lid-right-gradient" x1="156" y1="61" x2="190" y2="133" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0063FE"/>
+      <stop offset=".45" stop-color="#026FFD"/>
+      <stop offset=".72" stop-color="#0486FE"/>
+      <stop offset="1" stop-color="#00B9FE"/>
+    </linearGradient>
+    <linearGradient id="ribbon-top-gradient" x1="85" y1="99" x2="205" y2="43" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#DFF8FE"/>
+      <stop offset=".51" stop-color="#A3ECFC"/>
+      <stop offset="1" stop-color="#6ADFFC"/>
+    </linearGradient>
+    <linearGradient id="ribbon-end-gradient" x1="72" y1="127" x2="104" y2="124" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A9F1FE"/>
+      <stop offset="1" stop-color="#6CDEFD"/>
+    </linearGradient>
+  </defs>
+  <path id="core" fill="url(#core-gradient)" d="M 55 176 H 225 V 275.4
+    L 158.5 312.7 C 145.6 320 135.2 319.1 122.8 312.7 L 55 274.9 Z"/>
+  <path id="left-panel" fill="url(#left-recess)" d="M 35.5 172 H 65.5 V 281.4 L 35.5 264.3 Z"/>
+  <path id="right-panel" fill="url(#right-recess)" d="M 214.5 172 H 243.6 V 264 L 214.5 281.2 Z"/>
+  <path id="front" fill="url(#front-gradient)" d="M 1 118
+      C 1 105 7.5 97.8 15.1 97.8 Q 19.6 97.8 24.3 100.6
+      L 125.7 163.2 C 135.4 169.8 143.6 171.2 154 164.8
+      L 254.2 100.7 Q 259 97.7 263.7 97.7 C 271.7 97.7 278 105.6 278 118
+      V 217.6 C 278 235.5 269.9 249.3 253 258.6 L 240.5 265.8
+      V 192.4 C 240.5 178 227.1 170.9 216.2 179.3 L 153.8 224.2
+      C 145.2 230.1 135.7 230.5 126.4 224.2 L 64.2 179.4
+      C 52.9 171 38.5 177.4 38.5 193.1 V 266.2 L 25.1 258.4
+      C 8.6 248.7 1 235.1 1 217.9 Z"/>
+  <path id="front-glow" fill="url(#front-highlight)" d="M 1 118
+      C 1 105 7.5 97.8 15.1 97.8 Q 19.6 97.8 24.3 100.6
+      L 125.7 163.2 C 135.4 169.8 143.6 171.2 154 164.8
+      L 254.2 100.7 Q 259 97.7 263.7 97.7 C 271.7 97.7 278 105.6 278 118
+      V 217.6 C 278 235.5 269.9 249.3 253 258.6 L 240.5 265.8
+      V 192.4 C 240.5 178 227.1 170.9 216.2 179.3 L 153.8 224.2
+      C 145.2 230.1 135.7 230.5 126.4 224.2 L 64.2 179.4
+      C 52.9 171 38.5 177.4 38.5 193.1 V 266.2 L 25.1 258.4
+      C 8.6 248.7 1 235.1 1 217.9 Z"/>
+  <g id="lid">
+    <path id="lid-base" fill="url(#lid-left-gradient)" d="M 14.4 72.8 C 14.4 69.3 21.2 64.1 27.3 60.3
+      L 119.6 6.3 C 132.7 -1.5 144.9 -2 158.9 6 L 251.9 60.1
+      C 259 64.3 264.6 69.4 264.6 73 C 264.6 75.2 262.1 77.3 258.7 79.4
+      L 155.6 141.8 C 145.9 147.6 136.1 147 126.3 141.1
+      L 20.4 79.6 C 16.6 77.3 14.4 75.2 14.4 72.8 Z"/>
+    <path id="lid-blue-panel" fill="url(#lid-right-gradient)" d="M 211.9 36.8 L 251.9 60.1 C 259 64.3 264.6 69.4 264.6 73
+      C 264.6 75.2 262.1 77.3 258.7 79.4 L 155.6 141.8
+      C 145.9 147.6 136.1 147 126.3 141.1 L 101.5 126.7
+      L 101.5 105.6 Z"/>
+    <path fill="none" stroke="#C3FAFF" stroke-opacity=".34" stroke-width=".65"
+      d="M 15 71.4 C 17 67.5 22 63.7 27.3 60.3 L 119.6 6.3 C 132.7 -1.5 144.9 -2 158.9 6 L 187.3 22.5"/>
+  </g>
+  <path id="ribbon-end" fill="url(#ribbon-end-gradient)" d="M 72.1 101.7
+    C 72.2 96.4 75.8 93.9 81.6 97.5 L 103.8 109.8 Q 104.4 110.2 104.4 111.2
+    V 153.6 Q 104.4 157.4 101.5 155.8 L 87.5 142 L 75.2 147.8
+    Q 71.6 149.2 71.6 145.3 Z"/>
+  <path id="ribbon-top" fill="url(#ribbon-top-gradient)" d="M 186.8 22.1 L 217.2 39.7
+    L 111.8 104.4 C 107.4 107.2 105.2 111 104.4 115.5
+    C 103.9 111.9 102.4 110.5 99.3 108.6 L 78.6 97.2
+    Q 73.8 94.7 72.2 102.4 C 72.2 96.6 75.6 92.5 81.1 89.2 Z"/>
+</svg>
