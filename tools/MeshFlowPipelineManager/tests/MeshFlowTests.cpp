@@ -476,14 +476,14 @@ private slots:
         QTemporaryDir temp;
         const QString pack=temp.path()+"/01_Desert_Rocks";
         const QString out=pack+"/Output";
-        for(const auto* zip:{"Blend_Lowpoly","Blend_Highpoly","FBX","GLB","ZBrush","UE_Project","UEFN_Source"})
+        for(const auto* zip:{"Blend_Lowpoly","Blend_Highpoly","FBX","GLB","GLTF","ZBrush","UE_Project","UEFN_Source"})
             writeFile(out+QStringLiteral("/Pack_01_Desert_Rocks_%1.zip").arg(QLatin1String(zip)),"zip");
-        for(const auto* json:{"MeshInfo_BlendFinal","MeshInfo_BlendGenerated","MeshInfo_FBX","MeshInfo_ZTL","ProjectInfoUE","ProjectInfoUEFN"})
+        for(const auto* json:{"MeshInfo_BlendFinal","MeshInfo_BlendGenerated","MeshInfo_FBX","MeshInfo_GLTF","MeshInfo_ZTL","ProjectInfoUE","ProjectInfoUEFN"})
             writeFile(out+QStringLiteral("/Pack_01_Desert_Rocks_%1.json").arg(QLatin1String(json)),"{}");
         writeFile(pack+"/MediaGallery/FAB/01_Thumbnail.jpg","jpg");
         const auto data=inspectOutput(pack);
         QVERIFY(data.value("output_exists").toBool());
-        QCOMPARE(data.value("archives").toArray().size(),7);
+        QCOMPARE(data.value("archives").toArray().size(),8);
         QCOMPARE(data.value("missing_reports").toArray(),QJsonArray{"MeshInfo_GLB.json"});
         QVERIFY(data.value("missing_archives").toArray().isEmpty());
         QCOMPARE(data.value("media_gallery").toObject().value("images").toInt(),1);
@@ -501,6 +501,10 @@ private slots:
         QCOMPARE(formatArchives(pack,"UEFN Source").size(),1);
         QCOMPARE(formatArchives(pack,"Blender").size(),2);
         QVERIFY(formatArchives(pack,"Unknown").isEmpty());
+        // GLB and the .gltf export keep their own archives.
+        QCOMPARE(uploadArchives(pack,"format_glb").size(),1);
+        QCOMPARE(uploadArchives(pack,"format_gltf_file").size(),1);
+        QVERIFY(uploadArchives(pack,"format_gltf_file").first().endsWith("_GLTF.zip"));
         QCOMPARE(listingId("/portal/listings/9a0d81b2-594a-477d-9621-bf8199e9436c/edit"),QStringLiteral("9a0d81b2-594a-477d-9621-bf8199e9436c"));
         QVERIFY(isListingEditor("/portal/listings/9a0d81b2-594a-477d-9621-bf8199e9436c"));
         QVERIFY(!isListingEditor("/portal/listings"));
@@ -508,7 +512,7 @@ private slots:
 
         // Upload to Fab: sub-steps in order, state stored in <pack>/Marketplace/FabUpload.json.
         QCOMPARE(uploadSteps().first().id,QStringLiteral("create"));
-        QCOMPARE(uploadSteps().size(),12);
+        QCOMPARE(uploadSteps().size(),13);
         QCOMPARE(uploadSteps().last().id,QStringLiteral("submit"));
         QVERIFY(loadUploadState(pack).isEmpty());
         QString error;

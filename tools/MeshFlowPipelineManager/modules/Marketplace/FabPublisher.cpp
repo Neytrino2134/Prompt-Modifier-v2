@@ -69,6 +69,7 @@ const QList<FormatSlot>& formatSlots() {
         {"Blender","MeshInfo_BlendFinal.json",{"_Blend_Lowpoly.zip","_Blend_Highpoly.zip"}},
         {"FBX","MeshInfo_FBX.json",{"_FBX.zip"}},
         {"GLB","MeshInfo_GLB.json",{"_GLB.zip"}},
+        {"GLTF","MeshInfo_GLTF.json",{"_GLTF.zip"}},
         {"ZBrush","MeshInfo_ZTL.json",{"_ZBrush.zip"}},
     };
     return list;
@@ -269,6 +270,7 @@ const QList<UploadStep>& uploadSteps() {
         {"format_blender",4,"Blender (Lowpoly)","Blender",true},
         {"format_fbx",4,"FBX","FBX",true},
         {"format_glb",4,"GLB","GLB",true},
+        {"format_gltf_file",4,"GLTF","GLTF",true},
         {"format_uefn",4,"UEFN Source","UEFN Source",true},
         {"format_zbrush",4,"ZBrush","ZBrush",true},
         {"format_gltf",4,"GLTF, GLB, USDZ (converted from GLB)","GLTF, GLB, USDZ",true},
@@ -545,7 +547,7 @@ ToolResult submitTool(const QJsonObject& args,ToolContext& context) {
     const QString expected=args.value("listing_id").toString().trimmed();
     if(!expected.isEmpty() && expected!=id)
         return ToolResult::failure(QStringLiteral("The open listing is %1, not %2. Nothing was submitted.").arg(id,expected));
-    context.info(QStringLiteral("Listing %1: approve Submit for review in the Chrome side panel (5 minutes), %2 publication.").arg(id.left(8),publication));
+    context.info(QStringLiteral("Listing %1: approve Submit for review in the Chrome side panel (5 minutes; sent at once if auto-approve is on there), %2 publication.").arg(id.left(8),publication));
     const auto outcome=client.execute(QStringLiteral("fab_submit_for_review"),{{"listingId",id},{"publication",publication}},context.cancelFlag,&error,480000);
     auto result=outcomeResult(QStringLiteral("fab_submit_for_review"),outcome,error,context);
     // From the Upload to Fab panel: stage 5 of the pack's upload.
@@ -880,7 +882,7 @@ void registerTools(ToolRegistry& registry) {
     replace.description="Uploads a local .zip in place of the file of one Included format of the open Fab listing (Fab's Replace file), "
                         "e.g. the rebuilt Unreal Engine project. Finishes when Fab lists the new file name."+bridgeNote;
     replace.inputSchema={{"type","object"},{"properties",QJsonObject{
-        {"format",QJsonObject{{"type","string"},{"description","Fab format: Unreal Engine, UEFN Source, Blender, FBX, GLB or ZBrush"}}},
+        {"format",QJsonObject{{"type","string"},{"description","Fab format: Unreal Engine, UEFN Source, Blender, FBX, GLB, GLTF or ZBrush"}}},
         {"file",stringProperty("Absolute path of the .zip, usually in <pack>/Output")},
         {"version_title",stringProperty("Unreal Engine only: Version Title of the project version, needed when the listing has several")}}},
         {"required",QJsonArray{"format","file"}}};
@@ -894,7 +896,7 @@ void registerTools(ToolRegistry& registry) {
     submit.title="Submit Listing for Review";
     submit.description="Presses Fab's Submit for review on the listing open in Chrome and confirms Fab's dialog with the chosen publication "
                        "(automatic: Fab publishes when it passes review; manual: you publish). Runs only after a person approves it in the "
-                       "FAB Publisher side panel.";
+                       "FAB Publisher side panel, or has turned on auto-approval there.";
     submit.inputSchema={{"type","object"},{"properties",QJsonObject{
         {"publication",QJsonObject{{"type","string"},{"enum",QJsonArray{"automatic","manual"}},{"description","After the review (default automatic, as Fab)"}}},
         {"listing_id",stringProperty("Optional: the listing id that must be open; anything else is refused")},
@@ -953,7 +955,7 @@ void registerTools(ToolRegistry& registry) {
     registry.registerTool(media,uploadMediaTool);
 
     auto formatProperties=packProperty;
-    formatProperties.insert("step",QJsonObject{{"type","string"},{"description","Upload step: format_ue, format_blender, format_fbx, format_glb, format_uefn, format_zbrush, format_gltf"}});
+    formatProperties.insert("step",QJsonObject{{"type","string"},{"description","Upload step: format_ue, format_blender, format_fbx, format_glb, format_gltf_file (the .gltf export), format_uefn, format_zbrush, format_gltf (converted GLTF, GLB, USDZ from the GLB)"}});
     formatProperties.insert("file",stringProperty("Optional .zip; default: the format's archive in <pack>/Output"));
     ToolDescriptor addFormat;
     addFormat.id="market.add_format";
