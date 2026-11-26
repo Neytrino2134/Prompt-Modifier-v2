@@ -460,7 +460,16 @@ void ListingEditorPage::updateFacts() {
     const auto reps=f.value("representations").toObject();
     const auto mat=f.value("materials").toObject();
     lines<<QStringLiteral("Assets: %1   Unreal static meshes: %2").arg(f.value("assets").toInt()).arg(f.value("unreal_static_meshes").toInt());
-    lines<<QStringLiteral("LODs: %1   Nanite: %2").arg(f.value("lod_wording").toString(QStringLiteral("—")),f.value("nanite").toBool()?QStringLiteral("yes"):QStringLiteral("no"));
+    lines<<QStringLiteral("LODs: %1%2   Nanite: %3").arg(f.value("lod_wording").toString(QStringLiteral("—")),
+                                                     f.contains("lod_preset")?QStringLiteral(" (preset %1)").arg(f.value("lod_preset").toString()):QString(),
+                                                     f.value("nanite").toBool()?QStringLiteral("yes"):QStringLiteral("no"));
+    if(f.contains("lod_triangles_per_asset")) {
+        QStringList budgets;
+        for(const auto& v:f.value("lod_triangles_per_asset").toArray())budgets<<QLocale(QLocale::English).toString(v.toInt());
+        lines<<QStringLiteral("LOD triangles per asset: %1").arg(budgets.join(QStringLiteral(" / ")));
+    }
+    if(f.contains("lod_mismatch"))lines<<QStringLiteral("⚠ %1").arg(f.value("lod_mismatch").toString());
+    if(f.contains("lod_note"))lines<<QStringLiteral("⚠ %1").arg(f.value("lod_note").toString());
     for(auto it=reps.begin();it!=reps.end();++it)
         lines<<QStringLiteral("%1: %2 meshes, %3 triangles").arg(it.key()).arg(it.value().toObject().value("meshes").toInt())
                    .arg(rangeText(it.value().toObject().value("triangles").toObject()));

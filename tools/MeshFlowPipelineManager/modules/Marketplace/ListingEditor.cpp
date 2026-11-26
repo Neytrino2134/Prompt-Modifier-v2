@@ -84,7 +84,8 @@ QJsonArray listingRules() {
         QStringLiteral("Title: at most %1 characters; state the asset count and the key features (Nanite, LODs, collision, texture size).").arg(kTitleMaxLength),
         QStringLiteral("Description: Markdown with the sections Pack Contents, Included Formats, Technical Details, Perfect For."),
         QStringLiteral("Numbers in the text come from listing.facts (asset count, static meshes, triangles, LOD count, texture size, maps)."),
-        QStringLiteral("LOD wording: N LODs (LOD0–LOD{N-1}); listing.facts gives N."),
+        QStringLiteral("LOD wording: N LODs (LOD0–LOD{N-1}); listing.facts gives N from the MeshFlow LOD preset (lod_wording) and per-LOD triangles."),
+        QStringLiteral("If listing.facts reports lod_mismatch, the Unreal/UEFN exports predate the pack's LOD preset: report it instead of writing the text."),
         QStringLiteral("Collision: the pipeline generates convex hulls automatically (Fab Collision type: Auto-generated)."),
         QStringLiteral("Tags: single words only (Fab rejects multi-word tags such as \"Red Rock\"), at most %1, no duplicates.").arg(kTagsMax),
         QStringLiteral("Category: Fab's path, e.g. \"Environments / Desert\"."),
@@ -127,6 +128,31 @@ QJsonObject packFacts(const QString& packRoot) {
         facts.insert("unreal_maps",QJsonObject{{"count",scenes.value("levels_scenes")},{"maps",scenes.value("maps")},{"world_partition",scenes.value("world_partition_enabled")}});
         const auto compat=ue.value("compatibility_and_file_information").toObject();
         facts.insert("engine_versions",compat.value("supported_engine_versions"));
+    }
+    // The pack's LOD standard comes from the Blender exports (Smart LOD presets, MeshInfo schema 2):
+    // it wins over the Unreal report, which may predate a preset change.
+    // Output (what Package Builder delivered) first, then the export folders (newer than Output until a rebuild).
+    QStringList candidates;
+    for(const auto* format:{"FBX","GLB","GLTF"})candidates<<outputFile(root,QStringLiteral("MeshInfo_%1.json").arg(QLatin1String(format)));
+    for(const auto* format:{"FBX","GLB","GLTF"})candidates<<QStringLiteral("%1/!Unreal/%2/MeshInfo_%2.json").arg(root,QLatin1String(format));
+    for(const auto& path:std::as_const(candidates)) {
+        const auto mesh=readJson(path);
+        if(!mesh.contains("lod_count"))continue;
+        const QString name=QDir::toNativeSeparators(QDir(root).relativeFilePath(path));
+        if(!path.startsWith(outputFolder(root),Qt::CaseInsensitive))facts.insert("lod_note",QStringLiteral("Output has no MeshInfo with the LOD preset yet; values from %1 (rebuild Output with Package Builder).").arg(name));
+        const int lods=mesh.value("lod_count").toInt();
+        const int unreal=facts.value("lod_count").toInt();
+        facts.insert("lod_preset",mesh.value("meshflow_lod_preset"));
+        facts.insert("lod_count",lods);
+        facts.insert("lod_wording",QStringLiteral("%1 LODs (LOD0–LOD%2)").arg(lods).arg(lods-1));
+        const auto roles=mesh.value("fab_technical_details").toObject().value("geometry").toObject().value("statistics_by_role").toObject();
+        QJsonArray budgets;
+        for(int i=0;i<lods;++i)budgets.append(qRound(roles.value(QStringLiteral("LOD%1").arg(i)).toObject().value("triangles").toObject().value("average").toDouble()));
+        facts.insert("lod_triangles_per_asset",budgets);
+        facts.insert("lod_source",name);
+        if(unreal>0 && unreal!=lods)
+            facts.insert("lod_mismatch",QStringLiteral("ProjectInfoUE states %1 LODs, %2 states %3: re-export Unreal/UEFN with the pack's LOD preset.").arg(unreal).arg(name).arg(lods));
+        break;
     }
     if(!uefn.isEmpty()) {
         const auto scenes=uefn.value("scenes_levels_and_prefabs").toObject();
