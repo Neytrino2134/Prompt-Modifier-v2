@@ -8,7 +8,9 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QDateTime>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QProcess>
 #include <QRandomGenerator>
 #include <QRegularExpression>
@@ -153,8 +155,45 @@ QString checkCopyPair(const QString& source,const QString& target) {
         return QStringLiteral("Source and target overlap: %1 / %2").arg(QDir::toNativeSeparators(s),QDir::toNativeSeparators(t));
     return {};
 }
+QString packMeshInfo(const QString& packRoot) {
+    const QString root=clean(packRoot);
+    if(root.isEmpty())return {};
+    const QString exported=root+QStringLiteral("/!Unreal/FBX/")+kMeshInfoName;
+    if(QFileInfo(exported).isFile())return exported;
+    const auto output=QDir(root+QStringLiteral("/Output")).entryInfoList({QStringLiteral("*")+kMeshInfoName},QDir::Files,QDir::Time);
+    return output.isEmpty()?QString():output.first().absoluteFilePath();
+}
+
+QJsonObject meshInfoSummary(const QString& file) {
+    QJsonObject summary{{"file",QDir::toNativeSeparators(file)},{"exists",QFileInfo(file).isFile()}};
+    if(!QFileInfo(file).isFile())return summary;
+    QFile in(file);
+    if(!in.open(QIODevice::ReadOnly))return summary;
+    const auto json=QJsonDocument::fromJson(in.readAll()).object();
+    const auto geometry=json.value("fab_technical_details").toObject().value("geometry").toObject();
+    const int lods=json.contains("lod_count")?json.value("lod_count").toInt():geometry.value("lods").toInt();
+    QJsonArray budgets;
+    const auto roles=geometry.value("statistics_by_role").toObject();
+    for(int i=0;i<lods;++i) {
+        const auto role=roles.value(QStringLiteral("LOD%1").arg(i)).toObject();
+        if(!role.isEmpty())budgets.append(qRound(role.value("triangles").toObject().value("average").toDouble()));
+    }
+    const QString index=json.value("NameIndex").toString(),name=json.value("AssetName").toString();
+    summary.insert("pack",index.isEmpty()?name:index+QLatin1Char('_')+name);
+    summary.insert("preset",json.value("meshflow_lod_preset").toString());
+    summary.insert("lod_count",lods);
+    if(lods>0)summary.insert("lod_wording",QStringLiteral("%1 LODs (LOD0–LOD%2)").arg(lods).arg(lods-1));
+    summary.insert("lod_triangles_per_asset",budgets);
+    summary.insert("assets",geometry.value("assets"));
+    summary.insert("schema_version",json.value("schema_version"));
+    summary.insert("modified",QFileInfo(file).lastModified().toString(Qt::ISODate));
+    summary.insert("size",double(QFileInfo(file).size()));
+    return summary;
+}
+
 CopyResult copyFolder(const QString& source,const QString& target,bool removeStale,const std::atomic_bool* cancel,
-                      const std::function<void(qint64,const QString&)>& onBytes) {
+                      const std::function<void(qint64,const QString&)>& onBytes,const QStringList& skipNames) {
+    const auto skipped=[&](const QFileInfo& info){return skipNames.contains(info.fileName(),Qt::CaseInsensitive);};
     CopyResult result;
     if(const auto problem=checkCopyPair(source,target);!problem.isEmpty()) {result.errors<<problem;return result;}
     const QString from=clean(source),to=clean(target);
@@ -166,7 +205,7 @@ CopyResult copyFolder(const QString& source,const QString& target,bool removeSta
         if(cancel && cancel->load()) {result.cancelled=true;return result;}
         it.next();
         const QFileInfo info=it.fileInfo();
-        if(Package::ExclusionRules::isOwnTemporaryFile(info.fileName()))continue;
+        if(Package::ExclusionRules::isOwnTemporaryFile(info.fileName()) || skipped(info))continue;
         const QString relative=QDir(from).relativeFilePath(info.absoluteFilePath());
         sourceFiles.insert(relative.toLower());
         const QString destination=to+'/'+relative;
@@ -210,7 +249,7 @@ CopyResult copyFolder(const QString& source,const QString& target,bool removeSta
         while(old.hasNext()) {
             old.next();
             const QString relative=QDir(to).relativeFilePath(old.fileInfo().absoluteFilePath());
-            if(!sourceFiles.contains(relative.toLower()))stale<<old.fileInfo().absoluteFilePath();
+            if(!sourceFiles.contains(relative.toLower()) && !skipped(old.fileInfo()))stale<<old.fileInfo().absoluteFilePath();
         }
         for(const auto& file:stale) {
             if(QFile::moveToTrash(file))++result.removed;
@@ -237,11 +276,27 @@ ToolResult inspectPack(const QJsonObject& args,ToolContext&) {
     data.insert("temp_renders",stats(config.rendersDir));
     data.insert("temp_unreal_renders",stats(config.unrealRendersDir));
     data.insert("results",stats(config.resultsDir));
+    // What Photoshop reads (the copy next to the assets) and what the pack has now.
+    const auto assets=meshInfoSummary(QDir(config.resultsDir).filePath(kMeshInfoName));
+    data.insert("assets_mesh_info",assets);
+    if(!sources.packRoot.isEmpty()) {
+        const auto pack=meshInfoSummary(packMeshInfo(sources.packRoot));
+        data.insert("pack_mesh_info",pack);
+        QStringList issues;
+        if(!assets.value("exists").toBool())issues<<QStringLiteral("no MeshInfo next to the assets yet (Copy Assets copies it)");
+        else if(pack.value("exists").toBool()) {
+            if(assets.value("pack").toString()!=pack.value("pack").toString())issues<<QStringLiteral("the copy belongs to %1").arg(assets.value("pack").toString());
+            else if(assets.value("lod_count")!=pack.value("lod_count") || assets.value("preset")!=pack.value("preset") ||
+                    assets.value("size")!=pack.value("size"))issues<<QStringLiteral("the pack's MeshInfo changed since the copy");
+        }
+        data.insert("mesh_info_issues",QJsonArray::fromStringList(issues));
+    }
     return ToolResult::success(data);
 }
 
 // Copies several folder pairs with one progress bar over all bytes.
-ToolResult copyPairs(const QList<QPair<QString,QString>>& pairs,const QStringList& labels,bool removeStale,ToolContext& context) {
+ToolResult copyPairs(const QList<QPair<QString,QString>>& pairs,const QStringList& labels,bool removeStale,ToolContext& context,
+                     const QStringList& skipNames={}) {
     qint64 total=0,done=0,files=0,doneFiles=0;
     for(const auto& [from,to]:pairs) {const auto s=folderStats(from);total+=s.bytes;files+=s.files;}
     QJsonArray results;
@@ -258,7 +313,7 @@ ToolResult copyPairs(const QList<QPair<QString,QString>>& pairs,const QStringLis
             p.overall=total>0?double(done)/double(total):0;
             p.current=file;p.bytesDone=done;p.bytesTotal=total;p.filesDone=doneFiles;p.filesTotal=files;
             context.progress(p);
-        });
+        },skipNames);
         cancelled=result.cancelled;
         for(const auto& e:result.errors) {errors<<labels.value(i)+QStringLiteral(": ")+e;context.error(errors.last());}
         if(!cancelled)
@@ -292,7 +347,36 @@ ToolResult copyAssets(const QJsonObject& args,ToolContext& context) {
     else context.warning(QStringLiteral("!UnrealRenders skipped: no Unreal export with renders."));
     for(const auto& [from,to]:pairs)
         if(const auto problem=checkCopyPair(from,to);!problem.isEmpty())return ToolResult::failure(problem);
-    return copyPairs(pairs,labels,args.value("remove_stale").toBool(false),context);
+    auto result=copyPairs(pairs,labels,args.value("remove_stale").toBool(false),context);
+    if(!result.ok)return result;
+    // The pack's data for the Photoshop templates goes next to the gallery assets.
+    QJsonObject copied;
+    const auto place=[&](const QString& from,const QString& name)->bool{
+        const QString to=QDir(config.resultsDir).filePath(name);
+        QString error;
+        if(from.isEmpty() || !QFileInfo(from).isFile()) {context.warning(QStringLiteral("%1 not copied: the pack has none.").arg(name));return false;}
+        if(!QDir().mkpath(config.resultsDir)) {context.error(QStringLiteral("Cannot create %1").arg(QDir::toNativeSeparators(config.resultsDir)));return false;}
+        const QString partial=to+Package::ExclusionRules::temporarySuffix();
+        QFile::remove(partial);
+        if(!QFile::copy(from,partial) || !replaceFile(partial,to,&error)) {
+            QFile::remove(partial);
+            context.error(QStringLiteral("%1 could not be copied to %2 %3").arg(name,QDir::toNativeSeparators(config.resultsDir),error));
+            return false;
+        }
+        context.info(QStringLiteral("%1 -> %2").arg(QDir::toNativeSeparators(from),QDir::toNativeSeparators(to)));
+        return true;
+    };
+    if(place(packMeshInfo(sources.packRoot),kMeshInfoName)) {
+        const auto summary=meshInfoSummary(QDir(config.resultsDir).filePath(kMeshInfoName));
+        copied.insert("mesh_info",summary);
+        context.info(QStringLiteral("MeshInfo for Photoshop: %1, preset %2, %3").arg(summary.value("pack").toString(),
+                         summary.value("preset").toString().isEmpty()?QStringLiteral("none (older export)"):summary.value("preset").toString(),
+                         summary.value("lod_wording").toString()));
+    }
+    if(!sources.unrealExport.isEmpty() && place(sources.unrealExport+QStringLiteral("/ProjectInfoUE.json"),kProjectInfoName))
+        copied.insert("project_info",QDir::toNativeSeparators(QDir(config.resultsDir).filePath(kProjectInfoName)));
+    result.data.insert("pack_data",copied);
+    return result;
 }
 
 ToolResult openTemplates(const QJsonObject&,ToolContext& context) {
@@ -314,7 +398,9 @@ ToolResult collectResults(const QJsonObject& args,ToolContext& context) {
         return ToolResult::failure(QStringLiteral("No gallery results in %1 yet. Export the gallery from Photoshop first.").arg(QDir::toNativeSeparators(config.resultsDir)));
     const QString target=packGalleryFolder(pack);
     if(const auto problem=checkCopyPair(config.resultsDir,target);!problem.isEmpty())return ToolResult::failure(problem);
-    auto result=copyPairs({qMakePair(config.resultsDir,target)},{QStringLiteral("MediaGallery/FAB")},args.value("remove_stale").toBool(false),context);
+    // The pack data copied for Photoshop stays out of the pack's gallery (Fab uploads only its images).
+    auto result=copyPairs({qMakePair(config.resultsDir,target)},{QStringLiteral("MediaGallery/FAB")},args.value("remove_stale").toBool(false),context,
+                          {kMeshInfoName,kProjectInfoName});
     result.data.insert("gallery_folder",QDir::toNativeSeparators(target));
     return result;
 }

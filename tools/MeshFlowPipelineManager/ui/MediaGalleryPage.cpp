@@ -1,4 +1,6 @@
 #include "MediaGalleryPage.h"
+#include <QDateTime>
+#include <QLocale>
 #include "MeshFlowTheme.h"
 #include "Widgets.h"
 #include "app/UiDesign.h"
@@ -253,6 +255,12 @@ QWidget* MediaGalleryPage::createResultsBox() {
     });
     row->addWidget(m_showSubfolders);
     layout->addLayout(row);
+    m_meshInfo=new QLabel(box);
+    m_meshInfo->setObjectName("cardText");
+    m_meshInfo->setWordWrap(true);
+    m_meshInfo->setTextFormat(Qt::RichText);
+    m_meshInfo->setToolTip("MeshInfo_FBX.json next to the gallery assets: the LOD data the Photoshop templates fill the previews with");
+    layout->addWidget(m_meshInfo);
     m_grid=new QListWidget(box);
     m_grid->setViewMode(QListView::IconMode);
     m_grid->setIconSize(QSize(160,100));
@@ -421,6 +429,29 @@ void MediaGalleryPage::refresh() {
     for(const auto& p:m_state.value("config_problems").toArray())problems<<p.toString();
     m_problems->setText(problems.join('\n'));
     m_problems->setVisible(!problems.isEmpty());
+    {
+        // The LOD data the previews are made from: preset, LOD count and triangles per LOD.
+        const auto info=m_state.value("assets_mesh_info").toObject();
+        QStringList issues;
+        for(const auto& issue:m_state.value("mesh_info_issues").toArray())issues<<issue.toString();
+        QString text;
+        if(!info.value("exists").toBool())text=QStringLiteral("<b>MeshInfo</b>: none next to the assets yet — Copy Assets copies the pack's MeshInfo_FBX.json.");
+        else {
+            QStringList budgets;
+            for(const auto& v:info.value("lod_triangles_per_asset").toArray())budgets<<QLocale(QLocale::English).toString(v.toInt());
+            const QString preset=info.value("preset").toString();
+            text=QStringLiteral("<b>MeshInfo</b> %1 · preset <b>%2</b> · <b>%3</b>%4 · %5 assets · %6")
+                     .arg(info.value("pack").toString().toHtmlEscaped(),
+                          preset.isEmpty()?QStringLiteral("none (older export)"):preset.toHtmlEscaped(),
+                          info.value("lod_wording").toString(QStringLiteral("no LODs")).toHtmlEscaped(),
+                          budgets.isEmpty()?QString():QStringLiteral(" · tris %1").arg(budgets.join(QStringLiteral(" / "))))
+                     .arg(info.value("assets").toInt())
+                     .arg(QDateTime::fromString(info.value("modified").toString(),Qt::ISODate).toString("yyyy-MM-dd HH:mm"));
+        }
+        if(!issues.isEmpty())text+=QStringLiteral("<br><span style='color:#e3b341'>⚠ %1</span>").arg(issues.join(QStringLiteral("; ")).toHtmlEscaped());
+        else if(info.value("exists").toBool())text+=QStringLiteral("  <span style='color:#56d364'>✔ matches the pack</span>");
+        m_meshInfo->setText(text);
+    }
     setBusy(false);
     // Preview: the remembered folder, else the pack's MediaGallery\FAB once it has files, else the export.
     QString source=QSettings().value("media_gallery/preview_source").toString();

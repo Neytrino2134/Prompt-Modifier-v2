@@ -63,8 +63,18 @@ struct CopyResult {
 };
 // Refuses a target that is empty, a drive root, or overlaps the source.
 QString checkCopyPair(const QString& source,const QString& target);
+// skipNames: file names (any folder, case-insensitive) that are neither copied nor removed as stale.
 CopyResult copyFolder(const QString& source,const QString& target,bool removeStale,const std::atomic_bool* cancel,
-                      const std::function<void(qint64 bytes,const QString& file)>& onBytes={});
+                      const std::function<void(qint64 bytes,const QString& file)>& onBytes={},const QStringList& skipNames={});
+
+// Pack data for the Photoshop templates: copy_assets puts these next to the gallery assets
+// (FAB_Media_Gallery-assets), where a Photoshop script reads LOD preset, LOD count and triangles.
+inline const QString kMeshInfoName=QStringLiteral("MeshInfo_FBX.json");
+inline const QString kProjectInfoName=QStringLiteral("ProjectInfoUE.json");
+// The pack's MeshInfo_FBX.json: !Unreal/FBX (the newest Blender export), else the newest one in Output.
+QString packMeshInfo(const QString& packRoot);
+// {file, pack, preset, lod_count, lod_wording, lod_triangles_per_asset[], assets, schema_version, modified}.
+QJsonObject meshInfoSummary(const QString& file);
 
 void registerTools(ToolRegistry& registry);
 }

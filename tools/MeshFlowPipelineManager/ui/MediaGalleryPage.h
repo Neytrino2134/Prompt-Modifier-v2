@@ -72,6 +72,7 @@ private:
     QListWidget* m_grid=nullptr;
     QCheckBox* m_showSubfolders=nullptr;
     QLabel* m_gridInfo=nullptr;
+    QLabel* m_meshInfo=nullptr;   // LOD preset / LOD count of the MeshInfo the Photoshop templates read
     QString m_gridFolder;
     QStringList m_thumbQueue;   // absolute paths still waiting for a thumbnail
     int m_thumbGeneration=0;

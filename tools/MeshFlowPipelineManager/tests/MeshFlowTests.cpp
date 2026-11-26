@@ -339,6 +339,32 @@ private slots:
         QFile::remove(bad.fileName());
     }
 
+    void mediaGalleryMeshInfo() {
+        using namespace MeshFlow::Media;
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/03_Small_Rocks";
+        QDir().mkpath(pack+"/!Unreal/FBX");
+        QFile mesh(pack+"/!Unreal/FBX/MeshInfo_FBX.json");
+        QVERIFY(mesh.open(QIODevice::WriteOnly));
+        const auto role=[](double tris){return QJsonObject{{"triangles",QJsonObject{{"average",tris}}}};};
+        mesh.write(QJsonDocument(QJsonObject{{"AssetName","Small_Rocks"},{"NameIndex","03"},{"meshflow_lod_preset","standard"},{"lod_count",5},{"schema_version",2},
+            {"fab_technical_details",QJsonObject{{"geometry",QJsonObject{{"assets",20},{"statistics_by_role",QJsonObject{
+                {"LOD0",role(2999.9)},{"LOD1",role(1498.5)},{"LOD2",role(749.4)},{"LOD3",role(348.8)},{"LOD4",role(149.7)}}}}}}}}).toJson());
+        mesh.close();
+        QCOMPARE(QFileInfo(packMeshInfo(pack)).fileName(),kMeshInfoName);
+        const auto summary=meshInfoSummary(packMeshInfo(pack));
+        QCOMPARE(summary.value("pack").toString(),QStringLiteral("03_Small_Rocks"));
+        QCOMPARE(summary.value("preset").toString(),QStringLiteral("standard"));
+        QCOMPARE(summary.value("lod_wording").toString(),QStringLiteral("5 LODs (LOD0–LOD4)"));
+        QCOMPARE(summary.value("lod_triangles_per_asset").toArray().first().toInt(),3000);
+        // Collecting the Photoshop export into the pack leaves the pack data behind.
+        QDir().mkpath(temp.path()+"/export");
+        for(const auto& name:{QStringLiteral("01_Thumbnail.jpg"),kMeshInfoName}) {QFile f(temp.path()+"/export/"+name);QVERIFY(f.open(QIODevice::WriteOnly));f.write("x");}
+        const auto copied=copyFolder(temp.path()+"/export",temp.path()+"/gallery",true,nullptr,{},{kMeshInfoName,kProjectInfoName});
+        QCOMPARE(copied.copied,qint64(1));
+        QVERIFY(!QFileInfo::exists(temp.path()+"/gallery/"+kMeshInfoName));
+    }
+
     void listingEditor() {
         using namespace MeshFlow::Market;
         // QSettings needs the test's own application name, or presets would land in the user's real folder.
