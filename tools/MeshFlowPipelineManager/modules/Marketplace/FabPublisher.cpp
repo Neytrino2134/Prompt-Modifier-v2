@@ -696,9 +696,11 @@ ToolResult uploadMediaTool(const QJsonObject& args,ToolContext& context) {
     if(names.isEmpty())return ToolResult::failure(QStringLiteral("No %1 images in %2.").arg(kind,plan.value("folder").toString()));
     auto state=loadUploadState(pack);
     const bool again=state.value("steps").toObject().value(kind).toObject().value("status").toString()==QLatin1String("done");
-    // A second gallery upload adds the images again: only on request.
-    if(kind==QLatin1String("gallery") && again && !args.value("force").toBool())
-        return ToolResult::failure(QStringLiteral("The gallery of this listing was already uploaded; delete the images in Fab first, then run it with force."));
+    // replace: the thumbnail is changed, the gallery is cleared in Fab and uploaded again from the folder.
+    const bool replace=args.value("replace").toBool();
+    // A second gallery upload without replace adds the images again: only on request.
+    if(kind==QLatin1String("gallery") && again && !replace && !args.value("force").toBool())
+        return ToolResult::failure(QStringLiteral("The gallery of this listing was already uploaded. Run it with replace to delete the gallery in Fab and upload the folder again."));
     BridgeClient client(BridgeConfig::load());
     QString error;
     if(!connectBridge(client,context,&error))return ToolResult::failure(error);
@@ -706,8 +708,10 @@ ToolResult uploadMediaTool(const QJsonObject& args,ToolContext& context) {
     QString id;
     if(const auto problem=requirePackListing(client,state,context,&id);!problem.isEmpty())return ToolResult::failure(problem);
     QJsonObject arguments{{"kind",kind},{"folder",plan.value("folder")}};
-    if(kind==QLatin1String("thumbnail"))arguments.insert("replace",again || args.value("force").toBool());
-    context.info(QStringLiteral("Uploading %1 %2 image(s) from %3 to listing %4").arg(names.size()).arg(kind,plan.value("folder").toString(),id.left(8)));
+    if(kind==QLatin1String("thumbnail"))arguments.insert("replace",again || replace || args.value("force").toBool());
+    else arguments.insert("replace",replace);
+    context.info(QStringLiteral("%1 %2 %3 image(s) from %4 to listing %5").arg(replace && kind==QLatin1String("gallery")?QStringLiteral("Replacing the gallery with"):QStringLiteral("Uploading"))
+                     .arg(names.size()).arg(kind,plan.value("folder").toString(),id.left(8)));
     const auto outcome=client.execute(QStringLiteral("fab_upload_media"),arguments,context.cancelFlag,&error,1800000);
     auto result=outcomeResult(QStringLiteral("fab_upload_media"),outcome,error,context);
     const QString message=result.ok?outcome.value("result").toObject().value("message").toString(QStringLiteral("%1 image(s)").arg(names.size())):result.error;
@@ -935,7 +939,8 @@ void registerTools(ToolRegistry& registry) {
 
     auto mediaProperties=packProperty;
     mediaProperties.insert("kind",QJsonObject{{"type","string"},{"enum",QJsonArray{"thumbnail","gallery"}}});
-    mediaProperties.insert("force",boolProperty("Replace the thumbnail / upload the gallery again"));
+    mediaProperties.insert("force",boolProperty("Replace the thumbnail / upload the gallery again (adds to the current gallery)"));
+    mediaProperties.insert("replace",boolProperty("Thumbnail: change the current one. Gallery: delete every image in the Fab gallery, then upload the folder"));
     ToolDescriptor media;
     media.id="market.upload_media";
     media.module="marketplace";

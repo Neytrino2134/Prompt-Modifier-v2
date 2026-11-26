@@ -751,18 +751,23 @@ void MarketplacePage::runUploadStep(const QString& step) {
         box.setWindowTitle(thumbnail?"Thumbnail":"Media Gallery");
         box.setIcon(done?QMessageBox::Warning:QMessageBox::Question);
         box.setText(thumbnail?QStringLiteral("Upload %1 as the thumbnail of listing %2?").arg(names.first(),existing.left(8))
-                             :QStringLiteral("Add %1 images to the media gallery of listing %2?").arg(names.size()).arg(existing.left(8)));
+                             :done?QStringLiteral("Replace the media gallery of listing %1 with %2 images?").arg(existing.left(8)).arg(names.size())
+                                  :QStringLiteral("Add %1 images to the media gallery of listing %2?").arg(names.size()).arg(existing.left(8)));
         box.setInformativeText(QStringLiteral("From %1 (root only, subfolders are skipped):\n%2%3")
             .arg(plan.value("folder").toString(),names.mid(0,30).join(QStringLiteral(", ")),
-                 done?(thumbnail?QStringLiteral("\n\nThe thumbnail was uploaded before: it is replaced.")
-                                :QStringLiteral("\n\nThe gallery was uploaded before: these images are added once more. Delete the old ones in Fab first.")):QString()));
-        auto* upload=box.addButton("Upload",QMessageBox::AcceptRole);
+                 done?(thumbnail?QStringLiteral("\n\nThe thumbnail was uploaded before: Change thumbnail replaces it.")
+                                :QStringLiteral("\n\nReplace Gallery deletes every image in the Fab gallery first, then uploads these. "
+                                                "Add Again keeps the old ones.")):QString()));
+        auto* upload=box.addButton(done && !thumbnail?"Replace Gallery":done?"Replace Thumbnail":"Upload",QMessageBox::AcceptRole);
+        QPushButton* addAgain=done && !thumbnail?box.addButton("Add Again",QMessageBox::ActionRole):nullptr;
         auto* cancel=box.addButton(QMessageBox::Cancel);
-        box.setDefaultButton(done?cancel:upload);
+        box.setDefaultButton(cancel);
+        if(!done)box.setDefaultButton(upload);
         box.exec();
-        if(box.clickedButton()!=upload)return;
+        if(box.clickedButton()!=upload && (!addAgain || box.clickedButton()!=addAgain))return;
         args.insert("kind",step);
-        if(done)args.insert("force",true);
+        if(done && box.clickedButton()==upload)args.insert("replace",true);
+        else if(done)args.insert("force",true);
         tool="market.upload_media";
         title=thumbnail?QStringLiteral("Uploading the thumbnail"):QStringLiteral("Uploading %1 gallery images").arg(names.size());
         doneChip=thumbnail?QStringLiteral("Thumbnail uploaded"):QStringLiteral("Gallery uploaded");
