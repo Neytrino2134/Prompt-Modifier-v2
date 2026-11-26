@@ -75,7 +75,10 @@ const QList<UploadStep>& uploadSteps();
 QString uploadStatePath(const QString& packRoot);
 // The listing data of the pack (product manifest of the extension): <pack>/Marketplace/FabListing.json.
 QString listingDataPath(const QString& packRoot);
-// <pack>/MediaGallery/FAB root images: {folder, thumbnails[], gallery[] in numeric order}.
+// The 3D preview of the Media gallery: the one .glb in <pack>/MediaGallery/FAB, otherwise the first
+// asset of <pack>/!Unreal/GLB. Empty when the pack has none (or several in MediaGallery/FAB).
+QString previewModel(const QString& packRoot);
+// <pack>/MediaGallery/FAB root images: {folder, thumbnails[], gallery[] in numeric order, model}.
 QJsonObject mediaPlan(const QString& packRoot);
 // From <pack>/Output/*ProjectInfoUE.json: {versionTitle, engineVersions[], targetPlatforms[]} for Fab's project version.
 QJsonObject unrealProjectVersion(const QString& packRoot);

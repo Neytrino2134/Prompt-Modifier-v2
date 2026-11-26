@@ -753,7 +753,8 @@ void MarketplacePage::runUploadStep(const QString& step) {
         box.setText(thumbnail?QStringLiteral("Upload %1 as the thumbnail of listing %2?").arg(names.first(),existing.left(8))
                              :done?QStringLiteral("Replace the media gallery of listing %1 with %2 images?").arg(existing.left(8)).arg(names.size())
                                   :QStringLiteral("Add %1 images to the media gallery of listing %2?").arg(names.size()).arg(existing.left(8)));
-        box.setInformativeText(QStringLiteral("From %1 (root only, subfolders are skipped):\n%2%3")
+        const QString preview=thumbnail?QString():QFileInfo(plan.value("model").toString()).fileName();
+        box.setInformativeText((preview.isEmpty()?QString():QStringLiteral("Then %1 is added as the 3D preview.\n\n").arg(preview))+QStringLiteral("From %1 (root only, subfolders are skipped):\n%2%3")
             .arg(plan.value("folder").toString(),names.mid(0,30).join(QStringLiteral(", ")),
                  done?(thumbnail?QStringLiteral("\n\nThe thumbnail was uploaded before: Change thumbnail replaces it.")
                                 :QStringLiteral("\n\nReplace Gallery deletes every image in the Fab gallery first, then uploads these. "
@@ -772,6 +773,16 @@ void MarketplacePage::runUploadStep(const QString& step) {
         title=thumbnail?QStringLiteral("Uploading the thumbnail"):QStringLiteral("Uploading %1 gallery images").arg(names.size());
         doneChip=thumbnail?QStringLiteral("Thumbnail uploaded"):QStringLiteral("Gallery uploaded");
         failChip=thumbnail?QStringLiteral("Thumbnail not uploaded"):QStringLiteral("Gallery not uploaded");
+    } else if(step==QLatin1String("model")) {
+        if(existing.isEmpty()) {QMessageBox::information(this,"3D Preview","Create the listing first (stage 1).");return;}
+        const QString file=Market::previewModel(packRoot());
+        if(file.isEmpty()) {QMessageBox::warning(this,"3D Preview","Put one .glb into the pack's MediaGallery\\FAB or export !Unreal\\GLB.");return;}
+        const bool done=m_uploadState.value("steps").toObject().value(step).toObject().value("status").toString()==QLatin1String("done");
+        if(QMessageBox::question(this,"3D Preview",QStringLiteral("Add %1 to the media gallery of listing %2 as its 3D preview?%3")
+               .arg(QFileInfo(file).fileName(),existing.left(8),done?QStringLiteral("\n\nIt was uploaded before: this adds another model."):QString()))!=QMessageBox::Yes)return;
+        args.insert("kind","model");
+        if(done)args.insert("force",true);
+        tool="market.upload_media";title="Uploading the 3D preview";doneChip="3D preview uploaded";failChip="3D preview not uploaded";
     } else if(step==QLatin1String("submit")) {
         if(existing.isEmpty()) {QMessageBox::information(this,"Submit for Review","Create and fill the listing first.");return;}
         QStringList open;

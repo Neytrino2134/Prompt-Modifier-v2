@@ -44,7 +44,7 @@ build-jump\MeshFlowPipelineManager.exe --agent-request <request.json>
 - Package Builder: `package.scan_project`, `package.build_archives` (передавай `name_prefix:"Pack"`, `overwrite_existing:true`; без префикса имена будут без `Pack_`), `package.validate_archives`.
 - Media Gallery: `media.inspect_pack`, `media.copy_assets` (рендеры + `MeshInfo_FBX.json`/`ProjectInfoUE.json` в `FAB_Media_Gallery-assets` для Photoshop), `media.collect_results`.
 - Listing Editor: `listing.facts` (цифры из Output, LOD-пресет), `listing.get`, `listing.create`, `listing.template`, `listing.validate`, `listing.save` (пишет пресет и `Marketplace\FabListing.json`).
-- Marketplace: `market.bridge_status`, `market.create_listing`, `market.fill_info`, `market.upload_media` (`kind` thumbnail|gallery, `replace:true` — заменить превью / удалить всю галерею и залить заново), `market.add_format` (`step` format_ue…format_gltf), `market.replace_format_file`, `market.import_reports` (обязательно с `pack_root`), `market.fill_formats`, `market.validate_listing`, `market.upload_state`.
+- Marketplace: `market.bridge_status`, `market.create_listing`, `market.fill_info`, `market.upload_media` (`kind` thumbnail|gallery|model, `replace:true` — заменить превью / удалить всю галерею и залить заново; после галереи сам добавляет один GLB как 3D-превью, отключается `model:false`), `market.add_format` (`step` format_ue…format_gltf), `market.replace_format_file`, `market.import_reports` (обязательно с `pack_root`), `market.fill_formats`, `market.validate_listing`, `market.upload_state`.
 - Перед любой записью на Fab проверить `market.bridge_status`: открыт листинг нужного пака (`requirePackListing` в market.* делает это сам).
 
 ## Архитектура (кратко)

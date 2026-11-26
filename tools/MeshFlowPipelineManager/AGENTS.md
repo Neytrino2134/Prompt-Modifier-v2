@@ -92,7 +92,8 @@ the Listing Editor page shows the same data and reloads when an agent saves.
 5. Prices are the user's decision: keep the preset's prices or ask.
 
 Then the upload sequence: `market.create_listing`, `market.fill_info`,
-`market.upload_media` (thumbnail, gallery), `market.add_format` per step
+`market.upload_media` (thumbnail, gallery; the gallery is followed by one GLB as the
+3D preview, `kind: model` sends only that), `market.add_format` per step
 (format_ue, format_blender, format_fbx, format_glb, format_gltf_file, format_uefn,
 format_zbrush, then format_gltf: Fab's converted files from the GLB), `market.validate_listing`. Never submit without the
 user's explicit request (`market.submit_for_review` needs `approved: true`).

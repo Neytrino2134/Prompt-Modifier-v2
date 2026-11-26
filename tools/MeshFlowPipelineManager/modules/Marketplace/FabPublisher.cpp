@@ -266,6 +266,7 @@ const QList<UploadStep>& uploadSteps() {
         {"info",2,"Main information",{},true},
         {"thumbnail",3,"Thumbnail (01_Thumbnail)",{},true},
         {"gallery",3,"Media gallery",{},true},
+        {"model",3,"3D preview (GLB) in the gallery",{},true},
         {"format_ue",4,"Unreal Engine","Unreal Engine",true},
         {"format_blender",4,"Blender (Lowpoly)","Blender",true},
         {"format_fbx",4,"FBX","FBX",true},
@@ -286,6 +287,16 @@ QString listingDataPath(const QString& packRoot) {
     const QString root=clean(packRoot);
     return root.isEmpty()?QString():root+QStringLiteral("/Marketplace/FabListing.json");
 }
+QString previewModel(const QString& packRoot) {
+    const QString pack=clean(packRoot);
+    if(pack.isEmpty())return {};
+    const QDir chosen(pack+QStringLiteral("/MediaGallery/FAB"));
+    const auto own=chosen.entryList({"*.glb"},QDir::Files,QDir::Name);
+    if(!own.isEmpty())return own.size()==1?chosen.filePath(own.first()):QString();
+    const QDir exports(pack+QStringLiteral("/!Unreal/GLB"));
+    const auto assets=exports.entryList({"*.glb"},QDir::Files,QDir::Name);
+    return assets.isEmpty()?QString():exports.filePath(assets.first());
+}
 // The images of <pack>/MediaGallery/FAB (root only): 01_Thumbnail* is the thumbnail, the other numbered ones the gallery.
 QJsonObject mediaPlan(const QString& packRoot) {
     const QString folder=clean(packRoot)+QStringLiteral("/MediaGallery/FAB");
@@ -301,7 +312,8 @@ QJsonObject mediaPlan(const QString& packRoot) {
     std::stable_sort(gallery.begin(),gallery.end(),[](const auto& a,const auto& b){return a.first<b.first;});
     QJsonArray names;
     for(const auto& g:gallery)names.append(g.second);
-    return {{"folder",QDir::toNativeSeparators(folder)},{"thumbnails",QJsonArray::fromStringList(thumbnails)},{"gallery",names}};
+    return {{"folder",QDir::toNativeSeparators(folder)},{"thumbnails",QJsonArray::fromStringList(thumbnails)},{"gallery",names},
+            {"model",QDir::toNativeSeparators(previewModel(packRoot))}};
 }
 QStringList uploadArchives(const QString& packRoot,const QString& stepId) {
     QString format;
@@ -687,12 +699,46 @@ ToolResult fillInfoTool(const QJsonObject& args,ToolContext& context) {
     return result;
 }
 
+// One .glb into the Media gallery of the pack's listing (already checked to be open). Records the step.
+ToolResult sendPreviewModel(BridgeClient& client,const QString& pack,QJsonObject& state,const QString& file,ToolContext& context) {
+    const QFileInfo info(file);
+    context.info(QStringLiteral("Uploading the 3D preview %1 (%2) to the Media gallery").arg(info.fileName(),Package::formatBytes(info.size())));
+    QString error;
+    const auto outcome=client.execute(QStringLiteral("fab_upload_model"),{{"path",QDir::toNativeSeparators(info.absoluteFilePath())}},context.cancelFlag,&error,1800000);
+    auto result=outcomeResult(QStringLiteral("fab_upload_model"),outcome,error,context);
+    const QString message=result.ok?outcome.value("result").toObject().value("message").toString(info.fileName()):result.error;
+    state=withUploadStep(state,QStringLiteral("model"),result.ok?QStringLiteral("done"):result.cancelled?QStringLiteral("cancelled"):QStringLiteral("failed"),message);
+    if(!saveUploadState(pack,state,&error))context.warning(error);
+    result.data.insert("model",QDir::toNativeSeparators(info.absoluteFilePath()));
+    return result;
+}
+ToolResult uploadModelTool(const QJsonObject& args,const QString& pack,ToolContext& context) {
+    const QString given=args.value("file").toString().trimmed();
+    const QString file=given.isEmpty()?previewModel(pack):clean(given);
+    if(file.isEmpty())return ToolResult::failure(QStringLiteral("No 3D preview: put one .glb into <pack>/MediaGallery/FAB or export <pack>/!Unreal/GLB."));
+    if(!QFileInfo(file).isFile() || QFileInfo(file).suffix().compare("glb",Qt::CaseInsensitive)!=0)
+        return ToolResult::failure(QStringLiteral("Not a .glb file: %1").arg(QDir::toNativeSeparators(file)));
+    auto state=loadUploadState(pack);
+    // Every upload adds another model to the gallery: only on request.
+    if(state.value("steps").toObject().value("model").toObject().value("status").toString()==QLatin1String("done") && !args.value("force").toBool())
+        return ToolResult::failure(QStringLiteral("The 3D preview was already uploaded. Remove it in Fab and run again with force."));
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    QString id;
+    if(const auto problem=requirePackListing(client,state,context,&id);!problem.isEmpty())return ToolResult::failure(problem);
+    return sendPreviewModel(client,pack,state,file,context);
+}
+
 // Stage 3: thumbnail or gallery images of the pack to its listing (it must be open in Chrome).
 ToolResult uploadMediaTool(const QJsonObject& args,ToolContext& context) {
     const QString pack=clean(args.value("pack_root").toString());
     const QString kind=args.value("kind").toString();
-    if(kind!=QLatin1String("thumbnail") && kind!=QLatin1String("gallery"))return ToolResult::failure(QStringLiteral("kind must be thumbnail or gallery."));
+    if(kind!=QLatin1String("thumbnail") && kind!=QLatin1String("gallery") && kind!=QLatin1String("model"))
+        return ToolResult::failure(QStringLiteral("kind must be thumbnail, gallery or model."));
     if(pack.isEmpty() || !QFileInfo(pack).isDir())return ToolResult::failure(QStringLiteral("Pack folder not found: %1").arg(pack));
+    if(kind==QLatin1String("model"))return uploadModelTool(args,pack,context);
     const auto plan=mediaPlan(pack);
     const auto names=plan.value(kind==QLatin1String("thumbnail")?"thumbnails":"gallery").toArray();
     if(names.isEmpty())return ToolResult::failure(QStringLiteral("No %1 images in %2.").arg(kind,plan.value("folder").toString()));
@@ -718,8 +764,29 @@ ToolResult uploadMediaTool(const QJsonObject& args,ToolContext& context) {
     auto result=outcomeResult(QStringLiteral("fab_upload_media"),outcome,error,context);
     const QString message=result.ok?outcome.value("result").toObject().value("message").toString(QStringLiteral("%1 image(s)").arg(names.size())):result.error;
     state=withUploadStep(state,kind,result.ok?QStringLiteral("done"):result.cancelled?QStringLiteral("cancelled"):QStringLiteral("failed"),message);
+    // A replaced gallery lost its 3D preview too.
+    if(kind==QLatin1String("gallery") && replace) {
+        auto steps=state.value("steps").toObject();
+        steps.remove(QStringLiteral("model"));
+        state.insert("steps",steps);
+    }
     if(!saveUploadState(pack,state,&error))context.warning(error);
     result.data.insert("files",names);
+    // After the images: one GLB as the 3D preview (unless model=false or it is already there).
+    if(kind!=QLatin1String("gallery") || !result.ok || !args.value("model").toBool(true))return result;
+    if(state.value("steps").toObject().value("model").toObject().value("status").toString()==QLatin1String("done"))return result;
+    const QString model=previewModel(pack);
+    if(model.isEmpty()) {context.warning(QStringLiteral("No 3D preview added: the pack has no single .glb to use."));return result;}
+    // 24 = Fab's gallery limit.
+    if(names.size()>=24) {context.warning(QStringLiteral("No free gallery slot for the 3D preview: keep at most 23 gallery images."));return result;}
+    if(context.isCancelled())return ToolResult::cancel(result.data);
+    auto preview=sendPreviewModel(client,pack,state,model,context);
+    if(!preview.ok) {
+        preview.error=QStringLiteral("The gallery images are uploaded, but the 3D preview is not: %1").arg(preview.error);
+        preview.data.insert("files",names);
+        return preview;
+    }
+    result.data.insert("model",preview.data.value("model"));
     return result;
 }
 
@@ -940,17 +1007,20 @@ void registerTools(ToolRegistry& registry) {
     registry.registerTool(info,fillInfoTool);
 
     auto mediaProperties=packProperty;
-    mediaProperties.insert("kind",QJsonObject{{"type","string"},{"enum",QJsonArray{"thumbnail","gallery"}}});
+    mediaProperties.insert("kind",QJsonObject{{"type","string"},{"enum",QJsonArray{"thumbnail","gallery","model"}}});
+    mediaProperties.insert("model",boolProperty("Gallery only (default true): after the images add one GLB as the 3D preview"));
+    mediaProperties.insert("file",stringProperty("kind model: the .glb; default: the one in <pack>/MediaGallery/FAB, else the first of <pack>/!Unreal/GLB"));
     mediaProperties.insert("force",boolProperty("Replace the thumbnail / upload the gallery again (adds to the current gallery)"));
     mediaProperties.insert("replace",boolProperty("Thumbnail: change the current one. Gallery: delete every image in the Fab gallery, then upload the folder"));
     ToolDescriptor media;
     media.id="market.upload_media";
     media.module="marketplace";
     media.title="Upload Listing Images to Fab";
-    media.description="Upload stage 3: thumbnail = <pack>/MediaGallery/FAB/01_Thumbnail*; gallery = the other numbered images there (root only, numeric order). "
+    media.description="Upload stage 3: thumbnail = <pack>/MediaGallery/FAB/01_Thumbnail*; gallery = the other numbered images there (root only, numeric order), "
+                      "then one GLB as the 3D preview (Upload → 3D models); model = only that preview. "
                       "Goes to the pack's listing, which must be open in Chrome."+bridgeNote;
     media.inputSchema={{"type","object"},{"properties",mediaProperties},{"required",QJsonArray{"pack_root","kind"}}};
-    media.pathArguments={"pack_root"};
+    media.pathArguments={"pack_root","file"};
     media.writesFiles=true;media.requiresConfirmation=true;
     registry.registerTool(media,uploadMediaTool);
 

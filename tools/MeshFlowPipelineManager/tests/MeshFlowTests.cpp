@@ -512,7 +512,16 @@ private slots:
 
         // Upload to Fab: sub-steps in order, state stored in <pack>/Marketplace/FabUpload.json.
         QCOMPARE(uploadSteps().first().id,QStringLiteral("create"));
-        QCOMPARE(uploadSteps().size(),13);
+        QCOMPARE(uploadSteps().size(),14);
+        // 3D preview: the first exported GLB, unless MediaGallery/FAB holds a chosen one.
+        QVERIFY(previewModel(pack).isEmpty());
+        writeFile(pack+"/!Unreal/GLB/SM_Rock_02.glb","glb");
+        writeFile(pack+"/!Unreal/GLB/SM_Rock_01.glb","glb");
+        QCOMPARE(QFileInfo(previewModel(pack)).fileName(),QStringLiteral("SM_Rock_01.glb"));
+        writeFile(pack+"/MediaGallery/FAB/Preview.glb","glb");
+        QCOMPARE(QFileInfo(previewModel(pack)).fileName(),QStringLiteral("Preview.glb"));
+        writeFile(pack+"/MediaGallery/FAB/Second.glb","glb");
+        QVERIFY(previewModel(pack).isEmpty());
         QCOMPARE(uploadSteps().last().id,QStringLiteral("submit"));
         QVERIFY(loadUploadState(pack).isEmpty());
         QString error;
