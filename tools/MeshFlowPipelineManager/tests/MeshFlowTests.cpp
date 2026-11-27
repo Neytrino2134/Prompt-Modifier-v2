@@ -10,6 +10,8 @@
 #include "core/ToolDispatcher.h"
 #include "modules/BlenderProcessing/BlenderTools.h"
 #include "modules/BlenderProcessing/JobReport.h"
+#include "modules/Cleanup/CleanupCore.h"
+#include "modules/Cleanup/CleanupTools.h"
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/Marketplace/FabPublisher.h"
 #include "modules/Marketplace/ListingEditor.h"
@@ -1698,6 +1700,94 @@ private slots:
         release=true;
         QVERIFY(dispatcher.waitForIdle(5000));
     }
+    // MeshFlow's own pack cleanup (no Blender): what goes, what stays, preview then delete.
+    void packCleanupWithoutBlender() {
+        using namespace MeshFlow::Cleanup;
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/library/07_Rocks";
+        const auto make=[&pack](const QString& name){writeFile(pack+'/'+name,"data");};
+        const auto has=[&pack](const QString& name){return QFileInfo::exists(pack+'/'+name);};
+        for(const auto* name:{"07_Rocks.blend","07_Rocks.blend1","07_Rocks_REF_01.png","07_Rocks_Generated_001.blend",
+                              "07_Rocks_import_manifest.json","!SourceFiles/01_a/mesh.glb","!SourceFiles/old.blend1",
+                              "01_Raw/keep.blend","!Blend/a.blend","!Blend/MeshInfo_BlendFinal.json","!Blend/Generated.001.blendAutosave1",
+                              "!Renders/x.png","Textures/t.png","Bakes/b.png","batch_reports/r/summary.json","Output/pack.zip",
+                              "Review/notes.txt"})make(name);
+        QString error;
+        // Finalize: checkpoints and backups go; reports, bakes, sources and outputs stay.
+        auto scan=scanPack(pack,"TEMP",false,&error);
+        QVERIFY2(error.isEmpty(),qPrintable(error));
+        auto list=preview(scan);
+        QCOMPARE(list.value("files").toInt(),3);
+        QCOMPARE(list.value("kept").toArray().size(),1);                     // Bakes
+        QVERIFY(has("07_Rocks_Generated_001.blend"));                        // a preview deletes nothing
+        cleanPack(pack,"TEMP",false,1,1,&error);
+        QVERIFY(error.contains("changed since the preview"));
+        error.clear();
+        auto done=cleanPack(pack,"TEMP",false,scan.files(),scan.bytes(),&error);
+        QVERIFY2(error.isEmpty(),qPrintable(error));
+        QCOMPARE(done.value("deleted_files").toInt(),3);
+        QVERIFY(!has("07_Rocks.blend1") && !has("07_Rocks_Generated_001.blend") && !has("!Blend/Generated.001.blendAutosave1"));
+        for(const auto* name:{"07_Rocks.blend","!Blend/a.blend","!SourceFiles/old.blend1","01_Raw/keep.blend","Bakes/b.png",
+                              "batch_reports/r/summary.json","Textures/t.png","07_Rocks_import_manifest.json"})QVERIFY2(has(name),name);
+        QCOMPARE(scanPack(pack,"TEMP",true,&error).files(),1);
+        // Phase 2 reset: the ! folders and Textures; Phase 1 results stay.
+        make("07_Rocks_Generated_001.blend");
+        scan=scanPack(pack,"PHASE2",false,&error);
+        cleanPack(pack,"PHASE2",false,scan.files(),scan.bytes(),&error);
+        QVERIFY2(error.isEmpty(),qPrintable(error));
+        QVERIFY(!has("!Blend") && !has("!Renders") && !has("Textures"));
+        QVERIFY(has("07_Rocks_Generated_001.blend") && has("batch_reports/r/summary.json") && has("!SourceFiles/01_a/mesh.glb"));
+        // Start from scratch: the pack becomes restartable.
+        make("!Unreal/a.fbx");
+        scan=scanPack(pack,"ALL",false,&error);
+        QVERIFY(preview(scan).value("restartable").toBool());
+        done=cleanPack(pack,"ALL",false,scan.files(),scan.bytes(),&error);
+        QVERIFY2(error.isEmpty() && done.value("errors").toArray().isEmpty(),qPrintable(error));
+        QVERIFY(done.value("adopted_layout").toBool());
+        for(const auto* name:{"!Unreal","Bakes","batch_reports","07_Rocks_Generated_001.blend","07_Rocks_import_manifest.json"})
+            QVERIFY2(!has(name),name);
+        for(const auto* name:{"07_Rocks.blend","07_Rocks_REF_01.png","!SourceFiles/01_a/mesh.glb","!SourceFiles/old.blend1",
+                              "01_Raw/keep.blend","Output/pack.zip","Review/notes.txt","pack.layout.json"})QVERIFY2(has(name),name);
+        QVERIFY(MeshFlow::Projects::loadProjectFile(pack).value("scene_reset_pending").toBool());
+        make("!SoucreFiles/mesh.glb");
+        QVERIFY(refusal(pack,"ALL").contains("!SoucreFiles"));
+        QVERIFY(!refusal(temp.path(),"ALL").isEmpty());
+    }
+    // The Service page: backup saves and autosaves anywhere, deleted only if unchanged.
+    void serviceBackupSearch() {
+        using namespace MeshFlow::Cleanup;
+        QTemporaryDir temp;
+        const QString root=temp.path()+"/any";
+        for(const auto* name:{"a.blend","a.blend1","a.BLEND12","a.blendAutosave2","deep/x/b.blendautosave","a.blend.txt",
+                              "notes1","!SourceFiles/s.blend1"})writeFile(root+'/'+name,"data");
+        QVERIFY(isBackupSave("a.blend1") && !isBackupSave("a.blend") && !isBackupSave("a.blendAutosave1"));
+        QVERIFY(isAutosave("a.blendAutosave1") && !isAutosave("a.blend1"));
+        QCOMPARE(findBackups(root,{}).size(),4);
+        QCOMPARE(findBackups(root,{true,false,false}).size(),2);
+        QCOMPARE(findBackups(root,{false,true,false}).size(),2);
+        QCOMPARE(findBackups(root,{true,true,true}).size(),5);
+        auto found=findBackups(root,{});
+        Item changed=found.first();
+        changed.bytes+=1;
+        QVERIFY(removeBackup(changed,false).contains("Changed"));
+        QVERIFY(removeBackup({root+"/a.blend","blendN",false,1,4,0},false).contains("Not a backup"));
+        QVERIFY(removeBackup(found.first(),false).isEmpty());
+        QCOMPARE(findBackups(root,{}).size(),3);
+        QVERIFY(QFileInfo::exists(root+"/a.blend"));
+        // The tools: an agent needs approval to delete.
+        ToolRegistry tools;
+        registerTools(tools,temp.path()+"/store");
+        PathPolicy paths;
+        ToolDispatcher dispatcher(tools,paths);
+        dispatcher.setAgentAutoApprove(true);
+        const auto result=dispatcher.invokeSync("service.scan_temp",{{"folder",root}},Caller::Test);
+        QCOMPARE(result.data.value("count").toInt(),3);
+        CallOptions options;
+        options.grantedRoots={root};
+        QVERIFY(dispatcher.invokeSync("service.delete_temp",{{"files",result.data.value("files")}},Caller::Agent,nullptr,options)
+                    .error.contains("approval"));
+    }
+
     // MeshFlow's own report: an independent check of the files, and the pack status with it.
     void blenderJobReport() {
         using namespace MeshFlow::Blender;
@@ -1823,13 +1913,13 @@ private slots:
         QCOMPARE(blender.value("state").toString(),QStringLiteral("done"));
         QCOMPARE(blender.value("seconds").toDouble(),500.0);
         // Cleanups: finalizing needs a finished pack, a reset needs the sources.
-        using namespace MeshFlow::Blender;
-        QVERIFY(cleanupRefusal(pack,"TEMP").contains("working .blend"));
+        using MeshFlow::Cleanup::refusal;
+        QVERIFY(refusal(pack,"TEMP").contains("working .blend"));
         writeFile(pack+"/07_Rocks.blend","b");
-        QVERIFY(cleanupRefusal(pack,"TEMP").isEmpty());
-        QVERIFY(cleanupRefusal(pack,"ALL").contains("!SourceFiles"));
+        QVERIFY(refusal(pack,"TEMP").isEmpty());
+        QVERIFY(refusal(pack,"ALL").contains("!SourceFiles"));
         writeFile(pack+"/!SourceFiles/a/mesh.glb","m");
-        QVERIFY(cleanupRefusal(pack,"ALL").isEmpty());
+        QVERIFY(refusal(pack,"ALL").isEmpty());
         // Later runs are counted beside the archived time, the same reports only once.
         writeFile(pack+"/batch_reports/20991127_010000_dd/summary.json",
                   R"({"phase":1,"status":"DONE","timings":{"phase1_seconds":40}})");
@@ -1840,9 +1930,9 @@ private slots:
         QDir(pack+"/batch_reports").removeRecursively();
         QCOMPARE(inspectPack(pack).value("stages").toObject().value("blender").toObject().value("seconds").toDouble(),540.0);
         // A reset removes !Blend: nothing is finished any more.
-        QVERIFY(cleanupRefusal(pack,"TEMP").isEmpty());
+        QVERIFY(refusal(pack,"TEMP").isEmpty());
         QDir(pack+"/!Blend").removeRecursively();
-        QVERIFY(cleanupRefusal(pack,"TEMP").contains("finished pack"));
+        QVERIFY(refusal(pack,"TEMP").contains("finished pack"));
         QVERIFY(!blenderPhases(pack).value("finished").toBool());
         QCOMPARE(state("phase1"),QStringLiteral("none"));
     }

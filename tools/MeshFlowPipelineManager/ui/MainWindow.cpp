@@ -13,6 +13,7 @@
 #include "PackageBuilderPage.h"
 #include "PlaceholderPage.h"
 #include "ProjectsPage.h"
+#include "ServicePage.h"
 #include "StatisticsPage.h"
 #include "TaskQueuePage.h"
 #include "TelegramPage.h"
@@ -242,6 +243,8 @@ void MainWindow::createProductionPages() {
     m_pages.insert("projects",projects);
     m_pages.insert("statistics",statistics);
     m_pages.insert("task_queue",queue);
+    m_service=new ServicePage(m_dispatcher,m_stack);
+    m_pages.insert("service",m_service);
     connect(projects,&ProjectsPage::sourceRequested,this,[this](const QString& root){
         m_packBar->setRootSilently(root);
         onPackSourceChanged(root);
@@ -626,6 +629,7 @@ void MainWindow::showPage(const QString& id) {
 void MainWindow::applyPackSource(const QString& root) {
     if(root.isEmpty())return;
     m_blender->setSource(root);
+    if(m_service)m_service->setSource(root);
     m_packageBuilder->setSourceRoot(root);
     m_mediaGallery->followPackageBuilder(root);
     m_unreal->followPackageBuilder(root);

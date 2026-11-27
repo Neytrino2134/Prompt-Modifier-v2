@@ -114,9 +114,11 @@ A pack is finished when Blender's Phase 2 is complete (`blender_phases.finished`
 start dialog's defaults: Unreal Export + ZBrush, skip rebake, Resize Before LODs to 3 m,
 FBX + GLB. State them when the user asked for something else.
 
-`blender.cleanup_preview` (`source_dir`, `mode`: TEMP, PHASE2 or ALL) only lists files.
-`blender.cleanup_pack` deletes them for good: run it only on the user's explicit request for
-that pack and mode, with `approved: true` and `expect` from the preview.
+`cleanup.preview` (`source_dir`, `mode`: TEMP, PHASE2 or ALL) only lists files; no Blender is
+started. `cleanup.pack` deletes them for good: run it only on the user's explicit request for
+that pack and mode, with `approved: true` and `expect` from the preview. `service.scan_temp`
+finds `.blendN` / `.blendAutosaveN` files in any granted folder; `service.delete_temp` removes
+returned entries (Recycle Bin by default) under the same approval rule.
 
 ## Task Queue
 

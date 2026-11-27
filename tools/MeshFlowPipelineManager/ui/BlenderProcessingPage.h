@@ -47,7 +47,8 @@ private:
     QWidget* createWorkerBox();
     QWidget* createCleanupBox();
     ReferencePreview* m_reference=nullptr;
-    void updateCleanup(bool busy,bool workerOk);
+    void updateCleanup(bool busy);
+    QCheckBox* m_deleteBakes=nullptr;
     void previewCleanup(const QString& mode);
     void confirmCleanup(const QString& source,const QString& mode,const QJsonObject& preview);
     QHash<QString,QPushButton*> m_cleanup;   // mode -> button

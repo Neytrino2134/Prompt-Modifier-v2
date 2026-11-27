@@ -11,6 +11,8 @@ const QList<ModuleInfo>& modules() {
          "Production statistics: packs, unique assets, time per stage and per asset, publication states.",{},"projects"},
         {"task_queue","Task Queue","Workspace","play",ModuleStatus::Ready,
          "Runs the production stages of several packs one after another, from Blender to the Fab draft.",{},{}},
+        {"service","Service","Workspace","scan",ModuleStatus::Ready,
+         "Finds and removes temporary Blender files (.blendN backups and .blendAutosave saves) in the pack catalog or any folder.",{},"service"},
         {"asset_library","Asset Library","Workspace","archive",ModuleStatus::NotConnected,
          "Browsable library of finished meshes, textures and packages.",
          {"Index meshes, textures and archives of all projects","Previews and metadata per asset","Send assets back to the canvas of Prompt Modifier 2"},{}},

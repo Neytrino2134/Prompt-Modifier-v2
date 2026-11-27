@@ -18,6 +18,7 @@ namespace MeshFlow::Remote {class RemoteService;}
 namespace MeshFlow::Ui {
 class AiAssistantPanel;
 class BlenderProcessingPage;
+class ServicePage;
 class NavigationPanel;
 class PackSourceBar;
 class PackageBuilderPage;
@@ -88,6 +89,7 @@ private:
     MiniWindow* m_mini = nullptr;       // top-level, owned here
     QToolButton* m_miniButton = nullptr;
     Queue::TaskQueue* m_queue = nullptr;
+    ServicePage* m_service = nullptr;
     Remote::RemoteService* m_remote = nullptr;
     QAction* m_miniAction = nullptr;
     bool m_fullscreenWasMaximized = false;

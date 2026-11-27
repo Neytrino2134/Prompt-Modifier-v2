@@ -174,71 +174,6 @@ ToolResult preparePack(const QJsonObject& args,ToolContext& context) {
                                {{"job_id",id},{"session_dir",directory}});
 }
 
-// Preview or run one of the toolkit's cleanups: Blender opens the pack's working blend,
-// answers one pack.cleanup request and is closed again.
-ToolResult cleanupPack(const QString& storeDir,const QJsonObject& args,bool execute,ToolContext& context) {
-    const QString given=args.value("source_dir").toString().trimmed();
-    const QFileInfo source(given);
-    if(!source.isAbsolute() || !source.isDir())return ToolResult::failure(QStringLiteral("Choose an existing absolute pack folder."));
-    const QString pack=QDir::cleanPath(source.absoluteFilePath());
-    const QString mode=args.value("mode").toString();
-    if(!cleanupModes().contains(mode))return ToolResult::failure(QStringLiteral("mode must be TEMP, PHASE2 or ALL"));
-    if(execute && !args.value("expect").isObject())
-        return ToolResult::failure(QStringLiteral("Preview the cleanup first and pass its files and bytes as expect."));
-    if(const auto why=cleanupRefusal(pack,mode);!why.isEmpty())return ToolResult::failure(why);
-    JobStore store(storeDir);
-    if(auto active=store.active();active && !isTerminal(active->state) && samePath(active->sourceDir,pack)
-       && !isTerminal(refreshJob(store,*active).state))
-        return ToolResult::failure(QStringLiteral("A Blender pipeline is running on this pack."));
-    const auto config=WorkerConfig::load();
-    if(const auto issues=config.problems();!issues.isEmpty())return ToolResult::failure(issues.join('\n'));
-    QString error;
-    const QString directory=createSessionDirectory(&error);
-    if(directory.isEmpty())return ToolResult::failure(error);
-    const QString blend=packBlendFile(pack,defaultAssetName(pack));
-    context.info(QStringLiteral("Starting Blender for %1").arg(QDir::toNativeSeparators(blend)));
-    const auto launch=launchWorker(config,directory,blend);
-    if(!launch.error.isEmpty())return ToolResult::failure(launch.error);
-    const Session session(directory);
-    const auto stop=[&](const QString& why) {
-        terminateProcess(launch.pid);
-        return ToolResult::failure(why,{{"session_dir",directory}});
-    };
-    if(const auto failure=waitForSession(session,launch.pid,context);!failure.isEmpty())return stop(failure);
-    if(!session.info().value_or(QJsonObject{}).value("capabilities").toArray().contains(QStringLiteral("pack.cleanup")))
-        return stop(QStringLiteral("Install an AI Retopo Toolkit version with pack cleanup."));
-    // The reports are about to be deleted: keep the measured Blender time for the statistics.
-    if(execute && mode!=QLatin1String("PHASE2") && !Projects::keepBlenderTiming(pack,&error))return stop(error);
-    QJsonObject request{{"mode",mode},{"execute",execute}};
-    if(execute) {
-        const auto expect=args.value("expect").toObject();
-        request.insert("expect",QJsonObject{{"files",expect.value("files").toInteger()},{"bytes",expect.value("bytes").toInteger()}});
-    }
-    const QString id=newJobId();
-    if(const auto failure=session.submit(id,QStringLiteral("pack.cleanup"),request);!failure.isEmpty())return stop(failure);
-    context.info(execute?QStringLiteral("Cleaning the pack in Blender…"):QStringLiteral("Scanning the pack in Blender…"));
-    QElapsedTimer timer;
-    timer.start();
-    while(timer.elapsed()<StartupSeconds*2*1000) {
-        const auto status=session.status(id);
-        const auto state=status.value("state").toString();
-        if(state==QLatin1String("completed")) {
-            terminateProcess(launch.pid);
-            return ToolResult::success(status.value("result").toObject());
-        }
-        if(state==QLatin1String("failed"))return stop(status.value("error").toString(QStringLiteral("Blender reported a failure")));
-        if(!processAlive(launch.pid))return ToolResult::failure(QStringLiteral("Blender closed during the cleanup. Check the pack folder."),status);
-        // Never kill Blender while it deletes: a cancelled preview is closed, a cleanup finishes.
-        if(context.isCancelled()) {
-            if(!execute)terminateProcess(launch.pid);
-            return ToolResult::cancel({{"session_dir",directory}});
-        }
-        QThread::msleep(300);
-    }
-    return ToolResult::failure(QStringLiteral("Blender has not finished the cleanup. Check that Blender window and the worker log."),
-                               {{"session_dir",directory}});
-}
-
 ToolResult pipelineStart(const QString& storeDir,const QJsonObject& args,ToolContext& context) {
     const auto config=WorkerConfig::load();
     if(const auto issues=config.problems();!issues.isEmpty())return ToolResult::failure(issues.join('\n'));
@@ -328,7 +263,19 @@ ToolResult pipelineStart(const QString& storeDir,const QJsonObject& args,ToolCon
         }
         record.options.remove("resize");
     }
-    const QJsonObject request{{"source_dir",source},{"asset_name",name},{"import_format",format},{"options",record.options}};
+    QJsonObject request{{"source_dir",source},{"asset_name",name},{"import_format",format},{"options",record.options}};
+    // After MeshFlow's full reset the blend still holds the old asset collections.
+    if(check.prepared && Projects::loadProjectFile(source).value("scene_reset_pending").toBool()) {
+        if(!info.value("capabilities").toArray().contains(QStringLiteral("pipeline.reset_scene"))) {
+            terminateProcess(record.pid);
+            record.state=JobState::Failed;
+            record.error=QStringLiteral("This pack was reset: update AI Retopo Toolkit so it can clear the old collections in the blend.");
+            record.finishedAt=nowUnix();
+            store.save(record);
+            return ToolResult::failure(record.error,record.toJson());
+        }
+        request.insert("reset_scene",true);
+    }
     if(const auto failure=session.submit(record.jobId,QStringLiteral("pipeline.start"),request);!failure.isEmpty()) {
         record.state=JobState::Failed;
         record.error=failure;
@@ -423,18 +370,6 @@ ToolResult jobStatus(const QString& storeDir,const QJsonObject& args) {
 }
 }
 
-QStringList cleanupModes() {return {"TEMP","PHASE2","ALL"};}
-QString cleanupRefusal(const QString& packRoot,const QString& mode) {
-    if(packBlendFile(packRoot,defaultAssetName(packRoot)).isEmpty())return QStringLiteral("The pack has no working .blend file.");
-    if(mode==QLatin1String("TEMP"))
-        return Projects::blenderPhases(packRoot).value("finished").toBool()
-            ?QString():QStringLiteral("Only a finished pack can be finalized (Phase 2 is not finished).");
-    const QDir sources(QDir(packRoot).filePath(QStringLiteral("!SourceFiles")));
-    if(!sources.exists() || sources.isEmpty())
-        return QStringLiteral("A reset needs the sources in !SourceFiles; this pack has none.");
-    return {};
-}
-
 JobRecord refreshJob(JobStore& store,JobRecord record,Observation* out) {
     if(isTerminal(record.state)) {
         if(out) {out->state=record.state;out->message=record.error;out->status=record.lastStatus;}
@@ -460,6 +395,15 @@ JobRecord refreshJob(JobStore& store,JobRecord record,Observation* out) {
     if(changed)store.save(record);
     if(isTerminal(record.state)) {
         writeJobReport(record);
+        if(record.state==JobState::Completed) {
+            // The finished run's blend is clean again.
+            const QString pack=QDir::fromNativeSeparators(record.sourceDir);
+            if(auto project=Projects::loadProjectFile(pack);project.contains("scene_reset_pending")) {
+                project.remove("scene_reset_pending");
+                QString ignored;
+                Projects::saveProjectFile(pack,project,&ignored);
+            }
+        }
         store.emitEvent(eventTypeFor(record.state),record,completionPayload(record));
     }
     return record;
@@ -517,30 +461,6 @@ void registerTools(ToolRegistry& registry,const QString& storeDir) {
         d.writesFiles=true;
         d.requiresConfirmation=true;
         registry.registerTool(d,[storeDir](const QJsonObject& a,ToolContext& c){return pipelineStart(storeDir,a,c);});
-    }
-    for(const bool execute:{false,true}) {
-        ToolDescriptor d;
-        d.id=execute?"blender.cleanup_pack":"blender.cleanup_preview";
-        d.module="blender";
-        d.title=execute?"Clean Up Blender Pack":"Preview Blender Pack Cleanup";
-        d.description=execute
-            ?"Delete what a cleanup preview listed. TEMP finalizes a finished pack (backup saves, extra .blend files, Bakes, batch_reports); "
-             "PHASE2 removes every ! folder except !SourceFiles and the Textures folders; ALL also removes Phase 1 checkpoints, reports and the "
-             "import manifest so the pack can be started again. Deleted files cannot be restored: run it only on the user's request."
-            :"Start Blender on the pack's working blend and list what a cleanup would delete. Deletes nothing.";
-        QJsonObject properties{{"source_dir",stringProperty("Pack folder")},
-                               {"mode",QJsonObject{{"type","string"},{"enum",QJsonArray::fromStringList(cleanupModes())}}}};
-        QStringList required{"source_dir","mode"};
-        if(execute) {
-            properties.insert("expect",QJsonObject{{"type","object"},{"description","{files, bytes} of the preview the user confirmed"}});
-            required<<"expect";
-        }
-        d.inputSchema=schema(properties,required);
-        d.pathArguments={"source_dir"};
-        d.writesFiles=execute;
-        d.requiresConfirmation=execute;
-        d.alwaysAsk=execute; // agent control mode never deletes pack files on its own
-        registry.registerTool(d,[storeDir,execute](const QJsonObject& a,ToolContext& c){return cleanupPack(storeDir,a,execute,c);});
     }
     {
         ToolDescriptor d;

@@ -82,10 +82,17 @@ ZIP пишет **minizip-ng 4.2.2** поверх **zlib-ng 2.3.3**. Обе би�
 - **Стартовые параметры** повторяют диалог аддона (по умолчанию Unreal Export + ZBrush, Skip
   Rebake, Resize 3 м, FBX + GLB). Дополнительные переключатели требуют
   `pipeline.start_options`. Кнопка **Dialog defaults** возвращает значения по умолчанию.
-- **Cleanup**: Finalize (временные файлы готового пака; `batch_reports` и используемые Bakes остаются), Clear Phase 2 files и Start from
-  scratch. Blender сначала составляет список, удаление идёт после подтверждения (для сбросов
-  нужно ввести имя пака). Время работы Blender перед удалением отчётов сохраняется в
-  `meshflow.project.json`. Инструменты: `blender.cleanup_preview`, `blender.cleanup_pack`.
+- **Cleanup** выполняет сам MeshFlow, Blender не нужен (правила повторяют
+  `core/final_cleanup.py` аддона): Finalize (резервные копии и лишние `.blend` готового пака;
+  `batch_reports` остаются, `Bakes` — только с галочкой), Clear Phase 2 files и Start from
+  scratch. Сначала список, удаление после подтверждения (для сбросов нужно ввести имя пака).
+  Время работы Blender перед удалением отчётов сохраняется в `meshflow.project.json`.
+  После Start from scratch старые коллекции в рабочем blend убирает Blender при следующем
+  запуске пайплайна (`pipeline.reset_scene`); после Clear Phase 2 их нужно убрать в Blender
+  перед повторной Phase 2. Инструменты: `cleanup.preview`, `cleanup.pack`.
+- **Service** (вкладка): поиск `*.blendN` и `*.blendAutosaveN` в каталоге паков или любой
+  папке, фильтр по пакам и именам, удаление отмеченных (по умолчанию в Корзину).
+  Инструменты: `service.scan_temp`, `service.delete_temp`.
 - **Reference** — обложка пака: `<имя папки>_REF_NN` в корне пака.
 
 ## Тесты

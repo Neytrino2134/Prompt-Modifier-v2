@@ -4,6 +4,7 @@
 #include "core/ToolDispatcher.h"
 #include "meshflow/MeshFlowIpc.h"
 #include "modules/BlenderProcessing/BlenderTools.h"
+#include "modules/Cleanup/CleanupTools.h"
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/Marketplace/FabPublisher.h"
 #include "modules/UnrealIntegration/UnrealPipeline.h"
@@ -101,6 +102,7 @@ int main(int argc,char** argv) {
         MeshFlow::Market::registerTools(registry);
         MeshFlow::Unreal::registerTools(registry);
         MeshFlow::Projects::registerTools(registry);
+        MeshFlow::Cleanup::registerTools(registry);
         MeshFlow::PathPolicy policy;
         MeshFlow::ToolDispatcher dispatcher(registry,policy);
         dispatcher.setAgentAutoApprove(MeshFlow::Ui::SettingsPage::agentAutoApprove());
@@ -137,6 +139,7 @@ int main(int argc,char** argv) {
     MeshFlow::Market::registerTools(registry);
     MeshFlow::Unreal::registerTools(registry);
     MeshFlow::Projects::registerTools(registry);
+    MeshFlow::Cleanup::registerTools(registry);
     MeshFlow::registerPlannedTools(registry);
     MeshFlow::PathPolicy policy;
     MeshFlow::ToolDispatcher dispatcher(registry,policy);

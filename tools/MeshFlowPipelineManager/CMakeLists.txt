@@ -109,6 +109,10 @@ add_library(MeshFlowCore STATIC
     modules/Projects/PackInspector.cpp
     modules/Projects/ProjectStore.h
     modules/Projects/ProjectStore.cpp
+    modules/Cleanup/CleanupCore.h
+    modules/Cleanup/CleanupCore.cpp
+    modules/Cleanup/CleanupTools.h
+    modules/Cleanup/CleanupTools.cpp
     modules/Queue/TaskQueue.h
     modules/Queue/TaskQueue.cpp
     modules/Queue/QueueTools.h
@@ -135,6 +139,8 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/NavigationPanel.cpp
     ui/PackSourceBar.h
     ui/PackSourceBar.cpp
+    ui/ServicePage.h
+    ui/ServicePage.cpp
     ui/ReferencePreview.h
     ui/ReferencePreview.cpp
     ui/DashboardPage.h

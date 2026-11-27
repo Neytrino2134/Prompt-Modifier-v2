@@ -14,12 +14,6 @@ namespace MeshFlow::Blender {
 // `blend` argument they attach to (or launch) a worker for that finished project.
 void registerTools(ToolRegistry& registry,const QString& storeDirectory=dataDirectory());
 
-//   blender.cleanup_preview / cleanup_pack       the toolkit's cleanups of a pack
-// Cleanup modes: TEMP (finalize a finished pack), PHASE2, ALL (start from scratch).
-QStringList cleanupModes();
-// Why a mode cannot run on this pack; empty when it can (Blender checks again).
-QString cleanupRefusal(const QString& packRoot,const QString& mode);
-
 // Re-reads the bridge files for a record, updates and stores it, and writes the
 // downstream event once the job is terminal. Shared by the UI monitor and the tools.
 JobRecord refreshJob(JobStore& store,JobRecord record,Observation* observation=nullptr);

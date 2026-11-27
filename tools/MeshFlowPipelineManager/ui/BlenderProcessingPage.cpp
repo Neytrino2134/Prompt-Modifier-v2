@@ -6,6 +6,7 @@
 #include "core/ToolDispatcher.h"
 #include "modules/BlenderProcessing/BlenderTools.h"
 #include "modules/BlenderProcessing/JobReport.h"
+#include "modules/Cleanup/CleanupCore.h"
 #include "modules/Projects/PackInspector.h"
 #include <QApplication>
 #include <QButtonGroup>
@@ -804,7 +805,8 @@ void BlenderProcessingPage::updateCheck() {
     m_start->setToolTip(busy?QStringLiteral("A Blender pipeline is running"):!workerOk?config.problems().join('\n')
                             :!m_checkErrors.isEmpty()?m_checkErrors.join('\n'):optionProblems.join('\n'));
     showReadiness();
-    updateCleanup(busy,workerOk);
+    updateCleanup(m_call || (active && !isTerminal(active->state)
+        && QDir::cleanPath(active->sourceDir).compare(QDir::cleanPath(m_source->text().trimmed()),Qt::CaseInsensitive)==0));
     if(m_reference)m_reference->showPack(m_source->text().trimmed());
 }
 
@@ -812,8 +814,8 @@ QWidget* BlenderProcessingPage::createCleanupBox() {
     auto* box=new QGroupBox("Cleanup",this);
     auto* layout=new QVBoxLayout(box);
     layout->setSpacing(8);
-    layout->addWidget(makeMutedLabel("The toolkit's cleanups. Blender opens the pack and lists the files first; nothing is deleted "
-                                     "until you confirm. The source folder !⁠SourceFiles, the references and the working blend stay.",box));
+    layout->addWidget(makeMutedLabel("MeshFlow lists the files first (Blender is not needed); nothing is deleted until you confirm. "
+                                     "The source folder !⁠SourceFiles, the references and the working blend stay.",box));
     auto* row=new QHBoxLayout;
     row->setSpacing(8);
     const QList<QPair<QString,QString>> actions={{"TEMP","Finalize: clear temp files"},{"PHASE2","Clear Phase 2 files"},
@@ -830,22 +832,25 @@ QWidget* BlenderProcessingPage::createCleanupBox() {
         m_cleanup.insert(mode,button);
     }
     layout->addLayout(row);
+    m_deleteBakes=new QCheckBox("Finalize also deletes Bakes",box);
+    m_deleteBakes->setToolTip("The working blend may use the baked images; they are kept unless you check this");
+    layout->addWidget(m_deleteBakes);
     m_cleanupText=makeMutedLabel({},box);
     layout->addWidget(m_cleanupText);
     return box;
 }
 
-void BlenderProcessingPage::updateCleanup(bool busy,bool workerOk) {
+void BlenderProcessingPage::updateCleanup(bool busy) {
     if(m_cleanup.isEmpty())return;
     const QString source=m_source->text().trimmed();
     const bool exists=!source.isEmpty() && QFileInfo(source).isDir();
     const QHash<QString,QString> help={
-        {"TEMP","Delete backup saves, extra .blend files and unused Bakes of a finished pack; the reports stay"},
+        {"TEMP","Delete backup saves and extra .blend files of a finished pack; the reports stay"},
         {"PHASE2","Delete the ! folders (except !SourceFiles) and Textures to run Phase 2 again"},
         {"ALL","Delete everything the pipeline made, keeping the sources and the working blend, to start over"}};
     for(auto it=m_cleanup.begin();it!=m_cleanup.end();++it) {
-        const QString why=!exists?QStringLiteral("Choose a pack folder first"):busy?QStringLiteral("A Blender job is running")
-            :!workerOk?QStringLiteral("The Blender worker is not configured"):cleanupRefusal(source,it.key());
+        const QString why=!exists?QStringLiteral("Choose a pack folder first"):busy?QStringLiteral("A job is running on this pack")
+            :Cleanup::refusal(source,it.key());
         it.value()->setEnabled(why.isEmpty());
         it.value()->setToolTip(why.isEmpty()?help.value(it.key()):why);
     }
@@ -855,8 +860,9 @@ void BlenderProcessingPage::previewCleanup(const QString& mode) {
     updateCheck();
     if(m_call || !m_cleanup.value(mode)->isEnabled())return;
     const QString source=QFileInfo(m_source->text().trimmed()).absoluteFilePath();
-    m_cleanupText->setText("Starting Blender to scan the pack…");
-    m_call=m_dispatcher.invokeAsync("blender.cleanup_preview",{{"source_dir",source},{"mode",mode}},Caller::Ui);
+    const bool bakes=m_deleteBakes->isChecked();
+    m_cleanupText->setText("Scanning the pack…");
+    m_call=m_dispatcher.invokeAsync("cleanup.preview",{{"source_dir",source},{"mode",mode},{"delete_bakes",bakes}},Caller::Ui);
     connect(m_call,&ToolCall::finished,this,[this,source,mode](const ToolResult& result){
         m_call=nullptr;
         m_cleanupText->setText(result.ok||result.cancelled?QString():result.error);
@@ -871,7 +877,7 @@ void BlenderProcessingPage::previewCleanup(const QString& mode) {
 void BlenderProcessingPage::confirmCleanup(const QString& source,const QString& mode,const QJsonObject& preview) {
     const qint64 files=preview.value("files").toInteger();
     const auto size=[](double bytes){return QStringLiteral("%1 MB").arg(bytes/1048576.0,0,'f',1);};
-    if(files==0 && preview.value("collections").toInt()==0) {
+    if(files==0) {
         m_cleanupText->setText("Nothing to clean: the pack has no such files.");
         return;
     }
@@ -882,10 +888,9 @@ void BlenderProcessingPage::confirmCleanup(const QString& source,const QString& 
         else if(c.value("files").toInt()>0)
             lines<<QStringLiteral("Delete: %1 — %2 file(s), %3").arg(c.value("label").toString()).arg(c.value("files").toInt()).arg(size(c.value("bytes").toDouble()));
     }
-    if(preview.value("collections").toInt()>0)
-        lines<<QStringLiteral("Remove %1 asset collection(s) from the working blend").arg(preview.value("collections").toInt());
-    for(const auto& kept:preview.value("kept_in_use").toArray())
-        lines<<QStringLiteral("Keep: %1 — the working blend still uses its images").arg(kept.toString());
+    for(const auto& kept:preview.value("kept").toArray())lines<<QStringLiteral("Keep: %1").arg(kept.toString());
+    if(mode==QLatin1String("ALL"))lines<<QStringLiteral("Old asset collections in the blend are removed by Blender at the next pipeline start");
+    if(mode==QLatin1String("PHASE2"))lines<<QStringLiteral("The asset collections in the blend stay: remove them in Blender before running Phase 2");
     QStringList warnings;
     const QString publication=Projects::inspectPack(source).value("publication").toObject().value("status").toString();
     if(mode!=QLatin1String("TEMP") && (publication==QLatin1String("published") || publication==QLatin1String("in_review")))
@@ -915,8 +920,9 @@ void BlenderProcessingPage::confirmCleanup(const QString& source,const QString& 
         if(!ok || typed.trimmed()!=name) {m_cleanupText->setText("The name does not match; nothing was deleted.");return;}
     }
     if(m_call)return;
-    m_cleanupText->setText("Cleaning the pack in Blender…");
-    m_call=m_dispatcher.invokeAsync("blender.cleanup_pack",{{"source_dir",source},{"mode",mode},
+    m_cleanupText->setText("Cleaning the pack…");
+    const bool bakes=mode==QLatin1String("TEMP") && preview.value("kept").toArray().isEmpty() && m_deleteBakes->isChecked();
+    m_call=m_dispatcher.invokeAsync("cleanup.pack",{{"source_dir",source},{"mode",mode},{"delete_bakes",bakes},
         {"expect",QJsonObject{{"files",files},{"bytes",preview.value("bytes").toInteger()}}}},Caller::Ui);
     connect(m_call,&ToolCall::finished,this,[this,size](const ToolResult& result){
         m_call=nullptr;
