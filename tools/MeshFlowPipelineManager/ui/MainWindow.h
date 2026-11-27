@@ -32,6 +32,7 @@ class UnrealIntegrationPage;
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 public:
+    Queue::TaskQueue* taskQueue() const {return m_queue;}
     MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget* parent=nullptr);
     ~MainWindow() override;
     void showPage(const QString& id);

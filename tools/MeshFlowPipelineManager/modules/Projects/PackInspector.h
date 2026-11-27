@@ -20,10 +20,12 @@ QString projectFilePath(const QString& packRoot);
 QJsonObject loadProjectFile(const QString& packRoot);
 bool saveProjectFile(const QString& packRoot,const QJsonObject& data,QString* error);
 
-// Where the two Blender phases of a pack stand, read from the toolkit's reports and
-// manifests (!Blend/MeshInfo_BlendGenerated.json is Phase 1, MeshInfo_BlendFinal.json is
-// Phase 2, the import manifest and batch_reports tell about failed or interrupted runs):
-// {phase1, phase2: none|partial|failed|done, finished, finalized_at, summary}.
+// Where the two Blender phases of a pack stand (manifests: !Blend/MeshInfo_BlendGenerated.json
+// is Phase 1, MeshInfo_BlendFinal.json is Phase 2):
+// {phase1, phase2: none|partial|failed|done, finished, finalized_at, summary,
+//  sources:{blender, meshflow, manifest}, check: ""|verified|problems, problems}.
+// Reports in batch_reports (the toolkit's and MeshFlow's own) are the primary source; the
+// !Blend manifests confirm them and stand alone for packs without reports.
 // "finished" means Phase 2 is complete: the pack needs no further Blender run.
 QJsonObject blenderPhases(const QString& packRoot);
 

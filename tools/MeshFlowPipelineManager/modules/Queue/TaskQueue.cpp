@@ -253,7 +253,10 @@ void TaskQueue::runBlender() {
     }
     const QString pack=activePack();
     // Each pack's own Name Index comes from the number in front of its folder name.
-    auto options=Blender::PipelineOptions::fromJson(m_options.blender);
+    // The start choices saved on the Blender Processing page, changed by the queue's own.
+    auto chosen=m_useSavedOptions?Blender::PipelineOptions::load().toJson():QJsonObject();
+    for(auto it=m_options.blender.begin();it!=m_options.blender.end();++it)chosen.insert(it.key(),it.value());
+    auto options=Blender::PipelineOptions::fromJson(chosen);
     if(const int index=Blender::packNameIndex(pack);index>=0 && (options.engine!=QLatin1String("UNITY") || index<=99))options.nameIndex=index;
     call(QStringLiteral("blender.pipeline_start"),{{"source_dir",QDir::toNativeSeparators(pack)},{"import_format","AUTO"},{"options",options.toJson()}},
          [this](const ToolResult& result){
@@ -292,9 +295,14 @@ void TaskQueue::pollBlender() {
     if(state==QLatin1String("completed")) {
         m_poll->stop();
         if(const auto pid=status.data.value("pid").toInteger();pid>0)m_blenderPid=pid;
-        if(m_options.closeBlender && m_blenderPid>0 && Blender::processAlive(m_blenderPid))Blender::terminateProcess(m_blenderPid);
         step->jobId.clear();
-        finishStep(StepStatus::Done,{});
+        // Blender's "completed" is checked against the files before the queue moves on.
+        if(status.data.value("verdict").toString()==QLatin1String("problems")) {
+            finishStep(StepStatus::Failed,QStringLiteral("MeshFlow check: %1").arg(status.data.value("problems").toArray().first().toString()));
+            return;
+        }
+        if(m_options.closeBlender && m_blenderPid>0 && Blender::processAlive(m_blenderPid))Blender::terminateProcess(m_blenderPid);
+        finishStep(StepStatus::Done,status.data.contains("verdict")?QStringLiteral("Verified by MeshFlow"):QString());
     } else if(state==QLatin1String("failed") || state==QLatin1String("interrupted")) {
         m_poll->stop();
         step->jobId.clear();

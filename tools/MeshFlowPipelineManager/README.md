@@ -71,13 +71,18 @@ ZIP пишет **minizip-ng 4.2.2** поверх **zlib-ng 2.3.3**. Обе би�
 - **Prepare Asset Pack**, статус **Ready for start / Not ready** и **Open Blend File**.
 - **Resize Before LODs** (высота и способ) передаётся аддону, если он сообщает
   `pipeline.resize`; иначе запуск с resize отклоняется.
-- **Статусы** берутся из манифестов и отчётов Blender: `!Blend/MeshInfo_BlendGenerated.json`
-  (Phase 1), `MeshInfo_BlendFinal.json` (Phase 2), `batch_reports` для ошибок и прерванных
-  запусков. Пак с готовой Phase 2 показывается зелёным «Finished · Завершен».
+- **Статусы** берутся в первую очередь из двух отчётов в `batch_reports`: отчётов Blender и
+  собственного отчёта MeshFlow `batch_reports/meshflow/<время>_<job>.json`, где менеджер
+  независимо проверяет файлы пака (verdict `verified` или `problems`). Манифесты
+  `!Blend/MeshInfo_BlendGenerated.json` и `MeshInfo_BlendFinal.json` — дополнительный
+  источник. Пак с готовой Phase 2 показывается зелёным «Finished · Завершен».
+- **Task Queue** берёт стартовые параметры со страницы Blender Processing (пресет и LOD
+  можно заменить в очереди). Шаг Blender считается выполненным только после проверки
+  MeshFlow. Агент управляет очередью инструментами `queue.*`.
 - **Стартовые параметры** повторяют диалог аддона (по умолчанию Unreal Export + ZBrush, Skip
   Rebake, Resize 3 м, FBX + GLB). Дополнительные переключатели требуют
   `pipeline.start_options`. Кнопка **Dialog defaults** возвращает значения по умолчанию.
-- **Cleanup**: Finalize (временные файлы готового пака), Clear Phase 2 files и Start from
+- **Cleanup**: Finalize (временные файлы готового пака; `batch_reports` и используемые Bakes остаются), Clear Phase 2 files и Start from
   scratch. Blender сначала составляет список, удаление идёт после подтверждения (для сбросов
   нужно ввести имя пака). Время работы Blender перед удалением отчётов сохраняется в
   `meshflow.project.json`. Инструменты: `blender.cleanup_preview`, `blender.cleanup_pack`.

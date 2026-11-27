@@ -18,11 +18,15 @@
 #include "TelegramPage.h"
 #include "BotActivityPage.h"
 #include "modules/Remote/RemoteService.h"
+#include "modules/BlenderProcessing/JobReport.h"
 #include "modules/Queue/TaskQueue.h"
 #include "ListingEditorPage.h"
 #include "TaskPanel.h"
 #include "SettingsPage.h"
 #include "Widgets.h"
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QFile>
 #include "core/ActivityTracker.h"
 #include "core/PipelineCatalog.h"
 #include "core/ToolDispatcher.h"
@@ -231,6 +235,7 @@ MainWindow::~MainWindow() {delete m_mini;}
 void MainWindow::createProductionPages() {
     const QDir appData(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
     m_queue=new Queue::TaskQueue(m_dispatcher,appData.filePath(QStringLiteral("queue.json")),this);
+    m_queue->setUseSavedOptions(true);
     auto* projects=new ProjectsPage(m_dispatcher,m_stack);
     auto* statistics=new StatisticsPage(m_dispatcher,m_stack);
     auto* queue=new TaskQueuePage(*m_queue,m_dispatcher,m_stack);
@@ -292,9 +297,16 @@ void MainWindow::createActivityViews() {
         const QString key=QStringLiteral("blender:")+record.jobId;
         const qint64 elapsed=record.startedAt>0
             ?qint64(((record.finishedAt>0?record.finishedAt:QDateTime::currentMSecsSinceEpoch()/1000.0)-record.startedAt)*1000):0;
-        if(Blender::isTerminal(record.state))
-            m_activity->finishExternal(key,record.state==Blender::JobState::Completed,message,elapsed);
-        else
+        if(Blender::isTerminal(record.state)) {
+            // Blender's "completed" counts only when MeshFlow's own file check agrees.
+            QFile own(Blender::jobReportPath(record.sourceDir,record.jobId));
+            const auto report=own.open(QIODevice::ReadOnly)?QJsonDocument::fromJson(own.readAll()).object():QJsonObject();
+            const bool problems=report.value("verdict").toString()==QLatin1String("problems");
+            const QString detail=problems?tr("MeshFlow check: %1").arg(report.value("problems").toArray().first().toString())
+                :report.isEmpty()?message:tr("MeshFlow check passed");
+            m_activity->finishExternal(key,record.state==Blender::JobState::Completed && !problems,
+                                       message.isEmpty()?detail:message,elapsed);
+        } else
             m_activity->setExternal(key,QStringLiteral("Blender pipeline · %1").arg(record.assetName),QStringLiteral("blender"),message,progress,elapsed);
     });
     if(MiniWindow::wasVisible())m_mini->setShown(true);

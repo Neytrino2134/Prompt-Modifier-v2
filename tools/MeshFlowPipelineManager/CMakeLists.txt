@@ -92,6 +92,8 @@ add_library(MeshFlowCore STATIC
     modules/BlenderProcessing/BlenderJobStore.h
     modules/BlenderProcessing/BlenderJobStore.cpp
     modules/BlenderProcessing/BlenderTools.h
+    modules/BlenderProcessing/JobReport.h
+    modules/BlenderProcessing/JobReport.cpp
     modules/BlenderProcessing/BlenderTools.cpp
     modules/MediaGallery/MediaGallery.h
     modules/MediaGallery/MediaGallery.cpp
@@ -109,6 +111,8 @@ add_library(MeshFlowCore STATIC
     modules/Projects/ProjectStore.cpp
     modules/Queue/TaskQueue.h
     modules/Queue/TaskQueue.cpp
+    modules/Queue/QueueTools.h
+    modules/Queue/QueueTools.cpp
     modules/Remote/TelegramBot.h
     modules/Remote/TelegramBot.cpp
     modules/Remote/RemoteService.h

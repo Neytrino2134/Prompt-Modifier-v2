@@ -247,7 +247,7 @@ QString RemoteService::liveText() const {
     QStringList lines;
     for(const auto& task:m_tracker.running()) {
         if(task.durationMs<m_liveThresholdMs)continue;
-        lines<<QStringLiteral("▶ %1").arg(task.title);
+        lines<<QStringLiteral("▶ %1").arg(m_settings.details?task.title:task.title.section(QStringLiteral(" · "),0,0));
         lines<<(task.progress>=0?QStringLiteral("%1 %2 % · %3").arg(bar(task.progress)).arg(int(task.progress*100)).arg(duration(task.durationMs))
                                 :QStringLiteral("working · %1").arg(duration(task.durationMs)));
         if(m_settings.details && !task.detail.isEmpty())lines<<withoutPaths(task.detail).left(120);
@@ -399,7 +399,8 @@ QString RemoteService::notificationText(const ActivityEntry& entry,const QString
     const bool ok=entry.state==ActivityState::Done;
     QStringList lines{QStringLiteral("%1 MeshFlow: %2").arg(ok?QStringLiteral("✅"):QStringLiteral("❌"),
                                                              ok?QStringLiteral("task completed"):QStringLiteral("task failed")),
-                      entry.title};
+                      // "Blender pipeline · <pack>": the name after the dot needs the owner's consent.
+                      details?entry.title:entry.title.section(QStringLiteral(" · "),0,0)};
     if(details && !pack.isEmpty() && entry.module!=QLatin1String("task_queue"))lines<<QStringLiteral("Pack: %1").arg(pack);
     if(entry.durationMs>0)lines<<QStringLiteral("Duration: %1").arg(duration(entry.durationMs));
     lines<<QStringLiteral("Started by: %1").arg(entry.agent?QStringLiteral("agent"):QStringLiteral("MeshFlow"));

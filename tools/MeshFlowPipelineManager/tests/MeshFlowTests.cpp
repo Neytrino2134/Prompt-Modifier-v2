@@ -9,6 +9,7 @@
 #include "core/PlannedTools.h"
 #include "core/ToolDispatcher.h"
 #include "modules/BlenderProcessing/BlenderTools.h"
+#include "modules/BlenderProcessing/JobReport.h"
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/Marketplace/FabPublisher.h"
 #include "modules/Marketplace/ListingEditor.h"
@@ -1526,6 +1527,10 @@ private slots:
         const auto plain=RemoteService::notificationText(entry,"01_Rocks",false);
         QVERIFY(plain.contains("Build Archives") && plain.contains("1 min 05 s"));
         QVERIFY(!plain.contains("01_Rocks") && !plain.contains("Cannot write"));
+        ActivityEntry named=entry;
+        named.title="Blender pipeline · 01_Rocks";               // a pack name inside the title
+        QVERIFY(!RemoteService::notificationText(named,"01_Rocks",false).contains("01_Rocks"));
+        QVERIFY(RemoteService::notificationText(named,"01_Rocks",true).contains("Blender pipeline · 01_Rocks"));
         const auto detailed=RemoteService::notificationText(entry,"01_Rocks",true);
         QVERIFY(detailed.contains("01_Rocks") && detailed.contains("Cannot write <path>"));
         QVERIFY(!detailed.contains("secret"));
@@ -1690,6 +1695,68 @@ private slots:
         release=true;
         QVERIFY(dispatcher.waitForIdle(5000));
     }
+    // MeshFlow's own report: an independent check of the files, and the pack status with it.
+    void blenderJobReport() {
+        using namespace MeshFlow::Blender;
+        using namespace MeshFlow::Projects;
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/04_Rocks";
+        writeFile(pack+"/04_Rocks.blend","b");
+        const QString first=pack+"/batch_reports/20261127_010000_aa",second=pack+"/batch_reports/20261127_020000_bb_phase2";
+        const QByteArray ok=R"("total_files":2,"successful_files":2,"failed_files":0,"skipped_files":0})";
+        writeFile(first+"/summary.json",R"({"phase":1,"status":"DONE",)"+ok);
+        writeFile(second+"/summary.json",R"({"phase":2,"status":"COMPLETED",)"+ok);
+        writeFile(pack+"/!Blend/MeshInfo_BlendFinal.json",R"({"assets":[{"name":"a"},{"name":"b"}]})");
+        for(const auto* name:{"a.blend","b.blend"})writeFile(pack+"/!Blend/"+name,"b");
+        for(const auto* name:{"a.fbx","b.fbx"})writeFile(pack+"/!Unreal/FBX/"+name,"f");
+        JobRecord record;
+        record.jobId=newJobId();
+        record.sourceDir=pack;
+        record.assetName="04_Rocks";
+        record.blendPath=pack+"/04_Rocks.blend";
+        record.state=JobState::Completed;
+        record.startedAt=nowUnix()-60;
+        record.finishedAt=nowUnix();
+        PipelineOptions options;
+        options.preset="UNREAL";
+        options.exportGlb=false;
+        options.render=false;
+        record.lastStatus={{"phase1_report",first},{"phase2_report",second},{"options",options.toJson()}};
+        auto report=buildJobReport(record);
+        QVERIFY2(report.value("verdict").toString()=="verified",
+                 qPrintable(QJsonDocument(report.value("problems").toArray()).toJson()));
+        // A requested export that is missing is a problem, whatever Blender said.
+        options.exportGlb=true;
+        record.lastStatus.insert("options",options.toJson());
+        report=buildJobReport(record);
+        QCOMPARE(report.value("verdict").toString(),QStringLiteral("problems"));
+        QVERIFY(report.value("problems").toArray().first().toString().contains("GLB export"));
+        const QString path=writeJobReport(record);
+        QVERIFY(path.contains("batch_reports/meshflow/"));
+        QCOMPARE(writeJobReport(record),path);                  // written once
+        QCOMPARE(jobReportPath(pack,record.jobId),path);
+        auto phases=blenderPhases(pack);
+        QVERIFY(!phases.value("finished").toBool());
+        QCOMPARE(phases.value("phase2").toString(),QStringLiteral("failed"));
+        QVERIFY(phases.value("sources").toObject().value("meshflow").toBool());
+        // A later verified job replaces the verdict; its report also stands in alone.
+        QFile::remove(path);
+        writeFile(pack+"/!Unreal/GLB/a.glb","g");
+        writeFile(pack+"/!Unreal/GLB/b.glb","g");
+        record.jobId=newJobId();
+        QVERIFY(!writeJobReport(record).isEmpty());
+        QVERIFY(blenderPhases(pack).value("finished").toBool());
+        QDir(first).removeRecursively();
+        QDir(second).removeRecursively();
+        QFile::remove(pack+"/!Blend/MeshInfo_BlendFinal.json");
+        QVERIFY(blenderPhases(pack).value("finished").toBool());
+        QDir(pack+"/!Blend").removeRecursively();               // outputs gone: not finished
+        QVERIFY(!blenderPhases(pack).value("finished").toBool());
+        record.state=JobState::Running;
+        record.jobId=newJobId();
+        QVERIFY(writeJobReport(record).isEmpty());
+    }
+
     // The cover of a pack: its numbered references first, older names as a fallback.
     void packReferenceImages() {
         using namespace MeshFlow::Projects;

@@ -5,6 +5,7 @@
 #include "app/UiDesign.h"
 #include "core/ToolDispatcher.h"
 #include "modules/BlenderProcessing/BlenderTools.h"
+#include "modules/BlenderProcessing/JobReport.h"
 #include "modules/Projects/PackInspector.h"
 #include <QApplication>
 #include <QButtonGroup>
@@ -23,6 +24,8 @@
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QFile>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
@@ -632,9 +635,10 @@ QWidget* BlenderProcessingPage::createProductionBox() {
     m_openFolder=linkButton("Pack folder","folder",box);
     m_phase1Report=linkButton("Phase 1 log","console",box);
     m_phase2Report=linkButton("Phase 2 log","console",box);
+    m_managerReport=linkButton("MeshFlow report","document",box);
     m_consoleLog=linkButton("Blender console","console",box);
     m_closeBlender=linkButton("Close Blender","close",box);
-    for(auto* button:{m_openBlend,m_openFolder,m_phase1Report,m_phase2Report,m_consoleLog})links->addWidget(button);
+    for(auto* button:{m_openBlend,m_openFolder,m_phase1Report,m_phase2Report,m_managerReport,m_consoleLog})links->addWidget(button);
     links->addStretch(1);
     links->addWidget(m_closeBlender);
     layout->addLayout(links);
@@ -642,6 +646,7 @@ QWidget* BlenderProcessingPage::createProductionBox() {
     connect(m_openFolder,&QPushButton::clicked,this,[this]{openPath(m_record.sourceDir);});
     connect(m_phase1Report,&QPushButton::clicked,this,[this]{openPath(m_record.lastStatus.value("phase1_report").toString());});
     connect(m_phase2Report,&QPushButton::clicked,this,[this]{openPath(m_record.lastStatus.value("phase2_report").toString());});
+    connect(m_managerReport,&QPushButton::clicked,this,[this]{openPath(jobReportPath(m_record.sourceDir,m_record.jobId));});
     connect(m_consoleLog,&QPushButton::clicked,this,[this]{openPath(Session(m_record.sessionDir).logFile());});
     connect(m_closeBlender,&QPushButton::clicked,this,&BlenderProcessingPage::closeBlender);
 
@@ -721,6 +726,9 @@ void BlenderProcessingPage::showReadiness() {
     else if(finished) {
         const QString at=m_phases.value("finalized_at").toString().left(16).replace('T',' ');
         text=at.isEmpty()?QStringLiteral("This pack is already finished"):QStringLiteral("This pack is already finished · %1").arg(at);
+        const auto sources=m_phases.value("sources").toObject();
+        const auto mark=[&sources](const char* key){return sources.value(QLatin1String(key)).toBool()?QStringLiteral("✓"):QStringLiteral("–");};
+        text+=QStringLiteral("\nReports: Blender %1 · MeshFlow %2 · !Blend manifests %3").arg(mark("blender"),mark("meshflow"),mark("manifest"));
     } else if(!ready && first==QLatin1String("done"))text=QStringLiteral("Phase 2 is not finished yet");
     else if(m_prepared)text=ready?QStringLiteral("Prepared pack"):m_start->toolTip().section('\n',0,0);
     else if(!ready)text=m_start->toolTip().section('\n',0,0);
@@ -832,7 +840,7 @@ void BlenderProcessingPage::updateCleanup(bool busy,bool workerOk) {
     const QString source=m_source->text().trimmed();
     const bool exists=!source.isEmpty() && QFileInfo(source).isDir();
     const QHash<QString,QString> help={
-        {"TEMP","Delete backup saves, extra .blend files, Bakes and batch_reports of a finished pack"},
+        {"TEMP","Delete backup saves, extra .blend files and unused Bakes of a finished pack; the reports stay"},
         {"PHASE2","Delete the ! folders (except !SourceFiles) and Textures to run Phase 2 again"},
         {"ALL","Delete everything the pipeline made, keeping the sources and the working blend, to start over"}};
     for(auto it=m_cleanup.begin();it!=m_cleanup.end();++it) {
@@ -876,6 +884,8 @@ void BlenderProcessingPage::confirmCleanup(const QString& source,const QString& 
     }
     if(preview.value("collections").toInt()>0)
         lines<<QStringLiteral("Remove %1 asset collection(s) from the working blend").arg(preview.value("collections").toInt());
+    for(const auto& kept:preview.value("kept_in_use").toArray())
+        lines<<QStringLiteral("Keep: %1 — the working blend still uses its images").arg(kept.toString());
     QStringList warnings;
     const QString publication=Projects::inspectPack(source).value("publication").toObject().value("status").toString();
     if(mode!=QLatin1String("TEMP") && (publication==QLatin1String("published") || publication==QLatin1String("in_review")))
@@ -998,6 +1008,15 @@ void BlenderProcessingPage::start() {
 void BlenderProcessingPage::poll() {
     auto active=m_store.active();
     if(!active) {updateCheck();return;}
+    if(!m_shownJob.isEmpty() && active->jobId!=m_shownJob && !isTerminal(m_shownState)) {
+        if(const auto previous=m_store.job(m_shownJob);previous && isTerminal(previous->state)) {
+            Observation last;
+            last.state=previous->state;
+            last.message=previous->error;
+            last.status=previous->lastStatus;
+            render(*previous,last);
+        }
+    }
     Observation observation;
     JobRecord record=*active;
     if(m_call || m_agentStarts>0) {
@@ -1139,6 +1158,18 @@ void BlenderProcessingPage::render(const JobRecord& record,const Observation& ob
     m_openFolder->setEnabled(QFileInfo(record.sourceDir).isDir());
     m_phase1Report->setEnabled(!s.value("phase1_report").toString().isEmpty());
     m_phase2Report->setEnabled(!s.value("phase2_report").toString().isEmpty());
+    const QString own=jobReportPath(record.sourceDir,record.jobId);
+    m_managerReport->setEnabled(!own.isEmpty());
+    if(terminal && !own.isEmpty()) {
+        QFile file(own);
+        const auto report=file.open(QIODevice::ReadOnly)?QJsonDocument::fromJson(file.readAll()).object():QJsonObject();
+        const auto problems=report.value("problems").toArray();
+        const bool verified=report.value("verdict").toString()==QLatin1String("verified");
+        m_result->setText(m_result->text()+(verified
+            ?QStringLiteral("<br><span style='color:#34d399'>MeshFlow check: %1 of %1 passed.</span>").arg(report.value("checks").toArray().size())
+            :QStringLiteral("<br><span style='color:#f0687a'>MeshFlow check: %1 problem(s). %2</span>").arg(problems.size())
+                .arg(problems.isEmpty()?QString():problems.first().toString().toHtmlEscaped())));
+    }
     m_consoleLog->setEnabled(QFileInfo::exists(Session(record.sessionDir).logFile()));
     m_closeBlender->setEnabled(processAlive(record.pid));
 }

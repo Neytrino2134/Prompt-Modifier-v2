@@ -149,6 +149,7 @@ private:
     QPushButton* m_openFolder=nullptr;
     QPushButton* m_phase1Report=nullptr;
     QPushButton* m_phase2Report=nullptr;
+    QPushButton* m_managerReport=nullptr;
     QPushButton* m_consoleLog=nullptr;
     QPushButton* m_closeBlender=nullptr;
     QPlainTextEdit* m_log=nullptr;

@@ -107,7 +107,9 @@ TaskQueuePage::TaskQueuePage(Queue::TaskQueue& queue,ToolDispatcher& dispatcher,
     column->addLayout(setup);
 
     const auto options=m_queue.options();
-    const auto blender=Blender::PipelineOptions::fromJson(options.blender);
+    auto effective=Blender::PipelineOptions::load().toJson();
+    for(auto it=options.blender.begin();it!=options.blender.end();++it)effective.insert(it.key(),it.value());
+    const auto blender=Blender::PipelineOptions::fromJson(effective);
     m_preset->setCurrentIndex(qMax(0,m_preset->findData(blender.preset)));
     m_lod->setCurrentIndex(qMax(0,m_lod->findData(blender.lodPreset)));
     m_close->setChecked(options.closeBlender);
@@ -225,10 +227,9 @@ void TaskQueuePage::addPacks(const QStringList& packRoots) {
 
 void TaskQueuePage::applyOptions() {
     auto options=m_queue.options();
-    auto blender=Blender::PipelineOptions::fromJson(options.blender);
-    blender.preset=m_preset->currentData().toString();
-    blender.lodPreset=m_lod->currentData().toString();
-    options.blender=blender.toJson();
+    // Only what this page chooses; the rest follows Blender Processing.
+    options.blender.insert("preset",m_preset->currentData().toString());
+    options.blender.insert("lod_preset",m_lod->currentData().toString());
     options.closeBlender=m_close->isChecked();
     m_queue.setOptions(options);
 }

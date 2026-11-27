@@ -60,6 +60,22 @@ Report latestReport(const QString& root,int phase) {
     }
     return report;
 }
+// The newest report MeshFlow wrote (batch_reports/meshflow/<stamp>_<job>.json), unless the
+// toolkit has written a later run since.
+struct ManagerReport {bool found=false;QString phase1,phase2,verdict;QJsonArray problems;QDateTime at;};
+ManagerReport managerReport(const QString& root) {
+    ManagerReport report;
+    const auto files=QDir(root+"/batch_reports/meshflow").entryInfoList({"*.json"},QDir::Files,QDir::Name|QDir::Reversed);
+    if(files.isEmpty())return report;
+    const auto data=readJson(files.first().filePath());
+    const auto phases=data.value("phases").toObject();
+    if(phases.isEmpty())return report;
+    QDateTime at=parse(data.value("finished_at").toString());
+    if(!at.isValid())at=files.first().lastModified();
+    for(const int phase:{1,2})if(const auto other=latestReport(root,phase);other.found && other.at>at.addSecs(120))return report;
+    return {true,phases.value("phase1").toString(),phases.value("phase2").toString(),data.value("verdict").toString(),
+            data.value("problems").toArray(),at};
+}
 // One phase from its output manifest and its newest report. A report newer than the output
 // wins: a failed or interrupted rerun is not hidden by the files of an earlier one.
 QString phaseState(const Report& report,const QFileInfo& output,bool outputsKept) {
@@ -322,6 +338,16 @@ QJsonObject blenderPhases(const QString& packRoot) {
         for(const auto& file:files)completed+=file.toObject().value("status").toString()==QLatin1String("completed")?1:0;
         if(!files.isEmpty() && (separated || kept))first=completed==files.size()?QStringLiteral("done"):QStringLiteral("partial");
     }
+    // MeshFlow's report guards the toolkit's: its failed file check overrules, and it stands
+    // in when the toolkit's reports are gone. Newer runs or outputs make it stale.
+    const auto manager=managerReport(root);
+    const auto guard=[&manager,kept](QString& state,const QString& own,const QFileInfo& output) {
+        if(!manager.found || (output.isFile() && output.lastModified()>manager.at.addSecs(60)))return;
+        if(own==QLatin1String("failed"))state=own;
+        else if(own==QLatin1String("done") && state==QLatin1String("none") && kept)state=own;
+    };
+    guard(first,manager.phase1,generated);
+    guard(second,manager.phase2,final);
     const bool finished=second==QLatin1String("done");
     if(finished)first=QStringLiteral("done"); // Phase 2 is made from Phase 1
     const auto title=[](const QString& state) {
@@ -331,6 +357,9 @@ QJsonObject blenderPhases(const QString& packRoot) {
         return QStringLiteral("not run");
     };
     return {{"phase1",first},{"phase2",second},{"finished",finished},
+            {"sources",QJsonObject{{"blender",latestReport(root,1).found || latestReport(root,2).found},{"meshflow",manager.found},
+                                   {"manifest",generated.isFile() || final.isFile()}}},
+            {"check",manager.verdict},{"problems",manager.problems},
             {"finalized_at",finished && final.isFile()?iso(final.lastModified()):QString()},
             {"summary",QStringLiteral("Phase 1 %1 · Phase 2 %2").arg(title(first),title(second))}};
 }

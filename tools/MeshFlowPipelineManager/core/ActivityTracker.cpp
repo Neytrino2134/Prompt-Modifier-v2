@@ -18,6 +18,8 @@ ActivityTracker::ActivityTracker(ToolDispatcher& dispatcher,QString historyFile,
 bool ActivityTracker::notable(const ToolDescriptor& descriptor,qint64 durationMs) {
     // pipeline_start only hands the job to Blender; its real end is reported by the external job.
     if(descriptor.id==QLatin1String("blender.pipeline_start"))return false;
+    // Queue commands only steer it; its stages and its end are reported themselves.
+    if(descriptor.id.startsWith(QLatin1String("queue.")))return false;
     return descriptor.writesFiles || descriptor.requiresConfirmation || durationMs>=kLongTaskMs;
 }
 

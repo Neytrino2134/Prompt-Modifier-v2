@@ -9,6 +9,7 @@
 #include "modules/UnrealIntegration/UnrealPipeline.h"
 #include "modules/PackageBuilder/PackageBuilderTools.h"
 #include "modules/Projects/ProjectStore.h"
+#include "modules/Queue/QueueTools.h"
 #include "ui/MainWindow.h"
 #include "ui/MeshFlowTheme.h"
 #include "ui/SettingsPage.h"
@@ -146,6 +147,8 @@ int main(int argc,char** argv) {
     MeshFlow::AgentJobs jobs(dispatcher);
 
     MeshFlow::Ui::MainWindow window(dispatcher,listening);
+    // The Task Queue lives in the window: its agent tools exist only here.
+    MeshFlow::Queue::registerTools(registry,window.taskQueue());
     QObject::connect(&channel,&MeshFlow::Ui::SingleInstance::activateRequested,&window,&MeshFlow::Ui::MainWindow::bringToFront);
     QObject::connect(&channel,&MeshFlow::Ui::SingleInstance::messageReceived,&window,&MeshFlow::Ui::MainWindow::onChannelMessage);
     QObject::connect(&channel,&MeshFlow::Ui::SingleInstance::requestReceived,&jobs,[&jobs](const QJsonObject& message,QLocalSocket* socket){jobs.handle(message,socket);});

@@ -1,4 +1,5 @@
 #include "BlenderTools.h"
+#include "JobReport.h"
 #include "modules/Projects/PackInspector.h"
 #include <QDir>
 #include <QElapsedTimer>
@@ -32,6 +33,18 @@ QString logTail(const Session& session,int lines=12) {
     if(!file.open(QIODevice::ReadOnly))return {};
     const auto all=QString::fromUtf8(file.readAll()).split('\n',Qt::SkipEmptyParts);
     return all.mid(qMax(0,all.size()-lines)).join('\n').trimmed();
+}
+
+// What MeshFlow's report of the job found, added to a status answer.
+void addReport(QJsonObject& data,const JobRecord& record) {
+    const QString path=jobReportPath(record.sourceDir,record.jobId);
+    if(path.isEmpty())return;
+    QFile file(path);
+    if(!file.open(QIODevice::ReadOnly))return;
+    const auto report=QJsonDocument::fromJson(file.readAll()).object();
+    data.insert("meshflow_report",path);
+    data.insert("verdict",report.value("verdict"));
+    data.insert("problems",report.value("problems"));
 }
 
 // Waits for session.json of a freshly started worker. Empty on success, otherwise why not.
@@ -387,6 +400,7 @@ ToolResult pipelineStatus(const QString& storeDir,const QJsonObject& args) {
     Observation observation;
     const auto current=refreshJob(store,*record,&observation);
     auto data=current.toJson();
+    addReport(data,current);
     data.insert("message",observation.message);
     data.insert("stalled",observation.stalled);
     data.insert("heartbeat_age",observation.heartbeatAge);
@@ -444,7 +458,10 @@ JobRecord refreshJob(JobStore& store,JobRecord record,Observation* out) {
         if(record.state!=JobState::Completed)record.error=observation.message;
     }
     if(changed)store.save(record);
-    if(isTerminal(record.state))store.emitEvent(eventTypeFor(record.state),record,completionPayload(record));
+    if(isTerminal(record.state)) {
+        writeJobReport(record);
+        store.emitEvent(eventTypeFor(record.state),record,completionPayload(record));
+    }
     return record;
 }
 

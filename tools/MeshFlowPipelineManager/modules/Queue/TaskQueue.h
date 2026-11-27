@@ -71,6 +71,8 @@ public:
     void clearFinished();
     // Blender is followed by polling; tests use a shorter interval.
     void setPollInterval(int ms);
+    // The running app takes the Blender Processing page's saved start choices as the base.
+    void setUseSavedOptions(bool use) {m_useSavedOptions=use;}
 signals:
     void changed();
     void log(MeshFlow::LogLevel level,const QString& message);
@@ -94,6 +96,7 @@ private:
     QString m_stateFile;
     QList<Item> m_items;
     Options m_options;
+    bool m_useSavedOptions=false;
     bool m_running=false;
     bool m_pauseRequested=false;
     int m_activeItem=-1;

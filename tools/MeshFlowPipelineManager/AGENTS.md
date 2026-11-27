@@ -104,7 +104,7 @@ user's explicit request (`market.submit_for_review` needs `approved: true`).
 and `projects.stats` read it (unique assets: MID+LOW count once; only measured time).
 `projects.set_state` writes `<pack>/meshflow.project.json`; set `published` or `rejected`
 only on the user's word. Details: [docs/Statistics_and_TaskQueue.md](docs/Statistics_and_TaskQueue.md).
-The Task Queue tab runs stages for several packs; it has no agent tools. While it works,
+The Task Queue tab runs stages for several packs (`queue.*` tools). While it works,
 do not start Blender, Unreal or Fab jobs of your own.
 
 ## Blender packs: status, start options and cleanup
@@ -117,6 +117,13 @@ FBX + GLB. State them when the user asked for something else.
 `blender.cleanup_preview` (`source_dir`, `mode`: TEMP, PHASE2 or ALL) only lists files.
 `blender.cleanup_pack` deletes them for good: run it only on the user's explicit request for
 that pack and mode, with `approved: true` and `expect` from the preview.
+
+## Task Queue
+
+With the window running, `queue.add` (`pack_roots`, `stages`), `queue.start` and
+`queue.status` drive the Task Queue; `queue.pause`, `stop`, `retry`, `remove` steer it.
+UEFN and Fab draft steps need `accept_effects`, only on the user's word. A Blender step is
+done only when MeshFlow's report (`<pack>/batch_reports/meshflow/*.json`) is `verified`.
 
 ## Telegram remote
 
