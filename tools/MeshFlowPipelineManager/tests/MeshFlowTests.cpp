@@ -1873,6 +1873,21 @@ private slots:
         writeFile(pack+"/07_Rocks_TEST_REF_01.txt","x");
         QCOMPARE(names(),(QStringList{"07_Rocks_TEST_REF_01.png","07_Rocks_TEST_REF_02.png","Stylized_Rock_Ref.png"}));
         QVERIFY(referenceImages({}).isEmpty());
+        // Source pictures: numbered folders before preparation, !SourceFiles after it.
+        const auto sources=[&pack]{
+            QStringList list;
+            for(const auto& path:sourceImages(pack))list<<QDir(pack).relativeFilePath(path);
+            return list;
+        };
+        QVERIFY(sources().isEmpty());
+        writeFile(pack+"/02_Frame/b.png","b");
+        writeFile(pack+"/notes/skip.png","n");
+        QCOMPARE(sources(),QStringList{"02_Frame/b.png"});
+        for(const auto* name:{"!SourceFiles/10/a.jpg","!SourceFiles/2/slice_10.png","!SourceFiles/2/slice_2.png",
+                              "!SourceFiles/2/deep/c.webp","!SourceFiles/2/mesh.glb","!SourceFiles/top.png"})writeFile(pack+'/'+name,"x");
+        QCOMPARE(sources(),(QStringList{"!SourceFiles/top.png","!SourceFiles/2/slice_2.png","!SourceFiles/2/slice_10.png",
+                                        "!SourceFiles/2/deep/c.webp","!SourceFiles/10/a.jpg"}));
+        QCOMPARE(sourceImages(pack,2).size(),2);
     }
 
     // Phase 1 / Phase 2 state of a pack, from the toolkit's manifests and reports.

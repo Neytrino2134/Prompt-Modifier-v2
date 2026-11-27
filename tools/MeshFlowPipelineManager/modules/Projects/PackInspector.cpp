@@ -1,5 +1,6 @@
 #include "PackInspector.h"
 #include "modules/Marketplace/FabPublisher.h"
+#include <QCollator>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -408,6 +409,35 @@ QStringList referenceImages(const QString& packRoot) {
     QStringList thumbnails;
     for(const auto& file:media.entryInfoList({"01_Thumbnail*"},QDir::Files,QDir::Name))thumbnails<<file.absoluteFilePath();
     return thumbnails;
+}
+
+QStringList sourceImages(const QString& packRoot,int limit) {
+    const QDir root(QDir::cleanPath(QFileInfo(packRoot).absoluteFilePath()));
+    if(packRoot.trimmed().isEmpty() || !root.exists())return {};
+    QCollator order;
+    order.setNumericMode(true);
+    order.setCaseSensitivity(Qt::CaseInsensitive);
+    const auto sorted=[&order](QFileInfoList list) {
+        std::sort(list.begin(),list.end(),[&order](const QFileInfo& a,const QFileInfo& b){return order.compare(a.fileName(),b.fileName())<0;});
+        return list;
+    };
+    const auto folders=[&sorted](const QDir& folder) {return sorted(folder.entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot|QDir::NoSymLinks));};
+    QStringList pending;
+    if(QFileInfo(root.filePath("!SourceFiles")).isDir())pending<<root.filePath("!SourceFiles");
+    else for(const auto& folder:folders(root)) {
+        static const QRegularExpression numbered(QStringLiteral(R"(^\d{2}_)"));
+        if(numbered.match(folder.fileName()).hasMatch() && !folder.isJunction())pending<<folder.absoluteFilePath();
+    }
+    QStringList images;
+    while(!pending.isEmpty() && images.size()<limit) {
+        const QDir folder(pending.takeFirst());
+        for(const auto& file:sorted(folder.entryInfoList({"*.png","*.jpg","*.jpeg","*.webp","*.bmp"},QDir::Files)))
+            if(images.size()<limit)images<<file.absoluteFilePath();
+        // Depth first: a folder's own sub-folders come right after it.
+        int at=0;
+        for(const auto& child:folders(folder))if(!child.isJunction())pending.insert(at++,child.absoluteFilePath());
+    }
+    return images;
 }
 
 QStringList findPacks(const QString& libraryFolder) {

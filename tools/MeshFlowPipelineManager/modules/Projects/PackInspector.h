@@ -40,6 +40,9 @@ bool keepBlenderTiming(const QString& packRoot,QString* error);
 // other root images named "..._Ref", else any root image (a pack not prepared yet), else
 // the Fab thumbnail.
 QStringList referenceImages(const QString& packRoot);
+// Pictures that came with the source meshes: everything below !SourceFiles, or below the
+// numbered source folders of a pack not prepared yet. Folder by folder, numbers in order.
+QStringList sourceImages(const QString& packRoot,int limit=500);
 
 // Pack folders of a library folder: sub-folders with a number in front or pipeline folders.
 QStringList findPacks(const QString& libraryFolder);
