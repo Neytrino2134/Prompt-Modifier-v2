@@ -131,7 +131,11 @@ MeshFlow запускает Blender и ведёт историю задач, о�
    Перед запуском MeshFlow проверяет:
    - папка существует;
    - в ней есть меши;
-   - в ней ещё нет рабочего `.blend`.
+   - рабочий `.blend` ещё не существует или создан кнопкой **Prepare Pack**.
+   **Prepare Pack** перемещает исходные папки и ZIP в `!SourceFiles`, переименовывает
+   референсы и сохраняет стартовую сцену пользователя. Файл `pack.layout.json`
+   связывает исходники с рабочим проектом. В **Phase 2 control** доступны пресет LOD
+   (по умолчанию Standard) и отдельный переключатель LOD Renders.
 3. **Запуск.**
    - Каждый воркер получает новую папку сессии
      `%LOCALAPPDATA%\MeshFlow\MeshFlowPipelineManager\blender\sessions\…`.
@@ -159,7 +163,11 @@ MeshFlow запускает Blender и ведёт историю задач, о�
    - число успешных ассетов;
    - поле `verification: "pending"` для будущего чек-листа качества.
 7. **Инструменты агента.** Все они требуют подтверждения, если меняют файлы.
-   - Пайплайн: `blender.pipeline_start`, `pipeline_status`, `job_status`.
+   - Пайплайн: `blender.prepare_pack`, `blender.pipeline_start`, `blender.pipeline_status`,
+     `blender.job_status`. Для запроса из другого профиля MeshFlow передайте
+     `job_id` и `session_dir` из ответа `blender.pipeline_start`. Добавьте каталог
+     сессии в `granted_roots`. Инструмент возвращает состояние и данные Blender
+     в `last_status`, включая `timings` после завершения.
    - Ассеты: `assets_list`, `assets_rerender`, `assets_relod`, `assets_rebake`, `assets_rename`.
    - Операторы: `operators_list`, `operators_describe`, `operator_run`.
    - Настройки сцены: `settings_describe`, `settings_set`.

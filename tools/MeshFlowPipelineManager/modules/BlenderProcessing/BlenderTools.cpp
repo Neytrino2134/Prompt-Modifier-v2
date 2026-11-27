@@ -249,6 +249,43 @@ ToolResult pipelineStart(const QString& storeDir,const QJsonObject& args,ToolCon
 ToolResult pipelineStatus(const QString& storeDir,const QJsonObject& args) {
     JobStore store(storeDir);
     const QString id=args.value("job_id").toString();
+    const auto directory=args.value("session_dir").toString();
+    if(!directory.isEmpty()) {
+        if(!isValidJobId(id))return ToolResult::failure(QStringLiteral("session_dir requires a valid pipeline job_id"));
+        const QFileInfo sessionDir(directory);
+        if(!sessionDir.isAbsolute() || !sessionDir.isDir())
+            return ToolResult::failure(QStringLiteral("The Blender session directory must be an existing absolute path."));
+        const auto absolute=QDir::cleanPath(sessionDir.absoluteFilePath());
+        const auto statusPath=QDir(absolute).filePath(QStringLiteral("jobs/%1/status.json").arg(id));
+        const auto infoPath=QDir(absolute).filePath(QStringLiteral("session.json"));
+        // The granted directory is the caller's boundary. Read only the two protocol files.
+        if(QFileInfo(statusPath).canonicalFilePath()!=statusPath || QFileInfo(infoPath).canonicalFilePath()!=infoPath)
+            return ToolResult::failure(QStringLiteral("The pipeline status or session file is missing or linked."));
+        const Session session(absolute);
+        const auto info=session.info();
+        const auto status=session.status(id);
+        if(!info || info->value("protocol").toInt()!=Protocol || status.value("protocol").toInt()!=Protocol
+           || status.value("id").toString()!=id || status.value("action").toString()!=QLatin1String("pipeline.start"))
+            return ToolResult::failure(QStringLiteral("The directory does not contain the requested Blender pipeline job."));
+        const auto pid=info->value("pid").toInteger();
+        const auto observation=observe(*info,true,status,processAlive(pid),nowUnix());
+        JobRecord record;
+        record.jobId=id;
+        record.sessionDir=absolute;
+        record.pid=pid;
+        record.sourceDir=status.value("source_dir").toString();
+        record.assetName=status.value("asset_name").toString();
+        record.blendPath=status.value("blend").toString(info->value("blend").toString());
+        record.options=status.value("options").toObject();
+        record.lastStatus=status;
+        record.state=observation.state;
+        record.error=status.value("error").toString();
+        auto data=record.toJson();
+        data.insert("message",observation.message);
+        data.insert("stalled",observation.stalled);
+        data.insert("heartbeat_age",observation.heartbeatAge);
+        return ToolResult::success(data);
+    }
     auto record=id.isEmpty()?store.active():store.job(id);
     if(!record)return ToolResult::failure(id.isEmpty()?QStringLiteral("No Blender pipeline has been started yet."):QStringLiteral("Unknown job %1").arg(id));
     Observation observation;
@@ -349,8 +386,10 @@ void registerTools(ToolRegistry& registry,const QString& storeDir) {
         d.id="blender.pipeline_status";
         d.module="blender";
         d.title="Blender Pipeline Status";
-        d.description="State, progress, reports and errors of the current (or given) Blender pipeline job.";
-        d.inputSchema=schema({{"job_id",stringProperty("Optional job id; default: the current pipeline")}});
+        d.description="State, progress, reports and errors of a Blender pipeline job. Supply its session directory when using a different MeshFlow profile.";
+        d.inputSchema=schema({{"job_id",stringProperty("Optional job id; default: the current pipeline")},
+                              {"session_dir",stringProperty("Optional absolute bridge session directory from pipeline_start; requires job_id")}});
+        d.pathArguments={"session_dir"};
         registry.registerTool(d,[storeDir](const QJsonObject& a,ToolContext&){return pipelineStatus(storeDir,a);});
     }
     {

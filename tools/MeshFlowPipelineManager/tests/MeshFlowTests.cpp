@@ -1240,6 +1240,24 @@ private slots:
         QVERIFY(!noWorker.ok);
         QVERIFY(noWorker.error.contains("No Blender worker"));
         QVERIFY(!blenderDispatcher.invokeSync("blender.pipeline_status",{},Caller::Ui).ok);
+        const QString id=Blender::newJobId();
+        const QDir session(temp.path()+"/portable-session");
+        QVERIFY(QDir().mkpath(session.filePath("jobs/"+id)));
+        const auto write=[&session](const QString& name,const QJsonObject& object) {
+            QFile file(session.filePath(name));
+            return file.open(QIODevice::WriteOnly) && file.write(QJsonDocument(object).toJson())>0;
+        };
+        QVERIFY(write("session.json",{{"protocol",1},{"pid",0},{"updated_at",Blender::nowUnix()}}));
+        QVERIFY(write("jobs/"+id+"/status.json",{{"protocol",1},{"id",id},{"action","pipeline.start"},
+            {"state","completed"},{"timings",QJsonObject{{"total_seconds",553.024}}}}));
+        const QJsonObject args{{"job_id",id},{"session_dir",session.absolutePath()}};
+        const auto portable=blenderDispatcher.invokeSync("blender.pipeline_status",args,Caller::Agent);
+        QVERIFY2(portable.ok,qPrintable(portable.error));
+        QCOMPARE(portable.data.value("state").toString(),QStringLiteral("completed"));
+        const auto status=portable.data.value("last_status").toObject();
+        QCOMPARE(status.value("timings").toObject().value("total_seconds").toDouble(),553.024);
+        QVERIFY(!blenderDispatcher.invokeSync("blender.pipeline_status",
+            {{"job_id",id},{"session_dir",temp.path()+"/../outside"}},Caller::Agent).ok);
     }
     void activityTracker() {
         QTemporaryDir temp;
