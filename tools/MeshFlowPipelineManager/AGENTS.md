@@ -109,7 +109,8 @@ do not start Blender, Unreal or Fab jobs of your own.
 
 ## Telegram remote
 
-The bot lives in `modules/Remote` and is read only. Never read, print or pass the bot token;
+The bot lives in `modules/Remote`. Control of the task queue from the chat is the owner's
+setting: never enable it yourself. Never read, print or pass the bot token;
 do not start the bot, send messages or widen what notifications contain without the owner's
 request. Control commands follow the stages and rules of [docs/Remote_Plan.md](docs/Remote_Plan.md).
 The old standalone MeshFlow Remote must not run beside it.

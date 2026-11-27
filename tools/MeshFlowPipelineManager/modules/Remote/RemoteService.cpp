@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSettings>
@@ -20,6 +21,11 @@ namespace {
 constexpr int kOutboxLimit=100;
 constexpr int kMaxAttempts=8;
 constexpr qint64 kExpirySeconds=24*3600; // an old "task finished" helps nobody
+constexpr int kConfirmSeconds=60;
+QString bar(double progress) {
+    const int filled=qBound(0,int(progress*10+0.5),10);
+    return QString(filled,QChar(0x2593))+QString(10-filled,QChar(0x2591));
+}
 #ifdef Q_OS_WIN
 constexpr wchar_t kTarget[]=L"MeshFlowRemote/TelegramBot";
 #endif
@@ -29,7 +35,8 @@ QString shortTime(const QDateTime& time) {return time.toString(QStringLiteral("d
 
 QJsonObject Settings::toJson() const {
     return {{"enabled",enabled},{"user_id",QString::number(userId)},{"chat_id",QString::number(chatId)},{"notify_success",notifySuccess},
-            {"notify_failure",notifyFailure},{"notify_queue",notifyQueue},{"details",details}};
+            {"notify_failure",notifyFailure},{"notify_queue",notifyQueue},{"details",details},{"live_progress",liveProgress},
+            {"live_interval",liveInterval},{"control",control}};
 }
 Settings Settings::fromJson(const QJsonObject& json) {
     Settings s;
@@ -40,6 +47,9 @@ Settings Settings::fromJson(const QJsonObject& json) {
     s.notifyFailure=json.value("notify_failure").toBool(true);
     s.notifyQueue=json.value("notify_queue").toBool(true);
     s.details=json.value("details").toBool(false);
+    s.liveProgress=json.value("live_progress").toBool(true);
+    s.liveInterval=qBound(10,json.value("live_interval").toInt(20),600);
+    s.control=json.value("control").toBool(false);
     return s;
 }
 
@@ -75,7 +85,8 @@ RemoteService::RemoteService(ActivityTracker& tracker,Queue::TaskQueue* queue,QS
     :QObject(parent),m_tracker(tracker),m_queue(queue),m_directory(std::move(directory)),m_tokens(std::move(tokens)),m_bot(nullptr,std::move(testEndpoint)) {
     load();
     m_hasToken=m_tokens.load && !m_tokens.load().isEmpty();
-    m_bot.setHandler([this](const QString& command){return answer(command);});
+    m_bot.setHandler([this](const QString& command){return respond(command);});
+    m_bot.setButtonHandler([this](const QString& data){return press(data);});
     connect(&m_bot,&TelegramBot::stateChanged,this,[this]{
         // The journal keeps changes of the connection, not every poll.
         if(m_bot.statusText()!=m_lastState) {m_lastState=m_bot.statusText();record("state",m_lastState);}
@@ -116,6 +127,9 @@ RemoteService::RemoteService(ActivityTracker& tracker,Queue::TaskQueue* queue,QS
     m_flush.setInterval(5000);
     connect(&m_flush,&QTimer::timeout,this,&RemoteService::flush);
     m_flush.start();
+    m_live.setInterval(1000);
+    connect(&m_live,&QTimer::timeout,this,&RemoteService::updateLive);
+    m_live.start();
 }
 RemoteService::~RemoteService() {m_bot.disconnect(this);m_bot.stop();}
 
@@ -132,7 +146,11 @@ bool RemoteService::apply(const Settings& settings,const QString& newToken,QStri
     }
     const bool identityChanged=!newToken.isEmpty() || settings.userId!=m_settings.userId || settings.chatId!=m_settings.chatId;
     m_settings=settings;
+    m_settings.liveInterval=qBound(10,settings.liveInterval,600);
     if(!settings.enabled)m_outbox.clear();
+    // Buttons already in the chat stop working when control is switched off.
+    if(!settings.control || identityChanged)m_confirmations.clear();
+    if(!settings.liveProgress)m_bot.endLive(QStringLiteral("Live progress was switched off."));
     save();
     if(m_bot.isRunning() && (identityChanged || !settings.enabled))m_bot.stop();
     emit changed();
@@ -225,6 +243,149 @@ void RemoteService::flush() {
     }
 }
 
+QString RemoteService::liveText() const {
+    QStringList lines;
+    for(const auto& task:m_tracker.running()) {
+        if(task.durationMs<m_liveThresholdMs)continue;
+        lines<<QStringLiteral("▶ %1").arg(task.title);
+        lines<<(task.progress>=0?QStringLiteral("%1 %2 % · %3").arg(bar(task.progress)).arg(int(task.progress*100)).arg(duration(task.durationMs))
+                                :QStringLiteral("working · %1").arg(duration(task.durationMs)));
+        if(m_settings.details && !task.detail.isEmpty())lines<<withoutPaths(task.detail).left(120);
+    }
+    if(m_queue && m_queue->isRunning()) {
+        const int active=m_queue->activeItem();
+        if(active>=0) {
+            const auto& item=m_queue->items().at(active);
+            if(const auto* step=item.current())
+                lines<<QStringLiteral("Queue: pack %1 of %2 · %3%4").arg(active+1).arg(m_queue->items().size()).arg(Projects::stageTitle(step->stage),
+                    m_settings.details?QStringLiteral(" · ")+QFileInfo(item.packRoot).fileName():QString());
+        }
+    }
+    if(lines.isEmpty())return {};
+    lines.prepend(QStringLiteral("⏳ MeshFlow is working · %1").arg(QTime::currentTime().toString(QStringLiteral("HH:mm:ss"))));
+    return lines.join('\n');
+}
+
+// One message follows the work instead of a stream of them.
+void RemoteService::updateLive() {
+    if(!m_settings.enabled || !m_settings.liveProgress || m_bot.state()!=TelegramBot::State::Online)return;
+    const QString text=liveText();
+    if(text.isEmpty()) {
+        const bool working=!m_tracker.running().isEmpty() || (m_queue && m_queue->isRunning());
+        if(!working && m_bot.hasLive()) {
+            m_bot.endLive(QStringLiteral("✔ MeshFlow: work finished · %1").arg(QTime::currentTime().toString(QStringLiteral("HH:mm"))));
+            m_liveSince.invalidate();
+        }
+        return;
+    }
+    const int interval=m_liveIntervalMs>0?m_liveIntervalMs:m_settings.liveInterval*1000;
+    if(m_liveSince.isValid() && m_liveSince.elapsed()<interval)return;
+    m_liveSince.start();
+    m_bot.updateLive(text);
+}
+
+Reply RemoteService::controlMenu() const {
+    if(!m_settings.control)return {QStringLiteral("Control from Telegram is switched off. Enable it in MeshFlow → Telegram Bot."),{}};
+    QStringList lines{answer(QStringLiteral("/queue")),QString(),
+                      QStringLiteral("/pause — stop after the current step\n/resume — start the queue\n/stop — cancel the current step\n"
+                                     "/retry N — retry pack N\nEach asks for confirmation.")};
+    return {lines.join('\n'),{}};
+}
+
+QString RemoteService::refusal(const QString& action,int item) const {
+    if(!m_settings.control)return QStringLiteral("Control from Telegram is switched off. Enable it in MeshFlow → Telegram Bot.");
+    if(!m_queue)return QStringLiteral("The task queue is not available.");
+    if(action=="pause" || action=="stop")
+        return m_queue->isRunning()?QString():QStringLiteral("The queue is not running.");
+    if(action=="resume") {
+        if(m_queue->isRunning())return QStringLiteral("The queue is already running.");
+        bool pending=false;
+        for(const auto& entry:m_queue->items())pending=pending || (entry.current() && entry.current()->status==Queue::StepStatus::Pending);
+        if(!pending)return QStringLiteral("Nothing is waiting to run. Use /retry N for a waiting or failed pack.");
+        if(m_queue->writesToFab())return QStringLiteral("The queue holds Fab draft steps. Start it on the computer.");
+        return {};
+    }
+    if(action=="retry") {
+        if(item<0 || item>=m_queue->items().size())return QStringLiteral("No such pack. Send /queue and use its number: /retry 2");
+        if(item==m_queue->activeItem())return QStringLiteral("That pack is being processed.");
+        const auto& entry=m_queue->items().at(item);
+        const auto* step=entry.current();
+        if(!step || step->status==Queue::StepStatus::Pending)return QStringLiteral("That pack has nothing to retry.");
+        // A retried pack could be picked up at once and write to Fab.
+        for(const auto& s:entry.steps)
+            if(s.stage==QLatin1String("draft") && s.status!=Queue::StepStatus::Done)
+                return QStringLiteral("That pack has a Fab draft step. Retry it on the computer.");
+        return {};
+    }
+    return QStringLiteral("Unknown action.");
+}
+
+Reply RemoteService::confirm(const QString& action,int item) {
+    if(const auto problem=refusal(action,item);!problem.isEmpty())return {problem,{}};
+    const auto now=QDateTime::currentDateTime();
+    for(auto it=m_confirmations.begin();it!=m_confirmations.end();)it=it->expires<now?m_confirmations.erase(it):std::next(it);
+    const QString code=QString::number(QRandomGenerator::system()->generate64(),16);
+    const QString pack=action=="retry"?m_queue->items().at(item).packRoot:QString();
+    m_confirmations.insert(code,{action,item,pack,now.addSecs(kConfirmSeconds)});
+    QString question;
+    if(action=="pause")question=QStringLiteral("Pause the queue after the current step?");
+    else if(action=="stop")question=QStringLiteral("Cancel the current step and stop the queue?");
+    else if(action=="retry")question=QStringLiteral("Retry pack %1 (%2)?%3").arg(item+1).arg(QFileInfo(pack).fileName(),
+        m_queue->isRunning()?QStringLiteral("\nThe queue is running and will pick it up."):QStringLiteral("\nThen send /resume."));
+    else {
+        QStringList effects;
+        int prepare=0,uefn=0;
+        for(const auto& entry:m_queue->items())for(const auto& step:entry.steps) {
+            if(step.status!=Queue::StepStatus::Pending)continue;
+            prepare+=step.stage==QLatin1String("prepare");
+            uefn+=step.stage==QLatin1String("uefn");
+        }
+        if(prepare)effects<<QStringLiteral("Prepare may move source folders of %1 fresh pack(s).").arg(prepare);
+        if(uefn)effects<<QStringLiteral("UEFN export clears the temporary hub (%1 pack(s)).").arg(uefn);
+        question=QStringLiteral("Start the task queue?");
+        if(!effects.isEmpty())question+='\n'+effects.join('\n');
+    }
+    // inline_keyboard is an array of rows; append keeps the row nested.
+    QJsonArray rows;
+    rows.append(QJsonArray{inlineButton(QStringLiteral("✅ Confirm"),"ok:"+code),inlineButton(QStringLiteral("Cancel"),"no:"+code)});
+    return {question+QStringLiteral("\n\nThe buttons work for %1 s.").arg(kConfirmSeconds),rows};
+}
+
+Reply RemoteService::respond(const QString& command) {
+    const QString c=command.toLower();
+    if(c=="/control" || c=="control")return controlMenu();
+    if(c=="/pause")return confirm("pause",-1);
+    if(c=="/resume")return confirm("resume",-1);
+    if(c=="/stop")return confirm("stop",-1);
+    if(c.startsWith("/retry")) {
+        bool ok=false;
+        const int number=c.mid(6).remove('_').trimmed().toInt(&ok);
+        return confirm("retry",ok?number-1:-1);
+    }
+    return {answer(command),{}};
+}
+
+Reply RemoteService::press(const QString& data) {
+    const bool yes=data.startsWith(QLatin1String("ok:"));
+    const QString code=data.mid(3);
+    // A button works once: whatever happens, its code is gone.
+    if(!m_confirmations.contains(code))return {QStringLiteral("This button has expired. Send the command again."),{}};
+    const auto request=m_confirmations.take(code);
+    if(!yes)return {QStringLiteral("Cancelled. Nothing changed."),{}};
+    QString result;
+    if(request.expires<QDateTime::currentDateTime())result=QStringLiteral("The confirmation expired. Send the command again.");
+    else if(const auto problem=refusal(request.action,request.item);!problem.isEmpty())result=problem; // the state may have changed
+    else if(request.action=="retry" && m_queue->items().at(request.item).packRoot!=request.pack)result=QStringLiteral("The queue changed. Send /queue again.");
+    else if(request.action=="pause") {m_queue->pause();result=QStringLiteral("The queue pauses after the current step.");}
+    else if(request.action=="stop") {m_queue->stop();result=QStringLiteral("Stop requested.");}
+    else if(request.action=="resume") {m_queue->start();result=QStringLiteral("The queue started.");}
+    else {m_queue->retry(request.item);result=QStringLiteral("Pack %1 is pending again.").arg(request.item+1);}
+    record("action",request.action+(request.action=="retry"?QStringLiteral(" %1").arg(request.item+1):QString()),result);
+    save();
+    emit changed();
+    return {result,{}};
+}
+
 void RemoteService::setCurrentPack(const QString& root) {m_pack=root.isEmpty()?QString():QFileInfo(root).fileName();}
 
 QString RemoteService::withoutPaths(const QString& text) {
@@ -250,8 +411,8 @@ QString RemoteService::notificationText(const ActivityEntry& entry,const QString
 QString RemoteService::answer(const QString& command) const {
     const QString c=command.toLower();
     if(c=="/start" || c=="/help" || c=="help")
-        return QStringLiteral("MeshFlow Pipeline Manager\n\n/status — running tasks\n/queue — task queue\n/packs — asset packs\n"
-                              "/stats — production statistics\n/ping — is MeshFlow alive\n\nRead only: nothing can be started or changed from here yet.");
+        return QStringLiteral("MeshFlow Pipeline Manager\n\n/status — running tasks\n/queue — task queue\n/packs — asset packs\n/pack N — one pack\n"
+                              "/stats — production statistics\n/control — manage the task queue\n/ping — is MeshFlow alive");
     if(c=="/ping")return QStringLiteral("Pong — MeshFlow is online.");
     if(c=="/status" || c=="status") {
         const auto running=m_tracker.running();
@@ -282,7 +443,7 @@ QString RemoteService::answer(const QString& command) const {
         }
         return lines.join('\n');
     }
-    if(c=="/packs" || c=="packs") {
+    if(c=="/packs" || c=="packs") { // before /pack N below
         const auto packs=Projects::ProjectStore().packs();
         if(packs.isEmpty())return QStringLiteral("No packs scanned yet. Open Project Status in MeshFlow.");
         QStringList lines{QStringLiteral("Asset packs:")};
@@ -292,6 +453,32 @@ QString RemoteService::answer(const QString& command) const {
             lines<<QStringLiteral("• %1 — %2, %3 assets").arg(pack.value("pack").toString(),
                 Projects::publicationTitle(pack.value("publication").toObject().value("status").toString())).arg(pack.value("assets").toInt());
             if(lines.size()>40) {lines<<QStringLiteral("…");break;}
+        }
+        return lines.join('\n');
+    }
+    if(c.startsWith("/pack")) {
+        QList<QJsonObject> packs;
+        for(const auto& value:Projects::ProjectStore().packs())
+            if(!value.toObject().value("missing").toBool())packs<<value.toObject();
+        bool ok=false;
+        const int number=c.mid(5).remove('_').trimmed().toInt(&ok);
+        if(!ok || number<1 || number>packs.size()) {
+            QStringList lines{QStringLiteral("Send /pack N:")};
+            for(int i=0;i<packs.size() && i<40;++i)lines<<QStringLiteral("%1. %2").arg(i+1).arg(packs.at(i).value("pack").toString());
+            return lines.join('\n');
+        }
+        const auto pack=packs.at(number-1);
+        const auto publication=pack.value("publication").toObject();
+        QStringList lines{pack.value("pack").toString(),
+            QStringLiteral("%1 · %2 unique assets").arg(Projects::publicationTitle(publication.value("status").toString())).arg(pack.value("assets").toInt()),
+            QStringLiteral("Machine time: %1").arg(Projects::durationText(pack.value("machine_seconds").toDouble())),QString()};
+        const auto stages=pack.value("stages").toObject();
+        for(const auto& id:Projects::stageIds()) {
+            const auto stage=stages.value(id).toObject();
+            const QString state=stage.value("state").toString();
+            const auto seconds=stage.value("seconds");
+            lines<<QStringLiteral("%1 %2%3").arg(state=="done"?QStringLiteral("✓"):state=="partial"?QStringLiteral("◐"):QStringLiteral("–"),Projects::stageTitle(id),
+                                                 seconds.isDouble()?QStringLiteral(" · ")+Projects::durationText(seconds.toDouble()):QString());
         }
         return lines.join('\n');
     }
@@ -306,7 +493,7 @@ QString RemoteService::answer(const QString& command) const {
         }
         return lines.join('\n');
     }
-    return QStringLiteral("Unknown command. Send /help. Control commands are not available yet.");
+    return QStringLiteral("Unknown command. Send /help.");
 }
 
 void RemoteService::record(const QString& kind,const QString& text,const QString& status) {

@@ -2,6 +2,8 @@
 #include "TelegramBot.h"
 #include "core/ActivityTracker.h"
 #include <QDateTime>
+#include <QElapsedTimer>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
@@ -21,6 +23,9 @@ struct Settings {
     // Off: only the task type, result and duration leave the computer. On: also pack names
     // and the first line of errors, with file paths removed.
     bool details=false;
+    bool liveProgress=true;       // one edited message while something runs
+    int liveInterval=20;          // seconds between edits, 10..600
+    bool control=false;           // pause, resume, stop and retry the task queue from the chat
     QJsonObject toJson() const;
     static Settings fromJson(const QJsonObject& json);
 };
@@ -79,8 +84,16 @@ public:
     // Task title, result and duration; details adds pack and error without file paths.
     static QString notificationText(const ActivityEntry& entry,const QString& pack,bool details);
     static QString withoutPaths(const QString& text);
-    // The answer to a command (exposed for tests).
+    // The answer to a read-only command (exposed for tests).
     QString answer(const QString& command) const;
+    // Any command: control commands answer with a confirmation button.
+    Reply respond(const QString& command);
+    // A pressed confirmation button ("ok:<code>" or "no:<code>").
+    Reply press(const QString& data);
+    // Text of the live progress message; empty when there is nothing long enough to show.
+    QString liveText() const;
+    // How old a task must be to appear, and the pause between edits (tests shorten both).
+    void setLiveTiming(int thresholdMs,int intervalMs) {m_liveThresholdMs=thresholdMs;m_liveIntervalMs=intervalMs;}
     // Pack name used by the next notifications when details are on.
     void setCurrentPack(const QString& root);
     void notify(const QString& text);
@@ -90,6 +103,12 @@ signals:
     void connectionChecked(bool ok,const QString& message);
 private:
     BotConfig config(const QString& typedToken={}) const;
+    void updateLive();
+    Reply controlMenu() const;
+    // Why the action cannot run now; empty when it can.
+    QString refusal(const QString& action,int item) const;
+    Reply confirm(const QString& action,int item);
+    struct Confirmation {QString action;int item=-1;QString pack;QDateTime expires;};
     void record(const QString& kind,const QString& text,const QString& status={});
     void flush();
     void load();
@@ -104,7 +123,11 @@ private:
     Settings m_settings;
     QList<Activity> m_journal;
     QList<Pending> m_outbox;
-    QTimer m_flush;
+    QTimer m_flush,m_live;
+    QHash<QString,Confirmation> m_confirmations;
+    QElapsedTimer m_liveSince;
+    int m_liveThresholdMs=15000;
+    int m_liveIntervalMs=0;       // 0: the interval of the settings
     qint64 m_offset=0;
     QString m_pack,m_lastState;
     quint64 m_next=1;

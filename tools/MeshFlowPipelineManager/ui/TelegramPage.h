@@ -5,6 +5,7 @@ class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
+class QSpinBox;
 
 namespace MeshFlow::Remote {class RemoteService;}
 
@@ -32,6 +33,9 @@ private:
     QCheckBox* m_failure=nullptr;
     QCheckBox* m_queue=nullptr;
     QCheckBox* m_details=nullptr;
+    QCheckBox* m_live=nullptr;
+    QSpinBox* m_interval=nullptr;
+    QCheckBox* m_control=nullptr;
     QPushButton* m_start=nullptr;
     QPushButton* m_stop=nullptr;
     QPushButton* m_test=nullptr;

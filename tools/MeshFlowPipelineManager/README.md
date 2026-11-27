@@ -56,7 +56,8 @@ ZIP пишет **minizip-ng 4.2.2** поверх **zlib-ng 2.3.3**. Обе би�
 ## Telegram (MeshFlow Remote)
 
 Раздел **Remote**: вкладки **Telegram Bot** (подключение, доступ, уведомления) и **Bot Activity**
-(команды, ответы, отправки). Бот работает внутри Manager, пока он запущен; команды только
+(команды, ответы, отправки). Бот работает внутри Manager, пока он запущен, ведёт одно сообщение с
+прогрессом и, если разрешить, управляет очередью задач с подтверждением кнопками; остальные команды
 читают состояние. Токен хранится в Windows Credential Manager, настройки и журнал — в
 `%LOCALAPPDATA%\MeshFlow\MeshFlowPipelineManager\telegram.json`. План развития:
 [docs/Remote_Plan.md](docs/Remote_Plan.md).

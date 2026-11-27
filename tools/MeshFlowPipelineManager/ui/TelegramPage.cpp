@@ -11,6 +11,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpressionValidator>
+#include <QSpinBox>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -92,12 +93,38 @@ TelegramPage::TelegramPage(Remote::RemoteService& service,QWidget* parent):QWidg
     }
     notifyLayout->addWidget(makeMutedLabel("Reported tasks are the same as for the desktop popups: changes to files or listings, tasks over 10 seconds and the "
                                            "Blender pipeline. Without the last option only the task type, result and duration are sent.",notify));
+    auto* liveRow=new QHBoxLayout;
+    m_live=new QCheckBox("Live progress: one silent message, updated while something runs",notify);
+    m_interval=new QSpinBox(notify);
+    m_interval->setRange(10,600);
+    m_interval->setSuffix(" s");
+    m_interval->setToolTip("Pause between updates of the live message");
+    liveRow->addWidget(m_live);
+    liveRow->addWidget(m_interval);
+    liveRow->addStretch(1);
+    notifyLayout->addLayout(liveRow);
+    connect(m_live,&QCheckBox::clicked,this,[this]{save();});
+    connect(m_interval,&QSpinBox::editingFinished,this,[this]{save();});
     column->addWidget(notify);
+
+    auto* control=new QGroupBox("Control",body);
+    auto* controlLayout=new QVBoxLayout(control);
+    m_control=new QCheckBox("Allow control of the task queue from Telegram",control);
+    controlLayout->addWidget(m_control);
+    controlLayout->addWidget(makeMutedLabel("Pause, resume, stop and retry, each confirmed with a one-time button in the chat. Queues with Fab draft steps "
+                                            "can only be started on the computer; nothing is ever submitted for review.",control));
+    connect(m_control,&QCheckBox::clicked,this,[this](bool on){
+        if(on && QMessageBox::question(this,"Telegram Bot","Let the authorized Telegram user start and stop the task queue on this computer?")!=QMessageBox::Yes)
+            m_control->setChecked(false);
+        save();
+    });
+    column->addWidget(control);
 
     auto* commands=new QGroupBox("Commands",body);
     auto* commandLayout=new QVBoxLayout(commands);
-    commandLayout->addWidget(makeMutedLabel("/status  running tasks      /queue  task queue      /packs  asset packs\n"
-                                            "/stats  statistics      /ping      /help\n\nRead only in this version: nothing can be started or changed from Telegram.",commands));
+    commandLayout->addWidget(makeMutedLabel("/status  running tasks      /queue  task queue      /packs  asset packs      /pack N  one pack\n"
+                                            "/stats  statistics      /ping      /help\n\n"
+                                            "With control allowed: /control      /pause      /resume      /stop      /retry N",commands));
     column->addWidget(commands);
     column->addStretch(1);
     layout->addWidget(body,1);
@@ -148,6 +175,9 @@ void TelegramPage::loadFields() {
     m_failure->setChecked(s.notifyFailure);
     m_queue->setChecked(s.notifyQueue);
     m_details->setChecked(s.details);
+    m_live->setChecked(s.liveProgress);
+    m_interval->setValue(s.liveInterval);
+    m_control->setChecked(s.control);
     refresh();
 }
 
@@ -159,6 +189,9 @@ bool TelegramPage::save(bool showError) {
     s.notifyFailure=m_failure->isChecked();
     s.notifyQueue=m_queue->isChecked();
     s.details=m_details->isChecked();
+    s.liveProgress=m_live->isChecked();
+    s.liveInterval=m_interval->value();
+    s.control=m_control->isChecked();
     QString error;
     if(!m_service.apply(s,m_token->text().trimmed(),&error)) {
         if(showError)QMessageBox::warning(this,"Telegram Bot",error);

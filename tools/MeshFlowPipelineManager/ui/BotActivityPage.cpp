@@ -16,7 +16,7 @@
 namespace MeshFlow::Ui {
 namespace {
 QString kindTitle(const QString& kind) {
-    static const QHash<QString,QString> titles={{"command","Command"},{"reply","Reply"},{"notification","Notification"},{"state","Connection"},{"rejected","Rejected"}};
+    static const QHash<QString,QString> titles={{"command","Command"},{"reply","Reply"},{"notification","Notification"},{"state","Connection"},{"rejected","Rejected"},{"action","Control"}};
     return titles.value(kind,kind);
 }
 }
@@ -53,7 +53,7 @@ BotActivityPage::BotActivityPage(Remote::RemoteService& service,QWidget* parent)
     auto* controls=new QHBoxLayout;
     m_filter=new QComboBox(box);
     m_filter->addItem("Everything","");
-    for(const auto* kind:{"command","reply","notification","state","rejected"})m_filter->addItem(kindTitle(kind),QString::fromLatin1(kind));
+    for(const auto* kind:{"command","reply","action","notification","state","rejected"})m_filter->addItem(kindTitle(kind),QString::fromLatin1(kind));
     controls->addWidget(m_filter);
     controls->addStretch(1);
     auto* clear=new QPushButton("Clear",box);

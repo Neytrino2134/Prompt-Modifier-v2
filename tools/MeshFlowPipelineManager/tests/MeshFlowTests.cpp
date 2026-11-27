@@ -1492,6 +1492,9 @@ private slots:
         QCOMPARE(TelegramBot::authorizedText(update(1,42,42,"/status extra"),config,"bot"),QStringLiteral("/status"));
         QCOMPARE(TelegramBot::authorizedText(update(1,42,42,"/status@bot"),config,"bot"),QStringLiteral("/status"));
         QVERIFY(TelegramBot::authorizedText(update(1,42,42,"/status@other"),config,"bot").isEmpty());
+        QCOMPARE(TelegramBot::authorizedText(update(1,42,42,"/retry  2"),config,"bot"),QStringLiteral("/retry 2"));
+        QCOMPARE(TelegramBot::authorizedText(update(1,42,42,"/pack@bot 3"),config,"bot"),QStringLiteral("/pack 3"));
+        QCOMPARE(TelegramBot::authorizedText(update(1,42,42,"/retry all"),config,"bot"),QStringLiteral("/retry"));
         QVERIFY(TelegramBot::authorizedText(update(1,7,42,"/status"),config,"bot").isEmpty());
         QVERIFY(TelegramBot::authorizedText(update(1,42,7,"/status"),config,"bot").isEmpty());
         // Paths never leave the computer; details are opt-in.
@@ -1526,10 +1529,11 @@ private slots:
                     buffer->clear();
                     QJsonObject reply{{"ok",true}};
                     QByteArray status="200 OK";
-                    if(line.contains("getMe"))reply.insert("result",QJsonObject{{"username","bot"}});
+                    if(line.contains("answerCallbackQuery"))reply.insert("result",true);
+                    else if(line.contains("getMe"))reply.insert("result",QJsonObject{{"username","bot"}});
                     else if(line.contains("getUpdates")) {
                         QJsonArray updates;
-                        if(polls++==0)updates={update(10,7,7,"/status"),update(11,42,42,"/ping")};
+                        if(polls++==0)updates={update(10,7,7,"/status"),update(11,42,42,"/ping"),QJsonObject{{"update_id",12},{"callback_query",QJsonObject{{"id","q"},{"from",QJsonObject{{"id",42}}},{"data","ok:gone"},{"message",QJsonObject{{"message_id",5},{"chat",QJsonObject{{"id",42}}}}}}}}};
                         else if(polls>2)return; // later polls stay open like a real long poll
                         reply.insert("result",updates);
                     } else {
@@ -1573,8 +1577,9 @@ private slots:
             QTRY_COMPARE_WITH_TIMEOUT(sentTexts.count("NOTE one"),2,20000); // retried after 429
             QTRY_COMPARE_WITH_TIMEOUT(service.pending(),0,10000);
             QVERIFY(service.deliveredCount()>=2);
+            QTRY_VERIFY_WITH_TIMEOUT(sentTexts.join('|').contains("expired"),10000); // the button was answered
             QVERIFY(service.answer("/help").contains("/queue"));
-            QVERIFY(service.answer("/run").contains("not available"));
+            QVERIFY(service.answer("/run").contains("Unknown command"));
         }
         QFile file(temp.path()+"/telegram.json");
         QVERIFY(file.open(QIODevice::ReadOnly));
@@ -1585,6 +1590,83 @@ private slots:
         QCOMPARE(again.commandCount(),1);
         again.forgetToken();
         QVERIFY(stored.isEmpty() && !again.settings().enabled);
+    }
+    // Queue control from the chat: off by default, confirmed once, refused when unsafe.
+    void telegramControlAndProgress() {
+        using namespace MeshFlow::Remote;
+        const QString token="123456:abcdefghijklmnopqrstuvwxyz_ABC";
+        BotConfig config{token,42,42};
+        const QJsonObject press{{"callback_query",QJsonObject{{"id","q"},{"from",QJsonObject{{"id",42}}},{"data","ok:abc"},
+                                  {"message",QJsonObject{{"message_id",5},{"chat",QJsonObject{{"id",42}}}}}}}};
+        QCOMPARE(TelegramBot::authorizedButton(press,config),QStringLiteral("ok:abc"));
+        QVERIFY(TelegramBot::authorizedButton(press,BotConfig{token,7,42}).isEmpty());
+        QVERIFY(TelegramBot::authorizedButton(press,BotConfig{token,42,7}).isEmpty());
+
+        QTemporaryDir temp;
+        const QString first=temp.path()+"/01_First",second=temp.path()+"/02_Second";
+        QDir().mkpath(first);QDir().mkpath(second);
+        ToolRegistry tools;
+        std::atomic_bool release{false};
+        ToolDescriptor d;d.id="unreal.run_ue";d.module="test";d.title="Slow Export";d.writesFiles=true;
+        tools.registerTool(d,[&release](const QJsonObject&,ToolContext& context){
+            context.progress({0.4,"working",0,0,0,0});
+            while(!release.load() && !context.isCancelled())QThread::msleep(20);
+            return context.isCancelled()?ToolResult::cancel():ToolResult::failure("broken");
+        });
+        PathPolicy paths;
+        ToolDispatcher dispatcher(tools,paths);
+        ActivityTracker tracker(dispatcher);
+        Queue::TaskQueue queue(dispatcher);
+        QString stored=token;
+        const TokenStore tokens{[&]{return stored;},[](const QString&){return true;},[]{return true;}};
+        RemoteService service(tracker,&queue,{},tokens);
+        const auto button=[](const Reply& reply,int index){return reply.buttons.at(0).toArray().at(index).toObject().value("callback_data").toString();};
+
+        queue.add({first},{"unreal"});
+        QVERIFY(service.respond("/resume").text.contains("switched off"));   // off by default
+        QVERIFY(service.respond("/resume").buttons.isEmpty());
+        auto settings=service.settings();
+        settings.control=true;settings.userId=42;settings.chatId=42;
+        QString error;
+        QVERIFY(service.apply(settings,{},&error));
+        QVERIFY(service.respond("/pause").text.contains("not running"));
+        QVERIFY(service.respond("/retry 9").text.contains("No such pack"));
+        // Cancel, then the same button is dead.
+        auto reply=service.respond("/resume");
+        QCOMPARE(reply.buttons.size(),1);
+        QVERIFY(service.press(button(reply,1)).text.contains("Nothing changed"));
+        QVERIFY(service.press(button(reply,0)).text.contains("expired"));
+        QVERIFY(!queue.isRunning());
+        // A queue that would write to Fab is not started from the chat.
+        queue.add({second},{"draft"});
+        QVERIFY(service.respond("/resume").text.contains("on the computer"));
+        queue.remove(1);
+        reply=service.respond("/resume");
+        QVERIFY(service.press(button(reply,0)).text.contains("started"));
+        QVERIFY(queue.isRunning());
+        QVERIFY(service.press(button(reply,0)).text.contains("expired")); // once only
+        // Live progress shows the running task, without the pack name unless allowed.
+        service.setLiveTiming(0,1);
+        QTRY_VERIFY_WITH_TIMEOUT(service.liveText().contains("40 %"),5000);
+        QVERIFY(service.liveText().contains("Slow Export") && service.liveText().contains("pack 1 of 1"));
+        QVERIFY(!service.liveText().contains("01_First"));
+        reply=service.respond("/stop");
+        const auto stale=service.respond("/pause");
+        QVERIFY(service.press(button(reply,0)).text.contains("Stop requested"));
+        QTRY_VERIFY_WITH_TIMEOUT(!queue.isRunning(),5000);
+        QVERIFY(service.press(button(stale,0)).text.contains("not running")); // the state is checked again
+        QVERIFY(service.liveText().isEmpty());
+        reply=service.respond("/retry 1");
+        QVERIFY(service.press(button(reply,0)).text.contains("pending again"));
+        QCOMPARE(queue.items().at(0).steps.at(0).status,Queue::StepStatus::Pending);
+        // Switching control off kills buttons already in the chat.
+        reply=service.respond("/resume");
+        settings.control=false;
+        QVERIFY(service.apply(settings,{},&error));
+        QVERIFY(service.press(button(reply,0)).text.contains("expired"));
+        QVERIFY(!queue.isRunning());
+        release=true;
+        QVERIFY(dispatcher.waitForIdle(5000));
     }
 };
 
