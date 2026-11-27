@@ -16,11 +16,17 @@ public:
     void setRootSilently(const QString& root);
 public slots:
     void chooseFolder();                   // folder dialog; also opened by a stage that needs a pack
+    // The magnifier: type part of a pack name (or paste a path) to find a pack.
+    void startSearch();
     void reloadPacks();                    // re-read the pack folders of the library
+protected:
+    bool eventFilter(QObject* watched,QEvent* event) override;
 signals:
     void rootChanged(const QString& root); // the user typed, browsed or cleared the folder
 private:
     void commit(const QString& text);
+    // Outside a search the field is read-only and a click on it opens the pack list.
+    void setSearching(bool searching);
     void openFolder();
     void openLibrary();
     void chooseLibrary();
@@ -33,5 +39,6 @@ private:
     QLabel* m_status=nullptr;      // Blender phases of the selected pack
     QString m_root;
     QString m_library;
+    bool m_searching=false;
 };
 }

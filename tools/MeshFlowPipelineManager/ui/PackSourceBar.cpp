@@ -14,6 +14,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
 #include <QPushButton>
@@ -62,13 +63,21 @@ PackSourceBar::PackSourceBar(QWidget* parent):QWidget(parent) {
     auto* label=new QLabel("Source",this);
     label->setObjectName("packSourceLabel");
     row->addWidget(label);
+    auto* search=new QPushButton(this);
+    search->setObjectName("packSearch");
+    search->setIcon(Theme::icon("scan",16));
+    search->setToolTip("Search the packs: type part of a name or paste a folder path");
+    search->setCursor(Qt::PointingHandCursor);
+    search->setAutoDefault(false);
+    connect(search,&QPushButton::clicked,this,&PackSourceBar::startSearch);
+    row->addWidget(search);
     m_edit=new PackCombo([this]{reloadPacks();},this);
     m_edit->setEditable(true);
     m_edit->setInsertPolicy(QComboBox::NoInsert);
     m_edit->setMaxVisibleItems(20);
     m_edit->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     m_edit->setMinimumContentsLength(24);
-    m_edit->lineEdit()->setPlaceholderText("Choose an asset pack or type to search…");
+    m_edit->lineEdit()->installEventFilter(this);
     // Type any part of a pack name to filter the list.
     auto* completer=new QCompleter(m_edit->model(),m_edit);
     completer->setCompletionMode(QCompleter::PopupCompletion);
@@ -76,10 +85,20 @@ PackSourceBar::PackSourceBar(QWidget* parent):QWidget(parent) {
     completer->setCaseSensitivity(Qt::CaseInsensitive);
     completer->setMaxVisibleItems(20);
     m_edit->setCompleter(completer);
-    connect(completer,qOverload<const QModelIndex&>(&QCompleter::activated),this,[this](const QModelIndex& index){commit(index.data(Qt::DisplayRole).toString());});
-    connect(m_edit,&QComboBox::activated,this,[this](int index){commit(m_edit->itemData(index).toString());});
-    connect(m_edit->lineEdit(),&QLineEdit::editingFinished,this,[this]{commit(m_edit->currentText());});
+    connect(completer,qOverload<const QModelIndex&>(&QCompleter::activated),this,[this](const QModelIndex& index){
+        setSearching(false);
+        commit(index.data(Qt::DisplayRole).toString());
+    });
+    connect(m_edit,&QComboBox::activated,this,[this](int index){setSearching(false);commit(m_edit->itemData(index).toString());});
+    connect(m_edit->lineEdit(),&QLineEdit::editingFinished,this,[this]{
+        if(!m_searching)return;
+        const QString text=m_edit->currentText().trimmed();
+        setSearching(false);
+        // An abandoned search keeps the chosen pack.
+        if(text.isEmpty())showRoot();else commit(text);
+    });
     row->addWidget(m_edit,1);
+    setSearching(false);
     m_status=makeChip({},ChipState::Idle,this);
     row->addWidget(m_status);
 
@@ -159,6 +178,46 @@ void PackSourceBar::commit(const QString& text) {
     showRoot();
     updateState();
     emit rootChanged(m_root);
+}
+void PackSourceBar::setSearching(bool searching) {
+    m_searching=searching;
+    auto* line=m_edit->lineEdit();
+    line->setReadOnly(!searching);
+    line->setCursor(searching?Qt::IBeamCursor:Qt::PointingHandCursor);
+    line->setPlaceholderText(searching?QStringLiteral("Type part of a pack name or paste a path…")
+                                      :QStringLiteral("Choose an asset pack"));
+}
+void PackSourceBar::startSearch() {
+    reloadPacks();
+    setSearching(true);
+    {
+        const QSignalBlocker blocker(m_edit);
+        m_edit->setEditText({});
+    }
+    m_edit->lineEdit()->setFocus(Qt::OtherFocusReason);
+    if(auto* completer=m_edit->completer()) {
+        completer->setCompletionPrefix({});
+        completer->complete();
+    }
+}
+bool PackSourceBar::eventFilter(QObject* watched,QEvent* event) {
+    if(m_edit && watched==m_edit->lineEdit()) {
+        const auto type=event->type();
+        if(!m_searching && (type==QEvent::MouseButtonPress || type==QEvent::MouseButtonDblClick || type==QEvent::MouseButtonRelease)
+           && static_cast<QMouseEvent*>(event)->button()==Qt::LeftButton) {
+            // Opened on release, so the release cannot pick an item by accident.
+            if(type==QEvent::MouseButtonRelease)m_edit->showPopup();
+            return true;
+        }
+        const bool escape=type==QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key()==Qt::Key_Escape;
+        const bool left=type==QEvent::FocusOut && static_cast<QFocusEvent*>(event)->reason()!=Qt::PopupFocusReason;
+        if(m_searching && (escape || (left && m_edit->currentText().trimmed().isEmpty()))) {
+            setSearching(false);
+            showRoot();
+            if(escape)return true;
+        }
+    }
+    return QWidget::eventFilter(watched,event);
 }
 void PackSourceBar::chooseFolder() {
     const auto dir=QFileDialog::getExistingDirectory(this,"Choose the asset pack folder",m_root.isEmpty()?m_library:m_root);
