@@ -93,7 +93,13 @@ QString listingDataPath(const QString& packRoot);
 // The 3D preview of the Media gallery: the one .glb in <pack>/MediaGallery/FAB, otherwise the first
 // asset of <pack>/!Unreal/GLB. Empty when the pack has none (or several in MediaGallery/FAB).
 QString previewModel(const QString& packRoot);
-// <pack>/MediaGallery/FAB root images: {folder, thumbnails[], gallery[] in numeric order, model}.
+// Unique assets of the pack from its reports (UE project info, else the final Blend report); 0 unknown.
+int packAssetCount(const QString& packRoot);
+// The first asset a gallery page shows, 0 for pages every pack has. The templates are laid out
+// for 20 assets: a multi-view sheet holds several (the x6 in its name), a render page two.
+int pageFirstAsset(const QString& fileName);
+// <pack>/MediaGallery/FAB root images: {folder, thumbnails[], gallery[] in numeric order, model,
+// assets, skipped[] (pages made only for assets the pack does not have)}.
 QJsonObject mediaPlan(const QString& packRoot);
 // From <pack>/Output/*ProjectInfoUE.json: {versionTitle, engineVersions[], targetPlatforms[]} for Fab's project version.
 QJsonObject unrealProjectVersion(const QString& packRoot);

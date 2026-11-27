@@ -687,6 +687,37 @@ private slots:
         QVERIFY(!error.isEmpty());
     }
 
+    // The templates hold 20 assets: a 12-asset pack leaves out the pages that would be empty.
+    void fabGalleryFitsAssetCount() {
+        using namespace MeshFlow::Market;
+        QCOMPARE(pageFirstAsset("43_Asset_Multi_View_x6_04.jpg"),19);
+        QCOMPARE(pageFirstAsset("57_Unreal_Render_07.jpg"),13);
+        QCOMPARE(pageFirstAsset("50_Unreal_Render_All.jpg"),0);
+        QCOMPARE(pageFirstAsset("04_Image_Gallery_12_Assets.jpg"),0);
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/07_Rocks",media=pack+"/MediaGallery/FAB/";
+        writeFile(media+"01_Thumbnail_A.jpg","t");
+        QStringList pages{"02_Presentation.jpg","04_Image_Gallery_12_Assets.jpg","36_Cards_All_MID.jpg","50_Unreal_Render_All.jpg",
+                          "71_Unreal_Collision.jpg","72_Unreal_MeshWire_LOW.jpg"};
+        for(int i=1;i<=4;++i)pages<<QStringLiteral("%1_Asset_Multi_View_x6_0%2.jpg").arg(39+i).arg(i);
+        for(int i=1;i<=10;++i)pages<<QStringLiteral("%1_Unreal_Render_%2.jpg").arg(50+i).arg(i,2,10,QChar('0'));
+        for(const auto& page:pages)writeFile(media+page,"p");
+        QCOMPARE(packAssetCount(pack),0);
+        QCOMPARE(mediaPlan(pack).value("gallery").toArray().size(),pages.size());     // unknown count: everything
+        writeFile(pack+"/!Blend/MeshInfo_BlendFinal.json",R"({"assets":[{},{},{},{},{},{},{},{},{},{},{},{}]})");
+        QCOMPARE(packAssetCount(pack),12);
+        auto plan=mediaPlan(pack);
+        QStringList skipped;
+        for(const auto& page:plan.value("skipped").toArray())skipped<<page.toString();
+        QCOMPARE(skipped,(QStringList{"42_Asset_Multi_View_x6_03.jpg","43_Asset_Multi_View_x6_04.jpg","57_Unreal_Render_07.jpg",
+                                      "58_Unreal_Render_08.jpg","59_Unreal_Render_09.jpg","60_Unreal_Render_10.jpg"}));
+        QCOMPARE(plan.value("gallery").toArray().size(),pages.size()-6);
+        writeFile(pack+"/Output/Pack_ProjectInfoUE.json",R"({"geometry":{"assets":20}})");
+        plan=mediaPlan(pack);
+        QVERIFY(plan.value("skipped").toArray().isEmpty());
+        QCOMPARE(plan.value("gallery").toArray().size(),pages.size());
+    }
+
     // No bridge answers: the launcher is called once and the new bridge is used.
     void fabBridgeAutoStart() {
         using namespace MeshFlow::Market;

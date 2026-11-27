@@ -385,6 +385,28 @@ QString previewModel(const QString& packRoot) {
     const auto assets=exports.entryList({"*.glb"},QDir::Files,QDir::Name);
     return assets.isEmpty()?QString():exports.filePath(assets.first());
 }
+int packAssetCount(const QString& packRoot) {
+    const auto read=[](const QString& path) {
+        QFile file(path);
+        if(!file.open(QIODevice::ReadOnly))return QJsonObject();
+        QByteArray bytes=file.readAll();
+        if(bytes.startsWith("\xEF\xBB\xBF"))bytes.remove(0,3);
+        return QJsonDocument::fromJson(bytes).object();
+    };
+    const QString root=clean(packRoot);
+    if(root.isEmpty())return 0;
+    const auto reports=QDir(outputFolder(root)).entryInfoList({"*ProjectInfoUE.json"},QDir::Files,QDir::Time);
+    if(!reports.isEmpty())
+        if(const int assets=read(reports.first().absoluteFilePath()).value("geometry").toObject().value("assets").toInt();assets>0)return assets;
+    return int(read(root+QStringLiteral("/!Blend/MeshInfo_BlendFinal.json")).value("assets").toArray().size());
+}
+int pageFirstAsset(const QString& fileName) {
+    static const QRegularExpression multi(QStringLiteral(R"(^\d+_Asset_Multi_View_x(\d+)_(\d+)\.)"),QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression render(QStringLiteral(R"(^\d+_Unreal_Render_(\d+)\.)"),QRegularExpression::CaseInsensitiveOption);
+    if(const auto m=multi.match(fileName);m.hasMatch())return (m.captured(2).toInt()-1)*m.captured(1).toInt()+1;
+    if(const auto m=render.match(fileName);m.hasMatch())return (m.captured(1).toInt()-1)*2+1;
+    return 0;
+}
 // The images of <pack>/MediaGallery/FAB (root only): 01_Thumbnail* is the thumbnail, the other numbered ones the gallery.
 QJsonObject mediaPlan(const QString& packRoot) {
     const QString folder=clean(packRoot)+QStringLiteral("/MediaGallery/FAB");
@@ -398,10 +420,11 @@ QJsonObject mediaPlan(const QString& packRoot) {
         if(m.hasMatch() && m.captured(1).toInt()>=2)gallery<<qMakePair(m.captured(1).toInt(),f.fileName());
     }
     std::stable_sort(gallery.begin(),gallery.end(),[](const auto& a,const auto& b){return a.first<b.first;});
-    QJsonArray names;
-    for(const auto& g:gallery)names.append(g.second);
+    const int assets=packAssetCount(packRoot);
+    QJsonArray names,skipped;
+    for(const auto& g:gallery)(assets>0 && pageFirstAsset(g.second)>assets?skipped:names).append(g.second);
     return {{"folder",QDir::toNativeSeparators(folder)},{"thumbnails",QJsonArray::fromStringList(thumbnails)},{"gallery",names},
-            {"model",QDir::toNativeSeparators(previewModel(packRoot))}};
+            {"model",QDir::toNativeSeparators(previewModel(packRoot))},{"assets",assets},{"skipped",skipped}};
 }
 QStringList uploadArchives(const QString& packRoot,const QString& stepId) {
     QString format;
@@ -857,7 +880,17 @@ ToolResult uploadMediaTool(const QJsonObject& args,ToolContext& context) {
     if(const auto problem=requirePackListing(client,state,context,&id);!problem.isEmpty())return ToolResult::failure(problem);
     QJsonObject arguments{{"kind",kind},{"folder",plan.value("folder")}};
     if(kind==QLatin1String("thumbnail"))arguments.insert("replace",again || replace || args.value("force").toBool());
-    else arguments.insert("replace",replace);
+    else {
+        arguments.insert("replace",replace);
+        // The bridge reads the folder itself and applies the same rule.
+        if(const int assets=plan.value("assets").toInt();assets>0)arguments.insert("assetCount",assets);
+        if(const auto skipped=plan.value("skipped").toArray();!skipped.isEmpty()) {
+            QStringList pages;
+            for(const auto& page:skipped)pages<<page.toString();
+            context.info(QStringLiteral("%1 asset(s): %2 page(s) made for more assets are left out: %3")
+                             .arg(plan.value("assets").toInt()).arg(pages.size()).arg(pages.join(", ")));
+        }
+    }
     context.info(QStringLiteral("%1 %2 %3 image(s) from %4 to listing %5").arg(replace && kind==QLatin1String("gallery")?QStringLiteral("Replacing the gallery with"):QStringLiteral("Uploading"))
                      .arg(names.size()).arg(kind,plan.value("folder").toString(),id.left(8)));
     const auto outcome=client.execute(QStringLiteral("fab_upload_media"),arguments,context.cancelFlag,&error,1800000);
@@ -1126,7 +1159,8 @@ void registerTools(ToolRegistry& registry) {
     media.module="marketplace";
     media.title="Upload Listing Images to Fab";
     media.description="Upload stage 3: thumbnail = <pack>/MediaGallery/FAB/01_Thumbnail*; gallery = the other numbered images there (root only, numeric order), "
-                      "then one GLB as the 3D preview (Upload → 3D models); model = only that preview. "
+                      "then one GLB as the 3D preview (Upload → 3D models); model = only that preview. Multi-view and render pages made for more assets "
+                      "than the pack has (templates hold 20) are left out. "
                       "Goes to the pack's listing, which must be open in Chrome."+bridgeNote;
     media.inputSchema={{"type","object"},{"properties",mediaProperties},{"required",QJsonArray{"pack_root","kind"}}};
     media.pathArguments={"pack_root","file"};
