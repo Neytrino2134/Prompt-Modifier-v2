@@ -143,7 +143,11 @@ QJsonObject inspectOutput(const QString& packRoot) {
     for(const auto& slot:formatSlots()) {
         const QString report=endsWith(jsons,slot.report);
         QJsonArray found;
-        for(const auto& suffix:slot.zipSuffixes)if(const auto zip=endsWith(zips,suffix);!zip.isEmpty())found.append(zip);
+        for(const auto& suffix:slot.zipSuffixes) {
+            QString zip=endsWith(zips,suffix);
+            if(zip.isEmpty())for(const auto& name:std::as_const(zips))if(name.contains(suffix.chopped(4),Qt::CaseInsensitive))zip=name;
+            if(!zip.isEmpty())found.append(zip);
+        }
         if(report.isEmpty())missingReports<<slot.report;
         if(found.size()<slot.zipSuffixes.size())missingZips<<slot.fabName;
         formats.append(QJsonObject{{"format",slot.fabName},{"report",report},{"expected_report",slot.report},{"archives",found},
@@ -403,7 +407,7 @@ QStringList uploadArchives(const QString& packRoot,const QString& stepId) {
     QString format;
     for(const auto& s:uploadSteps())if(s.id==stepId)format=s.format;
     QStringList archives=formatArchives(packRoot,format);
-    // Fab's Blender format gets the game-ready lowpoly .blend files; the 2 GB highpoly sculpts stay out.
+    // Fab's Blender format gets the final lowpoly .blend files; the highpoly and sculpting sets stay out.
     if(stepId==QLatin1String("format_blender")) {
         QStringList low;
         for(const auto& a:archives)if(QFileInfo(a).fileName().contains(QLatin1String("_Blend_Lowpoly"),Qt::CaseInsensitive))low<<a;

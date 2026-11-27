@@ -50,7 +50,7 @@ QJsonObject listingTemplate() {
         "## Included Formats\n"
         "- **Unreal Engine {version} project** – ready-to-use asset package\n"
         "- **UEFN source** – with a World Partition demo map\n"
-        "- **Blender** – high-poly sculpts and low-poly game meshes\n"
+        "- **Blender** – game-ready Mid Poly and Low Poly meshes\n"
         "- **FBX**, **GLB** and **glTF** – with LODs, for any engine or DCC\n"
         "- **ZBrush** – high-resolution ZTL sculpts\n\n"
         "## Technical Details\n"

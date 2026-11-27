@@ -101,6 +101,10 @@ ZIP пишет **minizip-ng 4.2.2** поверх **zlib-ng 2.3.3**. Обе би�
   Пак исчезает из статистики, очереди и Source. **Restore pack** возвращает его на прежнее
   место (ничего не перезаписывая), **Delete backup** удаляет копию навсегда. Инструменты:
   `service.list_packs`, `delete_pack`, `list_backups`, `restore_pack`, `delete_backup`.
+- **Три Blend-архива** из `!Blend`: `Blend_Lowpoly` (финальные ассеты с LOD, идут на Fab),
+  `Blend_Highpoly` (`Generated.N`: сгенерированный меш с текстурами), `Blend_Resculpt`
+  (`Resculpting.N`: квадовая сетка с Multires для скульптинга, без текстур); отчёты
+  `MeshInfo_Blend{Final|Generated|Resculpting}.json` копируются в `Output`.
 - **Имя ассета** — имя папки без номера пака (`07_Desert_Rocks` → `Desert_Rocks`), номер
   идёт в Name Index; Version Index по умолчанию 01; FBX, GLB и GLTF включены по умолчанию.
 - Секции **Highpoly settings**, **Processing**, **Renders** и **Phase 2 will run** сворачиваются.

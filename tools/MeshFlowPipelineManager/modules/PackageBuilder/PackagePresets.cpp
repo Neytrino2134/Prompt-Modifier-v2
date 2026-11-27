@@ -13,7 +13,7 @@ const QList<Preset>& presets() {
          {"FBX","GLB","GLTF","Unreal","UE_Project","UEFN_Source","Previews"},"{project_name}_{format}.zip",9,
          defaultExclusions()+QStringList{".DS_Store","Thumbs.db"},true,false},
         {"gumroad","Gumroad","Source files for direct sale: Blender, ZBrush, FBX, GLB and previews.",
-         {"Blender","Blend_Lowpoly","Blend_Highpoly","ZBrush","FBX","GLB","GLTF","UE_Project","UEFN_Source","Previews"},"{project_name}-{format}.zip",9,
+         {"Blender","Blend_Lowpoly","Blend_Highpoly","Blend_Resculpt","ZBrush","FBX","GLB","GLTF","UE_Project","UEFN_Source","Previews"},"{project_name}-{format}.zip",9,
          defaultExclusions()+QStringList{".DS_Store","Thumbs.db"},true,false},
         {"custom","Custom","Your own selection and settings.",{},{},6,{},true,true},
     };

@@ -171,7 +171,12 @@ ScanResult PackageScanner::scan(const BuildSettings& input,const QMap<QString,QS
             for(const auto& suffix:category.signatureSuffixes)if(lower.endsWith(suffix)){hasSignature=true;break;}
             if(category.expectsTextures)for(const auto& suffix:textures)if(lower.endsWith(suffix)){hasTexture=true;break;}
         }
-        if(package.fileCount==0) {
+        // Older packs have no sculpting set: that is not a problem to report.
+        const bool optional=category.key==QLatin1String("Blend_Resculpt");
+        if(package.fileCount==0 && optional) {
+            package.found=false;
+            package.status=QStringLiteral("Not found");
+        } else if(package.fileCount==0) {
             package.status=QStringLiteral("Empty");
             package.warnings<<QStringLiteral("No files to pack after exclusions.");
         } else {
@@ -196,7 +201,7 @@ ScanResult PackageScanner::scan(const BuildSettings& input,const QMap<QString,QS
         result.packages<<package;
     }
     QStringList missing;
-    for(const auto& p:result.packages)if(!p.found)missing<<p.category;
+    for(const auto& p:result.packages)if(!p.found && p.category!=QLatin1String("Blend_Resculpt"))missing<<p.category;
     if(!missing.isEmpty())result.warnings<<QStringLiteral("Categories not found: %1").arg(missing.join(", "));
     return result;
 }

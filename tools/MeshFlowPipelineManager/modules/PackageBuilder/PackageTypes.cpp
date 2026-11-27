@@ -16,7 +16,7 @@ bool Category::acceptsFile(const QString& fileName) const {
 }
 const QList<Category>& categories() {
     // Order: classic layout order is Blender, ZBrush, FBX, GLB, Unreal, Previews; the MeshFlow
-    // pack order is Blend Lowpoly, Blend Highpoly, ZBrush, FBX, GLB.
+    // pack order is Blend Lowpoly, Blend Highpoly, Blend Resculpting, ZBrush, FBX, GLB.
     static const QList<Category> values=[] {
         QList<Category> list;
         auto add=[&list](Category c,bool classic,bool meshflow,QStringList include={},QStringList exclude={}) {
@@ -24,9 +24,13 @@ const QList<Category>& categories() {
         };
         add({"Blender","Blender",{"Blender","Blend"},{".blend"},".blend",false},true,false);
         const auto withInfo=[](Category c,const QString& info){c.infoFiles<<info;return c;};
-        // !Blend holds both: <Asset>_XX_NN.blend (final lowpoly) and Generated.N.blend (highpoly).
-        add(withInfo({"Blend_Lowpoly","Blend Lowpoly (final)",{"!Blend"},{".blend"},".blend",false},"MeshInfo_BlendFinal.json"),false,true,{"*.blend"},{"Generated.*.blend"});
+        // !Blend holds three kinds: <Asset>_XX_NN.blend (final lowpoly with LODs), Generated.N.blend
+        // (the generated source mesh with textures) and Resculpting.N.blend (a quad mesh with a
+        // highpoly Multires modifier for sculpting, without textures).
+        add(withInfo({"Blend_Lowpoly","Blend Lowpoly (final)",{"!Blend"},{".blend"},".blend",false},"MeshInfo_BlendFinal.json"),false,true,
+            {"*.blend"},{"Generated.*.blend","Resculpting.*.blend"});
         add(withInfo({"Blend_Highpoly","Blend Highpoly (Generated)",{"!Blend"},{".blend"},".blend",false},"MeshInfo_BlendGenerated.json"),false,true,{"Generated.*.blend"});
+        add(withInfo({"Blend_Resculpt","Blend Resculpting (Multires)",{"!Blend"},{".blend"},".blend",false},"MeshInfo_BlendResculpting.json"),false,true,{"Resculpting.*.blend"});
         add(withInfo({"ZBrush","ZBrush",{"!ZBrush/ZTL","ZBrush","ZTL"},{".ztl",".zpr"},".ztl",false},"MeshInfo_ZTL.json"),true,true);
         add(withInfo({"FBX","FBX",{"!Unreal/FBX","FBX"},{".fbx"},"FBX",true},"MeshInfo_FBX.json"),true,true);
         add(withInfo({"GLB","GLB",{"!Unreal/GLB","GLB","GLTF","glTF"},{".glb",".gltf"},"GLB/glTF",false},"MeshInfo_GLB.json"),true,true);

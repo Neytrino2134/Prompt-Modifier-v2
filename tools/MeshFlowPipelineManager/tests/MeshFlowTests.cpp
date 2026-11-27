@@ -1000,7 +1000,9 @@ private slots:
         settings.exclusions=defaultExclusions();
         const auto scan=PackageScanner::scan(settings);
         QVERIFY(scan.layout==Layout::MeshFlow);
-        QCOMPARE(scan.packages.size(),8);
+        QCOMPARE(scan.packages.size(),9);
+        QVERIFY(!packageOf(scan,"Blend_Resculpt")->found);           // an older pack: nothing reported
+        QVERIFY(!scan.warnings.join(' ').contains("Blend_Resculpt"));
         const auto* project=packageOf(scan,"UE_Project");
         QVERIFY(project && project->found);
         QCOMPARE(QFileInfo(project->sourceFolder).fileName(),QStringLiteral("01_Desert_Rocks_Unreal_2026-11-21_23-20-36"));
@@ -1011,13 +1013,25 @@ private slots:
         QCOMPARE(uefn->fileCount,1);
         QCOMPARE(packageOf(scan,"Blend_Lowpoly")->fileCount,2);     // .blend1 excluded, Generated belongs to highpoly
         QCOMPARE(packageOf(scan,"Blend_Highpoly")->fileCount,2);
+        // The sculpting set is its own archive and stays out of the final lowpoly one.
+        writeFile(root+"/!Blend/Resculpting.001.blend","r");
+        writeFile(root+"/!Blend/MeshInfo_BlendResculpting.json","{}");
+        {
+            const auto with=PackageScanner::scan(settings);
+            QCOMPARE(packageOf(with,"Blend_Lowpoly")->fileCount,2);
+            QCOMPARE(packageOf(with,"Blend_Highpoly")->fileCount,2);
+            QCOMPARE(packageOf(with,"Blend_Resculpt")->fileCount,1);
+            QVERIFY(packageOf(with,"Blend_Resculpt")->include && packageOf(with,"Blend_Resculpt")->warnings.isEmpty());
+        }
+        QFile::remove(root+"/!Blend/Resculpting.001.blend");
+        QFile::remove(root+"/!Blend/MeshInfo_BlendResculpting.json");
         QCOMPARE(packageOf(scan,"ZBrush")->fileCount,2);            // only !ZBrush/ZTL (with its MeshInfo)
         QCOMPARE(packageOf(scan,"FBX")->fileCount,3);               // FBX with its Textures and MeshInfo
         QVERIFY(packageOf(scan,"GLB")->warnings.join(' ').contains("MeshInfo_GLB.json not found"));
         QCOMPARE(packageOf(scan,"GLB")->fileCount,1);
         QCOMPARE(packageOf(scan,"GLTF")->fileCount,2);              // .gltf with its MeshInfo_GLTF.json
         QVERIFY(packageOf(scan,"GLTF")->warnings.isEmpty());
-        for(const auto& p:scan.packages)QVERIFY2(p.include,qPrintable(p.category));
+        for(const auto& p:scan.packages)if(p.category!="Blend_Resculpt")QVERIFY2(p.include,qPrintable(p.category));
         QVERIFY(!packageOf(scan,"Previews") && !packageOf(scan,"Unreal") && !packageOf(scan,"Blender"));
         QVERIFY(scan.warnings.join(' ').contains("!Notes"));
         const QString notes=scan.notes.join('\n');
