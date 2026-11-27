@@ -33,9 +33,9 @@ struct WorkerConfig {
     QStringList problems() const;
 };
 
-// Asset name the toolkit derives from the pack folder: folder name without leading or
-// trailing '!' and spaces, then normalized like core/asset_names.py (words joined by '_',
-// each word capitalized).
+// MeshFlow's asset name for a pack folder: the folder name without leading or trailing '!'
+// and spaces and without the pack number in front ("07_Desert_Rocks" -> "Desert_Rocks"),
+// normalized like the toolkit's core/asset_names.py (words joined by '_', each capitalized).
 QString defaultAssetName(const QString& sourceDir);
 QString normalizeAssetName(const QString& value);
 // <source>/<safe name>.blend — where pipeline.start saves the working project.
@@ -79,7 +79,7 @@ struct PipelineOptions {
     bool resculptBlend=true;                      // Unreal Export preset only
     bool render=true;                             // Auto Render
     bool renderDimensions=true;
-    bool exportGltf=false;
+    bool exportGltf=true;
     QString glbMode=QStringLiteral("ASSET_POSITIONS");
     QString gltfMode=QStringLiteral("SOURCE_AND_LODS");
     bool glbEmbedTextures=true;

@@ -33,6 +33,7 @@ struct Step {
 struct Item {
     QString packRoot;
     QList<Step> steps;
+    QJsonObject blender;                   // start options of this pack, over the queue's
     bool finished() const;                 // every step done
     const Step* current() const;           // the first step that is not done
 };
@@ -56,7 +57,8 @@ public:
     void setOptions(const Options& options);
     // Adds the packs with these stages (queue order); a pack already queued gets its steps replaced.
     // Returns how many were added or updated.
-    int add(const QStringList& packRoots,const QStringList& stages);
+    // blender: start options for these packs only.
+    int add(const QStringList& packRoots,const QStringList& stages,const QJsonObject& blender={});
     bool isRunning() const {return m_running;}
     bool isBusy() const {return m_activeItem>=0;}
     int activeItem() const {return m_activeItem;}

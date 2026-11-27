@@ -1046,6 +1046,10 @@ private slots:
     void blenderNames() {
         using namespace MeshFlow::Blender;
         QCOMPARE(defaultAssetName("D:/Work/Packs/!Test3"),QStringLiteral("Test3"));
+        QCOMPARE(defaultAssetName("D:/Work/Packs/07_Desert_Rocks_Arc_TEST"),QStringLiteral("Desert_Rocks_Arc_TEST"));
+        QCOMPARE(defaultAssetName("D:/Work/Packs/!12 - cliffs"),QStringLiteral("Cliffs"));
+        QCOMPARE(defaultAssetName("D:/Work/Packs/03"),QStringLiteral("03"));        // nothing but the number
+        QCOMPARE(defaultAssetName("D:/Work/Packs/3D_Rocks"),QStringLiteral("3D_Rocks"));
         QCOMPARE(defaultAssetName("D:/Work/Packs/! desert rocks-2 !"),QStringLiteral("Desert_Rocks_2"));
         QCOMPARE(normalizeAssetName("  old   barrels.v2 "),QStringLiteral("Old_Barrels_V2"));
         QCOMPARE(normalizeAssetName("!!!"),QString());
@@ -1080,9 +1084,9 @@ private slots:
         using namespace MeshFlow::Blender;
         PipelineOptions initial;                                 // the start dialog's defaults
         QVERIFY(initial.zbrush() && initial.skipRebake && initial.resize && initial.tempCleanup && initial.render);
-        QVERIFY(initial.exportFbx && initial.exportGlb && !initial.exportGltf);
+        QVERIFY(initial.exportFbx && initial.exportGlb && initial.exportGltf && initial.versionIndex==1);
         QCOMPARE(initial.toJson().value("glb_mode").toString(),QStringLiteral("ASSET_POSITIONS"));
-        QVERIFY(!initial.toJson().contains("gltf_mode"));
+        QCOMPARE(initial.toJson().value("gltf_mode").toString(),QStringLiteral("SOURCE_AND_LODS"));
         QVERIFY(!initial.toJson().contains("resculpt_blend"));  // Unreal preset only
         PipelineOptions defaults;
         defaults.preset="UNREAL";
@@ -1112,7 +1116,7 @@ private slots:
         QVERIFY(zbrush.problems().isEmpty());
 
         PipelineOptions bad;
-        bad.exportFbx=bad.exportGlb=false;
+        bad.exportFbx=bad.exportGlb=bad.exportGltf=false;
         QVERIFY(bad.problems().join(' ').contains("FBX, GLB"));
         bad.exportGltf=true;
         QVERIFY(bad.problems().isEmpty());
@@ -1448,6 +1452,8 @@ private slots:
         add("blender.prepare_pack",[&](const QJsonObject& a,ToolContext&){note("prepare "+QFileInfo(a.value("source_dir").toString()).fileName());return ToolResult::success({});});
         add("blender.pipeline_start",[&](const QJsonObject& a,ToolContext&){
             const QString root=QDir::fromNativeSeparators(a.value("source_dir").toString());
+            // Options queued with a pack apply to that pack only.
+            if(a.value("options").toObject().value("lod_preset").toString()==(root.endsWith("01_First")?"detailed":"standard"))note("options ok "+QFileInfo(root).fileName());
             note("blender "+QFileInfo(root).fileName());
             if(root.endsWith("02_Second"))return ToolResult::failure("remesh failed");
             return ToolResult::success({{"job_id","job"},{"pid",0}});
@@ -1466,7 +1472,8 @@ private slots:
         {
             TaskQueue queue(dispatcher,state);
             queue.setPollInterval(20);
-            QCOMPARE(queue.add({first,second},{"unreal","blender","prepare","media"}),2);
+            QCOMPARE(queue.add({first},{"unreal","blender","prepare","media"},{{"lod_preset","detailed"}}),1);
+            QCOMPARE(queue.add({second},{"unreal","blender","prepare","media"}),1);
             QCOMPARE(queue.items().first().steps.first().stage,QStringLiteral("prepare")); // pipeline order
             QVERIFY(!queue.writesToFab());
             QSignalSpy stopped(&queue,&TaskQueue::stopped);
@@ -1480,7 +1487,8 @@ private slots:
             QCOMPARE(a.steps.at(3).status,StepStatus::Waiting); // photoshop is manual
             QCOMPARE(b.steps.at(1).status,StepStatus::Failed);
             QCOMPARE(b.steps.at(2).status,StepStatus::Pending); // blocked behind the failure
-            QCOMPARE(calls,(QStringList{"prepare 01_First","blender 01_First","unreal 01_First","prepare 02_Second","blender 02_Second"}));
+            QCOMPARE(calls,(QStringList{"prepare 01_First","options ok 01_First","blender 01_First","unreal 01_First",
+                                        "prepare 02_Second","options ok 02_Second","blender 02_Second"}));
             QCOMPARE(stopped.first().at(1).toInt(),2);
 
             // The gallery appears: Retry passes the manual step without calling anything.
@@ -1490,7 +1498,7 @@ private slots:
             queue.start();
             QVERIFY(stopped.wait(10000));
             QVERIFY(queue.items().at(0).finished());
-            QCOMPARE(calls.size(),5);
+            QCOMPARE(calls.size(),7);
             // The summary counts only the packs of this run, not the blocked one left alone.
             QCOMPARE(stopped.last().at(0).toInt(),1);
             QCOMPARE(stopped.last().at(1).toInt(),0);
@@ -1880,6 +1888,7 @@ private slots:
         PipelineOptions options;
         options.preset="UNREAL";
         options.exportGlb=false;
+        options.exportGltf=false;
         options.render=false;
         record.lastStatus={{"phase1_report",first},{"phase2_report",second},{"options",options.toJson()}};
         auto report=buildJobReport(record);

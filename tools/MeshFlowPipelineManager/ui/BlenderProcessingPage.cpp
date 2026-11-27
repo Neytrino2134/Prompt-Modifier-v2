@@ -39,6 +39,7 @@
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QTimer>
+#include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -291,25 +292,54 @@ QWidget* BlenderProcessingPage::createPhase2Box() {
     m_presetZbrush->setToolTip("Whole pipeline including Retopo_01 resculpting, rebake and ZBrush ZTL");
     layout->addLayout(segmentRow({m_presetUnreal,m_presetZbrush},true,box));
 
+    // A titled block that folds away; the choice is remembered.
+    const auto section=[box,layout](const QString& id,const QString& title) {
+        auto* header=new QToolButton(box);
+        header->setText(title);
+        header->setCheckable(true);
+        header->setCursor(Qt::PointingHandCursor);
+        header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        header->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        header->setStyleSheet("QToolButton{background:#16263a;border:0;border-radius:6px;padding:5px 8px;color:#e6eef7;font-weight:700;"
+                              "text-align:left;}QToolButton:hover{background:#1d3350;}");
+        auto* content=new QWidget(box);
+        const QString key=QStringLiteral("blender/section_")+id;
+        const auto fold=[header,content](bool open) {
+            header->setArrowType(open?Qt::DownArrow:Qt::RightArrow);
+            content->setVisible(open);
+        };
+        const bool open=QSettings().value(key,true).toBool();
+        header->setChecked(open);
+        fold(open);
+        QObject::connect(header,&QToolButton::toggled,box,[fold,key](bool on){fold(on);QSettings().setValue(key,on);});
+        auto* holder=new QWidget(box);
+        auto* column=new QVBoxLayout(holder);
+        column->setContentsMargins(0,0,0,0);
+        column->setSpacing(6);
+        column->addWidget(header);
+        column->addWidget(content);
+        layout->addWidget(holder);
+        auto* inner=new QVBoxLayout(content);
+        inner->setContentsMargins(4,0,0,2);
+        inner->setSpacing(6);
+        return std::pair<QWidget*,QVBoxLayout*>(holder,inner);
+    };
+    const auto highpoly=section("highpoly","Highpoly settings");
+    m_highpoly=highpoly.first;
+
     m_skipRebake=new QCheckBox("Skip Rebake",box);
     m_skipRebake->setToolTip("Do not rebake Retopo_01 / Resculpting_01 and skip its Topology Guard: High Remesh, "
                              "Setup Resculpting and the UV repack still run, the mesh keeps no textures (ZBrush pipeline)");
     m_guardHigh=new QCheckBox("Topology Guard HIGH Remesh",box);
     m_guardHigh->setToolTip("Fix non-disk UV charts of the HIGH remesh result before Setup Resculpting (only with the rebake)");
-    layout->addWidget(m_skipRebake);
-    layout->addWidget(m_guardHigh);
+    highpoly.second->addWidget(m_skipRebake);
+    highpoly.second->addWidget(m_guardHigh);
 
     const auto check=[box](const QString& text,const QString& tip={}) {
         auto* c=new QCheckBox(text,box);
         c->setToolTip(tip);
         return c;
     };
-    const auto heading=[box](const QString& text) {
-        auto* l=new QLabel(text,box);
-        l->setObjectName("cardTitle");
-        return l;
-    };
-    layout->addWidget(heading("Processing"));
     auto* processing=new QGridLayout;
     processing->setHorizontalSpacing(14);
     processing->setVerticalSpacing(4);
@@ -322,9 +352,8 @@ QWidget* BlenderProcessingPage::createPhase2Box() {
     m_resculptBlend=check("Resculpting blend","Create a separate Resculpting blend even without ZBrush");
     const QList<QCheckBox*> switches{m_autosave,m_looseParts,m_guardHighest,m_uvRepair,m_fixSource,m_tempCleanup,m_resculptBlend};
     for(int i=0;i<switches.size();++i)processing->addWidget(switches[i],i/2,i%2);
-    layout->addLayout(processing);
+    section("processing","Processing").second->addLayout(processing);
 
-    layout->addWidget(heading("Renders"));
     auto* renders=new QHBoxLayout;
     renders->setSpacing(14);
     m_render=check("Auto Render");
@@ -332,12 +361,12 @@ QWidget* BlenderProcessingPage::createPhase2Box() {
     m_renderLods=check("LOD Renders");
     for(auto* c:{m_render,m_renderDimensions,m_renderLods})renders->addWidget(c);
     renders->addStretch(1);
-    layout->addLayout(renders);
+    section("renders","Renders").second->addLayout(renders);
 
     m_stages=makeMutedLabel({},box);
     m_stages->setTextFormat(Qt::RichText);
     m_stages->setWordWrap(false);
-    layout->addWidget(m_stages);
+    section("stages","Phase 2 will run").second->addWidget(m_stages);
 
     m_engineFab=segment("Unreal (FAB)",box);
     m_engineUnity=segment("Unity",box);
@@ -547,8 +576,7 @@ void BlenderProcessingPage::optionsChanged() {
     const auto o=options();
     // Same visibility rules as the dialog: rebake options only for ZBrush, FBX options
     // only for an Unreal FBX export, Unity Name Index has two digits.
-    m_skipRebake->setVisible(o.zbrush());
-    m_guardHigh->setVisible(o.zbrush());
+    m_highpoly->setVisible(o.zbrush());
     m_guardHigh->setEnabled(!o.skipRebake);
     m_resizeOptions->setVisible(o.resize);
     m_resculptBlend->setVisible(!o.zbrush());
@@ -562,7 +590,7 @@ void BlenderProcessingPage::optionsChanged() {
     m_nameIndex->setMaximum(o.engine==QLatin1String("UNITY")?99:9999);
     QStringList stages;
     for(const auto& stage:o.stages())stages<<QStringLiteral("✓ %1").arg(stage);
-    m_stages->setText(QStringLiteral("<b>Phase 2 will run</b><br>")+stages.join("<br>"));
+    m_stages->setText(stages.join("<br>"));
     const auto problems=o.problems();
     m_optionsProblem->setText(problems.join('\n'));
     m_optionsProblem->setVisible(!problems.isEmpty());
@@ -688,6 +716,7 @@ void BlenderProcessingPage::sourceChanged() {
 void BlenderProcessingPage::applyPackIndex() {
     const int index=packNameIndex(m_source->text());
     if(index>=0 && index<=m_nameIndex->maximum())m_nameIndex->setValue(index);
+    m_versionIndex->setValue(1);
 }
 
 void BlenderProcessingPage::openPackBlend() {

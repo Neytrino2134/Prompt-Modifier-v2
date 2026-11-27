@@ -60,13 +60,14 @@ TaskQueue::TaskQueue(ToolDispatcher& dispatcher,QString stateFile,QObject* paren
 void TaskQueue::setPollInterval(int ms) {m_poll->setInterval(ms);}
 void TaskQueue::setOptions(const Options& options) {m_options=options;save();}
 
-int TaskQueue::add(const QStringList& packRoots,const QStringList& stages) {
+int TaskQueue::add(const QStringList& packRoots,const QStringList& stages,const QJsonObject& blender) {
     int added=0;
     for(const auto& path:packRoots) {
         const QString root=clean(path);
         if(!QFileInfo(root).isDir())continue;
         Item item;
         item.packRoot=root;
+        item.blender=blender;
         for(const auto& stage:queueStages())if(stages.contains(stage))item.steps<<Step{stage,StepStatus::Pending,{},-1,{}};
         if(item.steps.isEmpty())continue;
         int existing=-1;
@@ -260,6 +261,8 @@ void TaskQueue::runBlender() {
     // The start choices saved on the Blender Processing page, changed by the queue's own.
     auto chosen=m_useSavedOptions?Blender::PipelineOptions::load().toJson():QJsonObject();
     for(auto it=m_options.blender.begin();it!=m_options.blender.end();++it)chosen.insert(it.key(),it.value());
+    const auto own=m_items.at(m_activeItem).blender;
+    for(auto it=own.begin();it!=own.end();++it)chosen.insert(it.key(),it.value());
     auto options=Blender::PipelineOptions::fromJson(chosen);
     if(const int index=Blender::packNameIndex(pack);index>=0 && (options.engine!=QLatin1String("UNITY") || index<=99))options.nameIndex=index;
     call(QStringLiteral("blender.pipeline_start"),{{"source_dir",QDir::toNativeSeparators(pack)},{"import_format","AUTO"},{"options",options.toJson()}},
@@ -383,6 +386,7 @@ void TaskQueue::load() {
         const auto o=value.toObject();
         Item item;
         item.packRoot=o.value("pack_root").toString();
+        item.blender=o.value("blender").toObject();
         for(const auto& entry:o.value("steps").toArray()) {
             const auto s=entry.toObject();
             Step step{s.value("stage").toString(),statusFrom(s.value("status").toString()),s.value("message").toString(),
@@ -400,7 +404,7 @@ void TaskQueue::save() const {
         QJsonArray steps;
         for(const auto& step:item.steps)
             steps.append(QJsonObject{{"stage",step.stage},{"status",statusName(step.status)},{"message",step.message},{"seconds",step.seconds},{"job_id",step.jobId}});
-        items.append(QJsonObject{{"pack_root",item.packRoot},{"steps",steps}});
+        items.append(QJsonObject{{"pack_root",item.packRoot},{"steps",steps},{"blender",item.blender}});
     }
     QDir().mkpath(QFileInfo(m_stateFile).absolutePath());
     QSaveFile file(m_stateFile);

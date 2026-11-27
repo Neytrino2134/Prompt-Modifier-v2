@@ -125,6 +125,25 @@ the statistics; `service.delete_backup` removes a backup for good. Both need
 `approved: true` and the user's explicit request naming the pack. Keep the backup unless the
 user asked to delete without one. `service.list_backups` / `restore_pack` bring a pack back.
 
+## "Запусти пак N" — starting a pack by its number
+
+1. Find the pack of the catalog whose folder starts with that number (`projects.scan`). With
+   several candidates (a pack and its `_TEST` copy) ask which one. A finished pack or one with
+   working files is not cleaned or restarted unless the user asked for it.
+2. Ask both questions in one message, in the user's language:
+   - «Пожалуйста, выберите профиль LOD»: Simple / Standard / Detailed / Complex / Custom;
+   - «Выберите высоту в метрах» (or «без resize»). The method is always First Asset Multiplier.
+3. In the same turn start a **2 minute timer** (a background command that sleeps 120 s, or the
+   scheduler of your environment) and wait for whichever comes first.
+4. An answer in time: use it; a part left out takes its default. No answer when the timer
+   ends: start anyway with **Standard LODs and no resize**, and say that the defaults were used.
+5. Start through the Task Queue: `queue.add` with the pack, stages `prepare` and `blender` and
+   `blender_options` — `{"lod_preset":"standard","resize":false}`, or with a height
+   `{"lod_preset":"…","resize":true,"resize_height":3,"resize_mode":"FIRST_FACTOR"}` — then
+   `queue.start` (approved). Other options follow Blender Processing; Version Index is 01 and
+   the asset name is the folder name without its number. Follow `queue.status` to the end and
+   report the MeshFlow check.
+
 ## Task Queue
 
 With the window running, `queue.add` (`pack_roots`, `stages`), `queue.start` and

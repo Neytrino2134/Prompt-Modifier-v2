@@ -88,6 +88,10 @@ QString defaultAssetName(const QString& sourceDir) {
     QString name=QFileInfo(QDir::cleanPath(sourceDir)).fileName();
     static const QRegularExpression edges(QStringLiteral("^[! ]+|[! ]+$"));
     name.remove(edges);
+    // The number in front orders the packs (it becomes the Name Index), not the assets.
+    static const QRegularExpression number(QStringLiteral(R"(^\d+[\s_\-]+)"));
+    if(const auto match=number.match(name);match.hasMatch() && !normalizeAssetName(name.mid(match.capturedLength())).isEmpty())
+        name.remove(0,match.capturedLength());
     return normalizeAssetName(name);
 }
 QString workingBlendPath(const QString& sourceDir,const QString& assetName) {
@@ -257,10 +261,16 @@ PipelineOptions PipelineOptions::load() {
     // settings; the preset, rebake and resize start from the new defaults once.
     if(!saved.contains("temp_cleanup"))
         for(const auto* key:{"preset","skip_rebake","topology_guard_high","resize","resize_height","resize_mode"})saved.remove(QLatin1String(key));
+    // Choices saved before every format became a default start with all of them once.
+    if(saved.value("ui_version").toInt()<2)
+        for(const auto* key:{"export_fbx","export_glb","export_gltf"})saved.remove(QLatin1String(key));
+    saved.remove("version_index"); // every pack starts at version 01
     return fromJson(saved);
 }
 void PipelineOptions::save() const {
-    QSettings().setValue("blender/phase2_options",QJsonDocument(toJson()).toJson(QJsonDocument::Compact));
+    auto json=toJson();
+    json.insert("ui_version",2);
+    QSettings().setValue("blender/phase2_options",QJsonDocument(json).toJson(QJsonDocument::Compact));
 }
 
 SourceCheck checkSource(const QString& sourceDir,const QString& assetName,const QString& importFormat) {
@@ -294,9 +304,17 @@ SourceCheck checkSource(const QString& sourceDir,const QString& assetName,const 
     if(!name.isEmpty()) {
         const QDir& dir=root;
         const QString stem=QFileInfo(check.blendPath).completeBaseName();
-        if((!check.prepared && QFileInfo::exists(check.blendPath)) || !dir.entryList({stem+QStringLiteral("_Generated_*.blend")},QDir::Files).isEmpty()
-           || QFileInfo::exists(dir.filePath(stem+QStringLiteral("_import_manifest.json"))))
-            check.errors<<QStringLiteral("A working project %1 already exists in this folder. The pipeline needs a fresh pack folder.").arg(QFileInfo(check.blendPath).fileName());
+        // An older project may be named after the folder while the asset name drops its number.
+        QStringList stems{stem};
+        if(!check.prepared && folder.fileName().compare(stem,Qt::CaseInsensitive)!=0)stems<<folder.fileName();
+        for(const auto& candidate:std::as_const(stems)) {
+            const QString blend=check.prepared?QString():dir.filePath(candidate+QStringLiteral(".blend"));
+            if((!blend.isEmpty() && QFileInfo::exists(blend)) || !dir.entryList({candidate+QStringLiteral("_Generated_*.blend")},QDir::Files).isEmpty()
+               || QFileInfo::exists(dir.filePath(candidate+QStringLiteral("_import_manifest.json")))) {
+                check.errors<<QStringLiteral("A working project %1 already exists in this folder. The pipeline needs a fresh pack folder.").arg(candidate+QStringLiteral(".blend"));
+                break;
+            }
+        }
     }
     const auto extensions=extensionsFor(importFormat);
     QDirIterator it(meshRoot,QDir::Files|QDir::Hidden|QDir::NoSymLinks,QDirIterator::Subdirectories);

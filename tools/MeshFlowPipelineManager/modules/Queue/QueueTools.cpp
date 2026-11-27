@@ -22,7 +22,7 @@ QJsonObject describe(const TaskQueue& queue) {
         for(const auto& step:item.steps)
             steps.append(QJsonObject{{"stage",step.stage},{"status",statusName(step.status)},{"message",step.message},
                                      {"seconds",step.seconds<0?QJsonValue():QJsonValue(step.seconds)},{"job_id",step.jobId}});
-        items.append(QJsonObject{{"index",i},{"pack_root",item.packRoot},{"pack",QFileInfo(item.packRoot).fileName()},
+        items.append(QJsonObject{{"index",i},{"pack_root",item.packRoot},{"pack",QFileInfo(item.packRoot).fileName()},{"blender_options",item.blender},
                                  {"finished",item.finished()},{"active",i==queue.activeItem()},{"steps",steps}});
     }
     return {{"running",queue.isRunning()},{"busy",queue.isBusy()},{"items",items},{"options",queue.options().toJson()}};
@@ -61,8 +61,8 @@ void registerTools(ToolRegistry& registry,TaskQueue* target) {
         "steps replaced. Nothing runs until queue.start.",
         schema({{"pack_roots",QJsonObject{{"type","array"},{"items",QJsonObject{{"type","string"}}},{"description","Asset pack folders"}}},
                 {"stages",QJsonObject{{"type","array"},{"items",QJsonObject{{"type","string"},{"enum",QJsonArray::fromStringList(queueStages())}}}}},
-                {"blender_options",property("object","Start options of blender.pipeline_start for the queue; unset keys follow Blender Processing. "
-                                                     "Omit to keep the queue's current choice.")},
+                {"blender_options",property("object","Start options of blender.pipeline_start for these packs only (lod_preset, resize, "
+                                                     "resize_height, resize_mode ...); unset keys follow Blender Processing.")},
                 {"close_blender",property("boolean","Close the Blender the queue started once its job is verified")}},
                {"pack_roots","stages"}),
         {"pack_roots[]"},false,[](TaskQueue& q,const QJsonObject& args){
@@ -78,17 +78,14 @@ void registerTools(ToolRegistry& registry,TaskQueue* target) {
             }
             if(packs.isEmpty() || stages.isEmpty())return ToolResult::failure(QStringLiteral("pack_roots and stages must not be empty."));
             auto options=q.options();
-            if(args.value("blender_options").isObject()) {
-                const auto chosen=args.value("blender_options").toObject();
-                const auto issues=Blender::PipelineOptions::fromJson(chosen).problems();
-                if(!issues.isEmpty())return ToolResult::failure(issues.join('\n'));
-                options.blender=chosen;
-            }
+            const auto chosen=args.value("blender_options").toObject();
+            if(const auto issues=Blender::PipelineOptions::fromJson(chosen).problems();!chosen.isEmpty() && !issues.isEmpty())
+                return ToolResult::failure(issues.join('\n'));
             options.closeBlender=args.value("close_blender").toBool(options.closeBlender);
             if(q.isRunning() && options.toJson()!=q.options().toJson())
                 return ToolResult::failure(QStringLiteral("The queue is running: its options cannot change now."));
             q.setOptions(options);
-            const int added=q.add(packs,stages);
+            const int added=q.add(packs,stages,chosen);
             auto data=describe(q);
             data.insert("added",added);
             return ToolResult::success(data);

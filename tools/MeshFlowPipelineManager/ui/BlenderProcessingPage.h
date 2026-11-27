@@ -105,6 +105,7 @@ private:
     // Start Phase 2 control panel (the toolkit's start dialog)
     QPushButton* m_presetUnreal=nullptr;
     QPushButton* m_presetZbrush=nullptr;
+    QWidget* m_highpoly=nullptr;
     QCheckBox* m_skipRebake=nullptr;
     QCheckBox* m_guardHigh=nullptr;
     QPushButton* m_engineFab=nullptr;
