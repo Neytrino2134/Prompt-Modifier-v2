@@ -1,9 +1,11 @@
 #include "BlenderProcessingPage.h"
 #include "MeshFlowTheme.h"
+#include "ReferencePreview.h"
 #include "Widgets.h"
 #include "app/UiDesign.h"
 #include "core/ToolDispatcher.h"
 #include "modules/BlenderProcessing/BlenderTools.h"
+#include "modules/Projects/PackInspector.h"
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -19,6 +21,7 @@
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QJsonArray>
 #include <QLineEdit>
 #include <QListWidget>
@@ -26,9 +29,11 @@
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QRegularExpression>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QPushButton>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -88,7 +93,7 @@ BlenderProcessingPage::BlenderProcessingPage(ToolDispatcher& dispatcher,QWidget*
     layout->addWidget(makePageHeader("stack","Blender Processing",
         "AI Retopo Toolkit in Blender: Phase 1 (import, remesh, UV, saves) and Phase 2 (restore, LODs, rename, export, render) for a pack folder.",&m_headerChip,this));
 
-    auto* body=new QWidget(this);
+    auto* body=new QWidget;
     auto* bodyLayout=new QVBoxLayout(body);
     bodyLayout->setContentsMargins(18,16,18,16);
     bodyLayout->setSpacing(12);
@@ -97,13 +102,21 @@ BlenderProcessingPage::BlenderProcessingPage(ToolDispatcher& dispatcher,QWidget*
     auto* left=new QVBoxLayout;
     left->setSpacing(12);
     left->addWidget(createPackBox());
+    m_reference=new ReferencePreview(body);
+    left->addWidget(m_reference);
+    left->addWidget(createCleanupBox());
     left->addWidget(createWorkerBox());
     left->addStretch(1);
     top->addLayout(left,3);
     top->addWidget(createPhase2Box(),2);
     bodyLayout->addLayout(top);
     bodyLayout->addWidget(createProductionBox(),1);
-    layout->addWidget(body,1);
+    auto* scroll=new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setWidget(body);
+    layout->addWidget(scroll,1);
 
     // Calls of blender.pipeline_start (from this page or the AI agent) own the job record
     // until Blender has taken the request; the monitor only reads it meanwhile.
@@ -181,12 +194,19 @@ QWidget* BlenderProcessingPage::createPackBox() {
     m_readyText=makeMutedLabel({},box);
     ready->addWidget(m_readyText,1);
     grid->addLayout(ready,5,0,1,3);
+    auto* phases=new QHBoxLayout;
+    m_phase1Chip=makeChip("Phase 1",ChipState::Idle,box);
+    m_phase2Chip=makeChip("Phase 2",ChipState::Idle,box);
+    phases->addWidget(m_phase1Chip);
+    phases->addWidget(m_phase2Chip);
+    phases->addStretch(1);
+    grid->addLayout(phases,6,0,1,3);
     m_prepare=new QPushButton(Theme::icon("folder",16),"Prepare Asset Pack",box);
     m_prepare->setCursor(Qt::PointingHandCursor);
     m_prepare->setAutoDefault(false);
     m_prepare->setMinimumHeight(34);
-    grid->addWidget(m_prepare,6,0,1,3);
-    grid->addWidget(m_start,7,0,1,3);
+    grid->addWidget(m_prepare,7,0,1,3);
+    grid->addWidget(m_start,8,0,1,3);
     connect(m_prepare,&QPushButton::clicked,this,&BlenderProcessingPage::prepare);
 
     connect(m_source,&QLineEdit::textChanged,this,&BlenderProcessingPage::sourceChanged);
@@ -275,6 +295,41 @@ QWidget* BlenderProcessingPage::createPhase2Box() {
     layout->addWidget(m_skipRebake);
     layout->addWidget(m_guardHigh);
 
+    const auto check=[box](const QString& text,const QString& tip={}) {
+        auto* c=new QCheckBox(text,box);
+        c->setToolTip(tip);
+        return c;
+    };
+    const auto heading=[box](const QString& text) {
+        auto* l=new QLabel(text,box);
+        l->setObjectName("cardTitle");
+        return l;
+    };
+    layout->addWidget(heading("Processing"));
+    auto* processing=new QGridLayout;
+    processing->setHorizontalSpacing(14);
+    processing->setVerticalSpacing(4);
+    m_autosave=check("Autosave collections","Autosave completed collections (the blend is also saved after each stage)");
+    m_looseParts=check("Remove loose parts");
+    m_guardHighest=check("Topology Guard highest","Topology Guard on the highest LOD");
+    m_uvRepair=check("Smart UV repair");
+    m_fixSource=check("Fix source before MID");
+    m_tempCleanup=check("Clean temp files at end","Clean Temporary Files at End: backup saves and the Bakes folder, only after a run without failed assets");
+    m_resculptBlend=check("Resculpting blend","Create a separate Resculpting blend even without ZBrush");
+    const QList<QCheckBox*> switches{m_autosave,m_looseParts,m_guardHighest,m_uvRepair,m_fixSource,m_tempCleanup,m_resculptBlend};
+    for(int i=0;i<switches.size();++i)processing->addWidget(switches[i],i/2,i%2);
+    layout->addLayout(processing);
+
+    layout->addWidget(heading("Renders"));
+    auto* renders=new QHBoxLayout;
+    renders->setSpacing(14);
+    m_render=check("Auto Render");
+    m_renderDimensions=check("Dimensions","A separate Dimensions pass after the asset previews");
+    m_renderLods=check("LOD Renders");
+    for(auto* c:{m_render,m_renderDimensions,m_renderLods})renders->addWidget(c);
+    renders->addStretch(1);
+    layout->addLayout(renders);
+
     m_stages=makeMutedLabel({},box);
     m_stages->setTextFormat(Qt::RichText);
     m_stages->setWordWrap(false);
@@ -299,7 +354,8 @@ QWidget* BlenderProcessingPage::createPhase2Box() {
     grid->addWidget(new QLabel("Export Format",box),2,0);
     m_fbx=segment("FBX",box);
     m_glb=segment("GLB",box);
-    grid->addLayout(segmentRow({m_fbx,m_glb},false,box),2,1);
+    m_gltf=segment("GLTF",box);
+    grid->addLayout(segmentRow({m_fbx,m_glb,m_gltf},false,box),2,1);
     m_normalMaps=new QComboBox(box);
     m_normalMaps->addItem("OpenGL","OPENGL");
     m_normalMaps->addItem("DirectX","DIRECTX");
@@ -321,8 +377,21 @@ QWidget* BlenderProcessingPage::createPhase2Box() {
     m_lodPreset->addItem("Custom","custom");
     grid->addWidget(new QLabel("LOD Preset",box),5,0);
     grid->addWidget(m_lodPreset,5,1);
-    m_renderLods=new QCheckBox("LOD Renders",box);
-    grid->addWidget(m_renderLods,6,0,1,2);
+    const auto modeRow=[box,grid](const QString& title,QComboBox*& mode,QCheckBox*& embed,int row) {
+        auto* holder=new QWidget(box);
+        auto* line=new QHBoxLayout(holder);
+        line->setContentsMargins(0,0,0,0);
+        line->addWidget(new QLabel(title,holder));
+        mode=new QComboBox(holder);
+        line->addWidget(mode,1);
+        embed=new QCheckBox("Textures inside",holder);
+        embed->setToolTip("Store textures in the model file; otherwise they go to a separate Textures folder");
+        line->addWidget(embed);
+        grid->addWidget(holder,row,0,1,2);
+        return holder;
+    };
+    m_glbRow=modeRow("GLB Mode",m_glbMode,m_glbEmbed,6);
+    m_gltfRow=modeRow("GLTF Mode",m_gltfMode,m_gltfEmbed,7);
     layout->addLayout(grid);
 
     m_resize=new QCheckBox("Resize Before LODs",box);
@@ -354,17 +423,25 @@ QWidget* BlenderProcessingPage::createPhase2Box() {
     m_optionsProblem->setWordWrap(true);
     m_optionsProblem->hide();
     layout->addWidget(m_optionsProblem);
+    auto* defaults=new QPushButton(Theme::icon("reload",16),"Dialog defaults",box);
+    defaults->setToolTip("Restore the values the toolkit's Start Phase 2 dialog opens with");
+    defaults->setCursor(Qt::PointingHandCursor);
+    defaults->setAutoDefault(false);
+    connect(defaults,&QPushButton::clicked,this,[this]{setOptions(PipelineOptions{});applyPackIndex();});
+    layout->addWidget(defaults,0,Qt::AlignLeft);
     layout->addStretch(1);
 
     // Like the dialog's preset button: choosing the ZBrush preset turns the HIGH remesh guard on.
     connect(m_presetZbrush,&QPushButton::toggled,this,[this](bool on){if(on && !m_loadingOptions)m_guardHigh->setChecked(true);});
-    for(auto* b:{m_presetUnreal,m_presetZbrush,m_engineFab,m_engineUnity,m_fbx,m_glb})
+    for(auto* b:{m_presetUnreal,m_presetZbrush,m_engineFab,m_engineUnity,m_fbx,m_glb,m_gltf})
         connect(b,&QPushButton::toggled,this,&BlenderProcessingPage::optionsChanged);
-    for(auto* c:{m_skipRebake,m_guardHigh,m_renderLods,m_resize})connect(c,&QCheckBox::toggled,this,&BlenderProcessingPage::optionsChanged);
+    for(auto* c:{m_skipRebake,m_guardHigh,m_renderLods,m_resize,m_render,m_renderDimensions,m_tempCleanup,m_autosave,m_looseParts,
+                 m_guardHighest,m_uvRepair,m_fixSource,m_resculptBlend,m_glbEmbed,m_gltfEmbed})
+        connect(c,&QCheckBox::toggled,this,&BlenderProcessingPage::optionsChanged);
     for(auto* b:{m_resizeFirst,m_resizeEach})connect(b,&QPushButton::toggled,this,&BlenderProcessingPage::optionsChanged);
     connect(m_resizeHeight,&QDoubleSpinBox::valueChanged,this,&BlenderProcessingPage::optionsChanged);
     for(auto* s:{m_nameIndex,m_versionIndex})connect(s,&QSpinBox::valueChanged,this,&BlenderProcessingPage::optionsChanged);
-    for(auto* c:{m_normalMaps,m_smoothing,m_lodPreset})connect(c,&QComboBox::currentIndexChanged,this,&BlenderProcessingPage::optionsChanged);
+    for(auto* c:{m_normalMaps,m_smoothing,m_lodPreset,m_glbMode,m_gltfMode})connect(c,&QComboBox::currentIndexChanged,this,&BlenderProcessingPage::optionsChanged);
     return box;
 }
 
@@ -385,7 +462,45 @@ PipelineOptions BlenderProcessingPage::options() const {
     o.exportGlb=m_glb->isChecked();
     o.fbxNormalMaps=m_normalMaps->currentData().toString();
     o.fbxSmoothing=m_smoothing->currentData().toString();
+    o.tempCleanup=m_tempCleanup->isChecked();
+    o.autosave=m_autosave->isChecked();
+    o.looseParts=m_looseParts->isChecked();
+    o.guardHighest=m_guardHighest->isChecked();
+    o.uvRepair=m_uvRepair->isChecked();
+    o.fixSource=m_fixSource->isChecked();
+    o.resculptBlend=m_resculptBlend->isChecked();
+    o.render=m_render->isChecked();
+    o.renderDimensions=m_renderDimensions->isChecked();
+    o.exportGltf=m_gltf->isChecked();
+    o.glbMode=m_glbMode->currentData().toString();
+    o.gltfMode=m_gltfMode->currentData().toString();
+    o.glbEmbedTextures=m_glbEmbed->isChecked();
+    o.gltfEmbedTextures=m_gltfEmbed->isChecked();
     return o;
+}
+// Each engine accepts its own single-file layouts; a choice both know is kept.
+void BlenderProcessingPage::fillExportModes(const QString& engine) {
+    if(m_modesEngine==engine)return;
+    m_modesEngine=engine;
+    const auto title=[](const QString& mode) {
+        if(mode==QLatin1String("COMBINED"))return QStringLiteral("One File per Asset");
+        if(mode==QLatin1String("SEPARATE"))return QStringLiteral("Separate Files / LODs");
+        if(mode==QLatin1String("SHARED"))return QStringLiteral("Separate LODs / Shared Textures");
+        if(mode==QLatin1String("AUTO"))return QStringLiteral("Follow Sort By");
+        if(mode==QLatin1String("ONLY_HIGH"))return QStringLiteral("Only HIGH");
+        if(mode==QLatin1String("ONLY_LOW"))return QStringLiteral("Only LOW");
+        if(mode==QLatin1String("ASSET_POSITIONS"))return QStringLiteral("One File per Asset + Keep Positions");
+        return QStringLiteral("Source + LODs");
+    };
+    for(const bool gltf:{false,true}) {
+        auto* combo=gltf?m_gltfMode:m_glbMode;
+        const QString chosen=combo->currentData().toString();
+        const QSignalBlocker blocker(combo);
+        combo->clear();
+        for(const auto& mode:PipelineOptions::exportModes(engine,gltf))combo->addItem(title(mode),mode);
+        const int index=combo->findData(chosen);
+        combo->setCurrentIndex(index>=0?index:combo->findData(gltf?QStringLiteral("SOURCE_AND_LODS"):QStringLiteral("ASSET_POSITIONS")));
+    }
 }
 void BlenderProcessingPage::setOptions(const PipelineOptions& o) {
     m_loadingOptions=true;
@@ -404,11 +519,27 @@ void BlenderProcessingPage::setOptions(const PipelineOptions& o) {
     m_glb->setChecked(o.exportGlb);
     m_normalMaps->setCurrentIndex(qMax(0,m_normalMaps->findData(o.fbxNormalMaps)));
     m_smoothing->setCurrentIndex(qMax(0,m_smoothing->findData(o.fbxSmoothing)));
+    m_tempCleanup->setChecked(o.tempCleanup);
+    m_autosave->setChecked(o.autosave);
+    m_looseParts->setChecked(o.looseParts);
+    m_guardHighest->setChecked(o.guardHighest);
+    m_uvRepair->setChecked(o.uvRepair);
+    m_fixSource->setChecked(o.fixSource);
+    m_resculptBlend->setChecked(o.resculptBlend);
+    m_render->setChecked(o.render);
+    m_renderDimensions->setChecked(o.renderDimensions);
+    m_gltf->setChecked(o.exportGltf);
+    fillExportModes(o.engine);
+    m_glbMode->setCurrentIndex(qMax(0,m_glbMode->findData(o.glbMode)));
+    m_gltfMode->setCurrentIndex(qMax(0,m_gltfMode->findData(o.gltfMode)));
+    m_glbEmbed->setChecked(o.glbEmbedTextures);
+    m_gltfEmbed->setChecked(o.gltfEmbedTextures);
     m_loadingOptions=false;
     optionsChanged();
 }
 void BlenderProcessingPage::optionsChanged() {
     if(m_loadingOptions)return;
+    fillExportModes(m_engineUnity->isChecked()?QStringLiteral("UNITY"):QStringLiteral("FAB"));
     const auto o=options();
     // Same visibility rules as the dialog: rebake options only for ZBrush, FBX options
     // only for an Unreal FBX export, Unity Name Index has two digits.
@@ -416,6 +547,11 @@ void BlenderProcessingPage::optionsChanged() {
     m_guardHigh->setVisible(o.zbrush());
     m_guardHigh->setEnabled(!o.skipRebake);
     m_resizeOptions->setVisible(o.resize);
+    m_resculptBlend->setVisible(!o.zbrush());
+    m_renderDimensions->setEnabled(o.render);
+    m_renderLods->setEnabled(o.render);
+    m_glbRow->setVisible(o.exportGlb);
+    m_gltfRow->setVisible(o.exportGltf);
     const bool fbxOptions=o.exportFbx && o.engine!=QLatin1String("UNITY");
     m_normalMaps->setEnabled(fbxOptions);
     m_smoothing->setEnabled(fbxOptions);
@@ -533,6 +669,7 @@ void BlenderProcessingPage::setSource(const QString& root) {
 void BlenderProcessingPage::sourceChanged() {
     if(!m_assetEdited)m_asset->setText(defaultAssetName(m_source->text().trimmed()));
     applyPackIndex();
+    if(m_cleanupText)m_cleanupText->clear();
     updateCheck();
 }
 
@@ -564,9 +701,27 @@ void BlenderProcessingPage::showReadiness() {
     else if(!QDir(source).entryList({"*.blend"},QDir::Files).isEmpty())prepareWhy=QStringLiteral("The pack already has a working .blend");
     m_prepare->setToolTip(prepareWhy.isEmpty()?QStringLiteral("Move source folders and archives to !SourceFiles, name the references and create the working blend"):prepareWhy);
     const bool ready=exists && m_start->isEnabled();
-    setChip(m_readyChip,ready?QStringLiteral("Ready for start"):QStringLiteral("Not ready"),ready?ChipState::Ready:ChipState::Warning);
+    const QString first=m_phases.value("phase1").toString("none"),second=m_phases.value("phase2").toString("none");
+    const bool finished=exists && m_phases.value("finished").toBool();
+    const auto phaseChip=[](QLabel* chip,int number,const QString& state) {
+        const bool done=state==QLatin1String("done"),failed=state==QLatin1String("failed"),partial=state==QLatin1String("partial");
+        setChip(chip,QStringLiteral("Phase %1 %2").arg(number).arg(done?QStringLiteral("finished"):failed?QStringLiteral("failed")
+                    :partial?QStringLiteral("not completed"):QStringLiteral("not run")),
+                done?ChipState::Ready:failed?ChipState::Error:partial?ChipState::Warning:ChipState::Idle);
+        chip->setVisible(true);
+    };
+    phaseChip(m_phase1Chip,1,first);
+    phaseChip(m_phase2Chip,2,second);
+    if(first==QLatin1String("none") && second==QLatin1String("none")) {m_phase1Chip->hide();m_phase2Chip->hide();}
+    if(finished)setChip(m_readyChip,QStringLiteral("Finished · Завершен"),ChipState::Ready);
+    else if(!ready && first==QLatin1String("done"))setChip(m_readyChip,QStringLiteral("Phase 1 finished"),ChipState::Warning);
+    else setChip(m_readyChip,ready?QStringLiteral("Ready for start"):QStringLiteral("Not ready"),ready?ChipState::Ready:ChipState::Warning);
     QString text;
     if(!exists)text=QStringLiteral("No pack folder");
+    else if(finished) {
+        const QString at=m_phases.value("finalized_at").toString().left(16).replace('T',' ');
+        text=at.isEmpty()?QStringLiteral("This pack is already finished"):QStringLiteral("This pack is already finished · %1").arg(at);
+    } else if(!ready && first==QLatin1String("done"))text=QStringLiteral("Phase 2 is not finished yet");
     else if(m_prepared)text=ready?QStringLiteral("Prepared pack"):m_start->toolTip().section('\n',0,0);
     else if(!ready)text=m_start->toolTip().section('\n',0,0);
     else text=QStringLiteral("Not prepared: you can prepare it first, or start as it is");
@@ -581,27 +736,49 @@ void BlenderProcessingPage::updateCheck() {
         m_check->setText("Choose a pack folder. Every supported mesh in it and its subfolders becomes one asset.");
         m_checkErrors={QStringLiteral("Choose the pack folder.")};
         m_prepared=false;
+        m_phases={};
     } else {
         const auto check=checkSource(source,name,m_format->currentText());
         m_checkErrors=check.errors;
         m_prepared=check.prepared;
+        m_phases=QFileInfo(source).isDir()?Projects::blenderPhases(source):QJsonObject();
+        const bool finished=m_phases.value("finished").toBool();
+        const bool firstDone=m_phases.value("phase1").toString()==QLatin1String("done");
+        const QString finishedText=QStringLiteral("<span style='color:#34d399;font-weight:700'>✓ This pack is already finished.</span> "
+            "<span style='color:#34d399'>Phase 1 finished · Phase 2 finished.</span>");
         // The pack of the shown job: its own working blend is not an error to report.
-        if(!m_record.jobId.isEmpty() && QDir::cleanPath(m_record.sourceDir).compare(QDir::cleanPath(source),Qt::CaseInsensitive)==0) {
+        const bool untouched=check.errors.isEmpty() && m_phases.value("phase1").toString()==QLatin1String("none")
+            && m_phases.value("phase2").toString()==QLatin1String("none");
+        if(!m_record.jobId.isEmpty() && !(untouched && isTerminal(m_record.state))
+           && QDir::cleanPath(m_record.sourceDir).compare(QDir::cleanPath(source),Qt::CaseInsensitive)==0) {
             m_blend->setText(QDir::toNativeSeparators(m_record.blendPath));
-            m_check->setText(QStringLiteral("This pack belongs to job %1 (%2). Choose a fresh pack folder for a new run.")
-                .arg(m_record.jobId.left(8),stateTitle(m_record.state).toLower()));
-            if(m_checkErrors.isEmpty())m_checkErrors<<QStringLiteral("This pack was already started from MeshFlow.");
+            const QString job=QStringLiteral("MeshFlow job %1 (%2).").arg(m_record.jobId.left(8),stateTitle(m_record.state).toLower());
+            m_check->setText(finished && isTerminal(m_record.state)?finishedText+QStringLiteral("<br>")+job
+                :QStringLiteral("This pack belongs to %1 Choose a fresh pack folder for a new run.").arg(job));
+            if(finished)m_checkErrors=QStringList{QStringLiteral("This pack is already finished.")};
+            else if(m_checkErrors.isEmpty())m_checkErrors<<QStringLiteral("This pack was already started from MeshFlow.");
         } else {
-        m_blend->setText(check.blendPath.isEmpty()?QStringLiteral("—"):check.blendPath);
+        const QString existing=packBlendFile(source,name);
+        m_blend->setText(finished && !existing.isEmpty()?QDir::toNativeSeparators(existing)
+                         :check.blendPath.isEmpty()?QStringLiteral("—"):check.blendPath);
         QStringList lines;
-        for(const auto& e:check.errors)lines<<QStringLiteral("<span style='color:#f0687a'>✕ %1</span>").arg(e.toHtmlEscaped());
-        if(!check.meshes.isEmpty()) {
+        if(finished) {
+            // Nothing is wrong with a finished pack: say so instead of the fresh-pack refusal.
+            m_checkErrors=QStringList{QStringLiteral("This pack is already finished.")};
+            lines<<finishedText<<QStringLiteral("To make it again, clean it up in the Cleanup panel and start over.");
+        } else if(firstDone && !check.errors.isEmpty()) {
+            lines<<QStringLiteral("<span style='color:#f5b84b'>Phase 1 is finished, Phase 2 is not. Finish it in Blender (Open Blend File), "
+                                  "or clean the pack up to start over.</span>");
+        } else {
+            for(const auto& e:check.errors)lines<<QStringLiteral("<span style='color:#f0687a'>✕ %1</span>").arg(e.toHtmlEscaped());
+        }
+        if(!finished && !check.meshes.isEmpty()) {
             QStringList shown=check.meshes.mid(0,6);
             for(auto& m:shown)m=m.toHtmlEscaped();
             lines<<QStringLiteral("<span style='color:#34d399'>%1 source mesh(es)</span>: %2%3").arg(check.meshes.size())
                    .arg(shown.join(", ")).arg(check.meshes.size()>6?QStringLiteral(", …"):QString());
         }
-        if(normalizeAssetName(name)!=name && !normalizeAssetName(name).isEmpty())
+        if(!finished && normalizeAssetName(name)!=name && !normalizeAssetName(name).isEmpty())
             lines<<QStringLiteral("Asset name is normalized to <b>%1</b>").arg(normalizeAssetName(name).toHtmlEscaped());
         m_check->setText(lines.join("<br>"));
         }
@@ -619,6 +796,134 @@ void BlenderProcessingPage::updateCheck() {
     m_start->setToolTip(busy?QStringLiteral("A Blender pipeline is running"):!workerOk?config.problems().join('\n')
                             :!m_checkErrors.isEmpty()?m_checkErrors.join('\n'):optionProblems.join('\n'));
     showReadiness();
+    updateCleanup(busy,workerOk);
+    if(m_reference)m_reference->showPack(m_source->text().trimmed());
+}
+
+QWidget* BlenderProcessingPage::createCleanupBox() {
+    auto* box=new QGroupBox("Cleanup",this);
+    auto* layout=new QVBoxLayout(box);
+    layout->setSpacing(8);
+    layout->addWidget(makeMutedLabel("The toolkit's cleanups. Blender opens the pack and lists the files first; nothing is deleted "
+                                     "until you confirm. The source folder !⁠SourceFiles, the references and the working blend stay.",box));
+    auto* row=new QHBoxLayout;
+    row->setSpacing(8);
+    const QList<QPair<QString,QString>> actions={{"TEMP","Finalize: clear temp files"},{"PHASE2","Clear Phase 2 files"},
+                                                 {"ALL","Start from scratch"}};
+    for(const auto& action:actions) {
+        const QString mode=action.first;
+        auto* button=new QPushButton(Theme::icon(mode==QLatin1String("TEMP")?"archive":"close",16),action.second,box);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setAutoDefault(false);
+        button->setMinimumHeight(30);
+        if(mode==QLatin1String("ALL"))button->setStyleSheet("QPushButton:enabled{color:#f0687a;}");
+        connect(button,&QPushButton::clicked,this,[this,mode]{previewCleanup(mode);});
+        row->addWidget(button,1);
+        m_cleanup.insert(mode,button);
+    }
+    layout->addLayout(row);
+    m_cleanupText=makeMutedLabel({},box);
+    layout->addWidget(m_cleanupText);
+    return box;
+}
+
+void BlenderProcessingPage::updateCleanup(bool busy,bool workerOk) {
+    if(m_cleanup.isEmpty())return;
+    const QString source=m_source->text().trimmed();
+    const bool exists=!source.isEmpty() && QFileInfo(source).isDir();
+    const QHash<QString,QString> help={
+        {"TEMP","Delete backup saves, extra .blend files, Bakes and batch_reports of a finished pack"},
+        {"PHASE2","Delete the ! folders (except !SourceFiles) and Textures to run Phase 2 again"},
+        {"ALL","Delete everything the pipeline made, keeping the sources and the working blend, to start over"}};
+    for(auto it=m_cleanup.begin();it!=m_cleanup.end();++it) {
+        const QString why=!exists?QStringLiteral("Choose a pack folder first"):busy?QStringLiteral("A Blender job is running")
+            :!workerOk?QStringLiteral("The Blender worker is not configured"):cleanupRefusal(source,it.key());
+        it.value()->setEnabled(why.isEmpty());
+        it.value()->setToolTip(why.isEmpty()?help.value(it.key()):why);
+    }
+}
+
+void BlenderProcessingPage::previewCleanup(const QString& mode) {
+    updateCheck();
+    if(m_call || !m_cleanup.value(mode)->isEnabled())return;
+    const QString source=QFileInfo(m_source->text().trimmed()).absoluteFilePath();
+    m_cleanupText->setText("Starting Blender to scan the pack…");
+    m_call=m_dispatcher.invokeAsync("blender.cleanup_preview",{{"source_dir",source},{"mode",mode}},Caller::Ui);
+    connect(m_call,&ToolCall::finished,this,[this,source,mode](const ToolResult& result){
+        m_call=nullptr;
+        m_cleanupText->setText(result.ok||result.cancelled?QString():result.error);
+        if(!result.ok && !result.cancelled)QMessageBox::warning(this,"Cleanup",result.error);
+        updateCheck();
+        // The confirmation opens after the call has finished delivering its result.
+        if(result.ok)QTimer::singleShot(0,this,[this,source,mode,data=result.data]{confirmCleanup(source,mode,data);});
+    });
+    updateCheck();
+}
+
+void BlenderProcessingPage::confirmCleanup(const QString& source,const QString& mode,const QJsonObject& preview) {
+    const qint64 files=preview.value("files").toInteger();
+    const auto size=[](double bytes){return QStringLiteral("%1 MB").arg(bytes/1048576.0,0,'f',1);};
+    if(files==0 && preview.value("collections").toInt()==0) {
+        m_cleanupText->setText("Nothing to clean: the pack has no such files.");
+        return;
+    }
+    QStringList lines;
+    for(const auto& value:preview.value("categories").toArray()) {
+        const auto c=value.toObject();
+        if(c.value("keep").toBool())lines<<QStringLiteral("Keep: %1").arg(c.value("label").toString());
+        else if(c.value("files").toInt()>0)
+            lines<<QStringLiteral("Delete: %1 — %2 file(s), %3").arg(c.value("label").toString()).arg(c.value("files").toInt()).arg(size(c.value("bytes").toDouble()));
+    }
+    if(preview.value("collections").toInt()>0)
+        lines<<QStringLiteral("Remove %1 asset collection(s) from the working blend").arg(preview.value("collections").toInt());
+    QStringList warnings;
+    const QString publication=Projects::inspectPack(source).value("publication").toObject().value("status").toString();
+    if(mode!=QLatin1String("TEMP") && (publication==QLatin1String("published") || publication==QLatin1String("in_review")))
+        warnings<<QStringLiteral("This pack is %1: its exported files will be deleted.").arg(Projects::publicationTitle(publication).toLower());
+    if(mode==QLatin1String("ALL") && !preview.value("restartable").toBool())
+        warnings<<QStringLiteral("This pack has the older layout: after the reset MeshFlow cannot start it, start it from Blender.");
+    warnings<<QStringLiteral("Deleted files cannot be restored. Close other Blender windows with this pack first.");
+    QStringList items;
+    for(const auto& item:preview.value("items").toArray())items<<item.toString();
+    if(preview.value("item_count").toInt()>items.size())items<<QStringLiteral("… %1 entries in total").arg(preview.value("item_count").toInt());
+
+    QMessageBox box(QMessageBox::Warning,"Cleanup",
+        QStringLiteral("%1\n\nDelete %2 file(s), %3?").arg(QDir::toNativeSeparators(source)).arg(files).arg(size(preview.value("bytes").toDouble())),
+        QMessageBox::Cancel,this);
+    box.setInformativeText(lines.join('\n')+QStringLiteral("\n\n")+warnings.join('\n'));
+    box.setDetailedText(items.join('\n'));
+    auto* remove=box.addButton("Delete",QMessageBox::DestructiveRole);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.exec();
+    if(box.clickedButton()!=remove) {m_cleanupText->setText("Cleanup cancelled; nothing was deleted.");return;}
+    if(mode!=QLatin1String("TEMP")) {
+        // A reset throws away finished work: the pack name has to be typed.
+        const QString name=QFileInfo(source).fileName();
+        bool ok=false;
+        const QString typed=QInputDialog::getText(this,"Confirm reset",
+            QStringLiteral("Type the pack folder name to delete its files:\n%1").arg(name),QLineEdit::Normal,{},&ok);
+        if(!ok || typed.trimmed()!=name) {m_cleanupText->setText("The name does not match; nothing was deleted.");return;}
+    }
+    if(m_call)return;
+    m_cleanupText->setText("Cleaning the pack in Blender…");
+    m_call=m_dispatcher.invokeAsync("blender.cleanup_pack",{{"source_dir",source},{"mode",mode},
+        {"expect",QJsonObject{{"files",files},{"bytes",preview.value("bytes").toInteger()}}}},Caller::Ui);
+    connect(m_call,&ToolCall::finished,this,[this,size](const ToolResult& result){
+        m_call=nullptr;
+        if(result.ok) {
+            const QString done=QStringLiteral("Cleanup done: %1 file(s), %2 deleted.").arg(result.data.value("deleted_files").toInteger())
+                .arg(size(result.data.value("deleted_bytes").toDouble()));
+            m_cleanupText->setText(done);
+            appendLog(done,"#34d399");
+            for(const auto& e:result.data.value("errors").toArray())appendLog(e.toString(),"#f5b84b");
+        } else if(!result.cancelled) {
+            m_cleanupText->setText(result.error);
+            appendLog(result.error,"#f0687a");
+            QMessageBox::warning(this,"Cleanup",result.error);
+        }
+        updateCheck();
+    });
+    updateCheck();
 }
 
 void BlenderProcessingPage::refreshWorker() {
@@ -788,7 +1093,9 @@ void BlenderProcessingPage::render(const JobRecord& record,const Observation& ob
         .arg(qRound(observation.heartbeatAge)).arg(record.pid).arg(processAlive(record.pid)?QString():QStringLiteral(" · exited")));
 
     const auto applied=s.value("options").toObject(record.options);
-    m_fields["options"]->setText(applied.isEmpty()?QStringLiteral("— (worker defaults)"):PipelineOptions::fromJson(applied).summary());
+    auto shown=PipelineOptions::fromJson(applied);
+    if(!applied.contains("resize"))shown.resize=false; // a job from before Resize Before LODs
+    m_fields["options"]->setText(applied.isEmpty()?QStringLiteral("— (worker defaults)"):shown.summary());
 
     // Result: what Blender reported, never inferred.
     m_issues->clear();

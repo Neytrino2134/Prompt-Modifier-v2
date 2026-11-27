@@ -147,7 +147,18 @@ QJsonObject PipelineOptions::toJson() const {
     if(zbrush()) {
         json.insert("skip_rebake",skipRebake);
         json.insert("topology_guard_high",topologyGuardHigh && !skipRebake);
-    }
+    } else json.insert("resculpt_blend",resculptBlend);
+    json.insert("temp_cleanup",tempCleanup);
+    json.insert("autosave",autosave);
+    json.insert("loose_parts",looseParts);
+    json.insert("guard_highest",guardHighest);
+    json.insert("uv_repair",uvRepair);
+    json.insert("fix_source",fixSource);
+    json.insert("render",render);
+    json.insert("render_dimensions",renderDimensions);
+    json.insert("export_gltf",exportGltf);
+    if(exportGlb) {json.insert("glb_mode",glbMode);json.insert("glb_embed_textures",glbEmbedTextures);}
+    if(exportGltf) {json.insert("gltf_mode",gltfMode);json.insert("gltf_embed_textures",gltfEmbedTextures);}
     return json;
 }
 PipelineOptions PipelineOptions::fromJson(const QJsonObject& json) {
@@ -167,7 +178,33 @@ PipelineOptions PipelineOptions::fromJson(const QJsonObject& json) {
     o.exportGlb=json.value("export_glb").toBool(o.exportGlb);
     o.fbxNormalMaps=json.value("fbx_normal_maps").toString(o.fbxNormalMaps);
     o.fbxSmoothing=json.value("fbx_smoothing").toString(o.fbxSmoothing);
+    const auto flag=[&json](const char* key,bool& value){value=json.value(QLatin1String(key)).toBool(value);};
+    flag("temp_cleanup",o.tempCleanup);
+    flag("autosave",o.autosave);
+    flag("loose_parts",o.looseParts);
+    flag("guard_highest",o.guardHighest);
+    flag("uv_repair",o.uvRepair);
+    flag("fix_source",o.fixSource);
+    flag("resculpt_blend",o.resculptBlend);
+    flag("render",o.render);
+    flag("render_dimensions",o.renderDimensions);
+    flag("export_gltf",o.exportGltf);
+    flag("glb_embed_textures",o.glbEmbedTextures);
+    flag("gltf_embed_textures",o.gltfEmbedTextures);
+    o.glbMode=json.value("glb_mode").toString(o.glbMode);
+    o.gltfMode=json.value("gltf_mode").toString(o.gltfMode);
     return o;
+}
+QStringList PipelineOptions::startOptionKeys() {
+    return {"temp_cleanup","autosave","loose_parts","guard_highest","uv_repair","fix_source","resculpt_blend",
+            "render","render_dimensions","glb_mode","glb_embed_textures","gltf_mode","gltf_embed_textures"};
+}
+QStringList PipelineOptions::exportModes(const QString& engine,bool gltf) {
+    if(engine==QLatin1String("UNITY"))
+        return gltf?QStringList{"COMBINED","SHARED","ASSET_POSITIONS","SOURCE_AND_LODS"}
+                   :QStringList{"SEPARATE","COMBINED","ASSET_POSITIONS","SOURCE_AND_LODS"};
+    return gltf?QStringList{"COMBINED","SHARED","AUTO","ONLY_HIGH","ONLY_LOW","ASSET_POSITIONS","SOURCE_AND_LODS"}
+               :QStringList{"COMBINED","SEPARATE","AUTO","ONLY_HIGH","ONLY_LOW","ASSET_POSITIONS","SOURCE_AND_LODS"};
 }
 QStringList PipelineOptions::problems() const {
     QStringList p;
@@ -177,7 +214,9 @@ QStringList PipelineOptions::problems() const {
         p<<QStringLiteral("Name Index and Version Index must be numbers (Unity Name Index: 00–99)");
     if(!QStringList{"simple","standard","detailed","complex","custom"}.contains(lodPreset))
         p<<QStringLiteral("Unknown LOD preset");
-    if(!exportFbx && !exportGlb)p<<QStringLiteral("Choose FBX, GLB or both");
+    if(!exportFbx && !exportGlb && !exportGltf)p<<QStringLiteral("Choose FBX, GLB or GLTF");
+    if(exportGlb && !exportModes(engine,false).contains(glbMode))p<<QStringLiteral("Unknown GLB mode for this pipeline");
+    if(exportGltf && !exportModes(engine,true).contains(gltfMode))p<<QStringLiteral("Unknown GLTF mode for this pipeline");
     if(resize && !(resizeHeight>=0.001 && resizeHeight<=100000))p<<QStringLiteral("Resize height must be at least 0.001 m");
     if(resize && resizeMode!=QLatin1String("FIRST_FACTOR") && resizeMode!=QLatin1String("EACH_HEIGHT"))p<<QStringLiteral("Unknown resize method");
     if(!QStringList{"OPENGL","DIRECTX","BOTH"}.contains(fbxNormalMaps))p<<QStringLiteral("Unknown FBX normal maps mode");
@@ -186,17 +225,22 @@ QStringList PipelineOptions::problems() const {
 }
 QStringList PipelineOptions::stages() const {
     QStringList s{QStringLiteral("Restore and Processing"),QStringLiteral("Prepare LODs / Rename"),
-                  QStringLiteral("Export Prepared GLB / FBX"),QStringLiteral("Export Blend")};
+                  QStringLiteral("Export Prepared Models"),QStringLiteral("Export Blend")};
     if(resize)s.insert(1,QStringLiteral("Resize Before LODs"));
     if(zbrush())s<<QStringLiteral("Export ZBrush / Build ZTL")<<QStringLiteral("Cleanup Temporary Collections / Mesh");
-    s<<QStringLiteral("Auto Render");
-    if(renderLods)s<<QStringLiteral("LOD Renders");
+    if(render) {
+        s<<QStringLiteral("Auto Render");
+        if(renderDimensions)s<<QStringLiteral("Dimension Renders");
+        if(renderLods)s<<QStringLiteral("LOD Renders");
+    }
+    if(tempCleanup)s<<QStringLiteral("Clear Temporary Files");
     return s;
 }
 QString PipelineOptions::summary() const {
     QStringList formats;
     if(exportFbx)formats<<QStringLiteral("FBX");
     if(exportGlb)formats<<QStringLiteral("GLB");
+    if(exportGltf)formats<<QStringLiteral("GLTF");
     QString text=zbrush()?QStringLiteral("Unreal Export + ZBrush"):QStringLiteral("Unreal Export");
     if(zbrush() && skipRebake)text+=QStringLiteral(" (skip rebake)");
     text+=QStringLiteral(" · %1 · %2/%3 · %4").arg(engine==QLatin1String("UNITY")?QStringLiteral("Unity"):QStringLiteral("Unreal (FAB)"),
@@ -208,7 +252,12 @@ QString PipelineOptions::summary() const {
     return text;
 }
 PipelineOptions PipelineOptions::load() {
-    return fromJson(QJsonDocument::fromJson(QSettings().value("blender/phase2_options").toByteArray()).object());
+    auto saved=QJsonDocument::fromJson(QSettings().value("blender/phase2_options").toByteArray()).object();
+    // A choice saved before the dialog's current defaults keeps the pack naming and export
+    // settings; the preset, rebake and resize start from the new defaults once.
+    if(!saved.contains("temp_cleanup"))
+        for(const auto* key:{"preset","skip_rebake","topology_guard_high","resize","resize_height","resize_mode"})saved.remove(QLatin1String(key));
+    return fromJson(saved);
 }
 void PipelineOptions::save() const {
     QSettings().setValue("blender/phase2_options",QJsonDocument(toJson()).toJson(QJsonDocument::Compact));

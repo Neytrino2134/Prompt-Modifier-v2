@@ -20,10 +20,30 @@ QString projectFilePath(const QString& packRoot);
 QJsonObject loadProjectFile(const QString& packRoot);
 bool saveProjectFile(const QString& packRoot,const QJsonObject& data,QString* error);
 
+// Where the two Blender phases of a pack stand, read from the toolkit's reports and
+// manifests (!Blend/MeshInfo_BlendGenerated.json is Phase 1, MeshInfo_BlendFinal.json is
+// Phase 2, the import manifest and batch_reports tell about failed or interrupted runs):
+// {phase1, phase2: none|partial|failed|done, finished, finalized_at, summary}.
+// "finished" means Phase 2 is complete: the pack needs no further Blender run.
+QJsonObject blenderPhases(const QString& packRoot);
+
+// Blender time of the pack's reports, kept in meshflow.project.json before a cleanup
+// deletes them: {seconds, runs, first_at, last_at}. Empty when there is nothing to keep.
+QJsonObject blenderTimingArchive(const QString& packRoot);
+// Writes that archive (added to an older one) into the project file. True when there is
+// nothing to keep or it was saved.
+bool keepBlenderTiming(const QString& packRoot,QString* error);
+
+// Reference pictures of a pack, the cover first: <folder>_REF_NN at the pack root, else
+// other root images named "..._Ref", else any root image (a pack not prepared yet), else
+// the Fab thumbnail.
+QStringList referenceImages(const QString& packRoot);
+
 // Pack folders of a library folder: sub-folders with a number in front or pipeline folders.
 QStringList findPacks(const QString& libraryFolder);
 
 // {pack, root, index, created_at, assets, assets_source, meshes, listing_id, title,
+//  blender_phases (see above),
 //  stages:{<id>:{state: none|partial|done, seconds (null = not measured), runs, last_at, detail}},
 //  publication:{status, source: auto|manual, submitted_at, published_at}, excluded, notes,
 //  machine_seconds, first_activity, last_activity}

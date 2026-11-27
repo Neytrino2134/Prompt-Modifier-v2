@@ -1,5 +1,6 @@
 #include "PackSourceBar.h"
 #include "MeshFlowTheme.h"
+#include "Widgets.h"
 #include "modules/Projects/PackInspector.h"
 #include "modules/Projects/ProjectStore.h"
 #include <QAbstractItemView>
@@ -13,8 +14,11 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPainter>
+#include <QPixmap>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QTimer>
 #include <QUrl>
 #include <QWheelEvent>
 
@@ -30,6 +34,24 @@ protected:
 private:
     std::function<void()> m_refresh;
 };
+// Green: finished; amber: started and not finished. Fresh packs get an empty space.
+QColor phaseColor(const QJsonObject& phases) {
+    if(phases.value("finished").toBool())return Theme::ok;
+    const QString first=phases.value("phase1").toString(),second=phases.value("phase2").toString();
+    if(first==QLatin1String("failed") || second==QLatin1String("failed"))return Theme::error;
+    if(first!=QLatin1String("none") || second!=QLatin1String("none"))return Theme::warning;
+    return Qt::transparent;
+}
+QIcon dot(const QColor& color) {
+    QPixmap pixmap(24,24);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+    painter.drawEllipse(QRectF(5,5,14,14));
+    return QIcon(pixmap);
+}
 }
 
 PackSourceBar::PackSourceBar(QWidget* parent):QWidget(parent) {
@@ -58,6 +80,8 @@ PackSourceBar::PackSourceBar(QWidget* parent):QWidget(parent) {
     connect(m_edit,&QComboBox::activated,this,[this](int index){commit(m_edit->itemData(index).toString());});
     connect(m_edit->lineEdit(),&QLineEdit::editingFinished,this,[this]{commit(m_edit->currentText());});
     row->addWidget(m_edit,1);
+    m_status=makeChip({},ChipState::Idle,this);
+    row->addWidget(m_status);
 
     const auto button=[this,row](const QString& text,const QString& icon,const QString& tip) {
         auto* b=new QPushButton(text,this);
@@ -75,6 +99,10 @@ PackSourceBar::PackSourceBar(QWidget* parent):QWidget(parent) {
     connect(button({},"gear","Change the pack catalog folder"),&QPushButton::clicked,this,&PackSourceBar::chooseLibrary);
     connect(button("Browse…","folder","Choose a pack folder outside the catalog"),&QPushButton::clicked,this,&PackSourceBar::chooseFolder);
     reloadPacks();
+    // Blender and the cleanup change a pack while it stays selected.
+    auto* timer=new QTimer(this);
+    connect(timer,&QTimer::timeout,this,&PackSourceBar::updateState);
+    timer->start(4000);
 }
 
 QString PackSourceBar::root() const {return m_root;}
@@ -86,7 +114,13 @@ void PackSourceBar::reloadPacks() {
     m_edit->clear();
     for(const auto& pack:Projects::findPacks(m_library)) {
         m_edit->addItem(QFileInfo(pack).fileName(),pack);
-        m_edit->setItemData(m_edit->count()-1,QDir::toNativeSeparators(pack),Qt::ToolTipRole);
+        const auto phases=Projects::blenderPhases(pack);
+        const int item=m_edit->count()-1;
+        m_edit->setItemIcon(item,dot(phaseColor(phases)));
+        const bool finished=phases.value("finished").toBool();
+        if(finished)m_edit->setItemData(item,QColor(Theme::ok),Qt::ForegroundRole);
+        m_edit->setItemData(item,QStringLiteral("%1\n%2%3").arg(QDir::toNativeSeparators(pack),
+            finished?QStringLiteral("Finished · "):QString(),phases.value("summary").toString()),Qt::ToolTipRole);
     }
     // Keep what the field showed: reloading must not change the selected pack.
     if(m_root.isEmpty()) {m_edit->setCurrentIndex(-1);m_edit->setEditText(typed);}
@@ -148,7 +182,19 @@ void PackSourceBar::chooseLibrary() {
 void PackSourceBar::updateState() {
     const bool exists=!m_root.isEmpty() && QFileInfo(m_root).isDir();
     m_open->setEnabled(exists);
-    m_edit->lineEdit()->setStyleSheet(m_root.isEmpty()||exists?QString():QStringLiteral("color:#f0687a;"));
+    const auto phases=exists?Projects::blenderPhases(m_root):QJsonObject();
+    const bool finished=phases.value("finished").toBool();
+    const bool firstDone=phases.value("phase1").toString()==QLatin1String("done");
+    const bool failed=phases.value("phase1").toString()==QLatin1String("failed") || phases.value("phase2").toString()==QLatin1String("failed");
+    m_status->setVisible(finished || firstDone || failed);
+    if(finished)setChip(m_status,QStringLiteral("Finished · Завершен"),ChipState::Ready);
+    else if(failed)setChip(m_status,QStringLiteral("Blender failed"),ChipState::Error);
+    else if(firstDone)setChip(m_status,QStringLiteral("Phase 1 finished"),ChipState::Warning);
+    m_status->setToolTip(phases.value("summary").toString());
+    // Only the colour: the field keeps the combo box's own frame and padding.
+    const QString color=!m_root.isEmpty() && !exists?QStringLiteral("#f0687a"):finished?QStringLiteral("#34d399"):QString();
+    const QString style=color.isEmpty()?QString():QStringLiteral("color:%1;background:transparent;border:none;padding:0;margin:0;min-height:0;").arg(color);
+    if(m_edit->lineEdit()->styleSheet()!=style)m_edit->lineEdit()->setStyleSheet(style);
     m_edit->setToolTip(m_root.isEmpty()?QStringLiteral("The asset pack every pipeline stage works on")
                                        :QDir::toNativeSeparators(m_root));
 }

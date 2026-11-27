@@ -2,6 +2,7 @@
 #include <QWidget>
 
 class QComboBox;
+class QLabel;
 
 namespace MeshFlow::Ui {
 // The one asset-pack folder of the whole pipeline (AI generation .. Marketplace). It sits in the
@@ -29,6 +30,7 @@ private:
     QString resolve(const QString& text) const;
     QComboBox* m_edit=nullptr;
     QWidget* m_open=nullptr;
+    QLabel* m_status=nullptr;      // Blender phases of the selected pack
     QString m_root;
     QString m_library;
 };

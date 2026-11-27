@@ -131,6 +131,8 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/NavigationPanel.cpp
     ui/PackSourceBar.h
     ui/PackSourceBar.cpp
+    ui/ReferencePreview.h
+    ui/ReferencePreview.cpp
     ui/DashboardPage.h
     ui/DashboardPage.cpp
     ui/PlaceholderPage.h

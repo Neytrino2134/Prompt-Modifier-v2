@@ -1,6 +1,7 @@
 #pragma once
 #include "modules/BlenderProcessing/BlenderJobStore.h"
 #include <QHash>
+#include <QJsonObject>
 #include <QPointer>
 #include <QWidget>
 
@@ -20,6 +21,7 @@ class QTimer;
 namespace MeshFlow {class ToolCall;class ToolDispatcher;}
 
 namespace MeshFlow::Ui {
+class ReferencePreview;
 // Blender Processing: starts Blender with AI Retopo Toolkit for a pack folder, runs
 // Phase 1 + Phase 2 through the toolkit's local agent API and follows the job until
 // Blender reports completed or failed. The job is stored, so monitoring resumes after
@@ -40,6 +42,13 @@ protected:
 private:
     QWidget* createPackBox();
     QWidget* createWorkerBox();
+    QWidget* createCleanupBox();
+    ReferencePreview* m_reference=nullptr;
+    void updateCleanup(bool busy,bool workerOk);
+    void previewCleanup(const QString& mode);
+    void confirmCleanup(const QString& source,const QString& mode,const QJsonObject& preview);
+    QHash<QString,QPushButton*> m_cleanup;   // mode -> button
+    QLabel* m_cleanupText=nullptr;
     QWidget* createPhase2Box();
     Blender::PipelineOptions options() const;
     void setOptions(const Blender::PipelineOptions& options);
@@ -76,6 +85,9 @@ private:
     QLabel* m_readyChip=nullptr;
     QLabel* m_readyText=nullptr;
     bool m_prepared=false;
+    QJsonObject m_phases;                 // Projects::blenderPhases of the chosen pack
+    QLabel* m_phase1Chip=nullptr;
+    QLabel* m_phase2Chip=nullptr;
     QCheckBox* m_resize=nullptr;
     QWidget* m_resizeOptions=nullptr;
     QDoubleSpinBox* m_resizeHeight=nullptr;
@@ -97,6 +109,24 @@ private:
     QPushButton* m_glb=nullptr;
     QComboBox* m_lodPreset=nullptr;
     QCheckBox* m_renderLods=nullptr;
+    QCheckBox* m_render=nullptr;
+    QCheckBox* m_renderDimensions=nullptr;
+    QCheckBox* m_tempCleanup=nullptr;
+    QCheckBox* m_autosave=nullptr;
+    QCheckBox* m_looseParts=nullptr;
+    QCheckBox* m_guardHighest=nullptr;
+    QCheckBox* m_uvRepair=nullptr;
+    QCheckBox* m_fixSource=nullptr;
+    QCheckBox* m_resculptBlend=nullptr;
+    QPushButton* m_gltf=nullptr;
+    QWidget* m_glbRow=nullptr;
+    QWidget* m_gltfRow=nullptr;
+    QComboBox* m_glbMode=nullptr;
+    QComboBox* m_gltfMode=nullptr;
+    QCheckBox* m_glbEmbed=nullptr;
+    QCheckBox* m_gltfEmbed=nullptr;
+    QString m_modesEngine;                // engine whose layouts the mode lists show
+    void fillExportModes(const QString& engine);
     QComboBox* m_normalMaps=nullptr;
     QComboBox* m_smoothing=nullptr;
     QLabel* m_stages=nullptr;

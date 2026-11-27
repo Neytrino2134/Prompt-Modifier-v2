@@ -1074,9 +1074,17 @@ private slots:
 
     void blenderPipelineOptions() {
         using namespace MeshFlow::Blender;
+        PipelineOptions initial;                                 // the start dialog's defaults
+        QVERIFY(initial.zbrush() && initial.skipRebake && initial.resize && initial.tempCleanup && initial.render);
+        QVERIFY(initial.exportFbx && initial.exportGlb && !initial.exportGltf);
+        QCOMPARE(initial.toJson().value("glb_mode").toString(),QStringLiteral("ASSET_POSITIONS"));
+        QVERIFY(!initial.toJson().contains("gltf_mode"));
+        QVERIFY(!initial.toJson().contains("resculpt_blend"));  // Unreal preset only
         PipelineOptions defaults;
+        defaults.preset="UNREAL";
         auto json=defaults.toJson();
         QCOMPARE(json.value("preset").toString(),QStringLiteral("UNREAL"));
+        QVERIFY(json.value("resculpt_blend").toBool());
         QCOMPARE(json.value("name_index").toString(),QStringLiteral("00"));
         QCOMPARE(json.value("version_index").toString(),QStringLiteral("01"));
         QCOMPARE(json.value("fbx_normal_maps").toString(),QStringLiteral("BOTH"));
@@ -1102,6 +1110,20 @@ private slots:
         PipelineOptions bad;
         bad.exportFbx=bad.exportGlb=false;
         QVERIFY(bad.problems().join(' ').contains("FBX, GLB"));
+        bad.exportGltf=true;
+        QVERIFY(bad.problems().isEmpty());
+        bad.gltfMode="SEPARATE";                                 // a GLB layout
+        QVERIFY(!bad.problems().isEmpty());
+        bad=PipelineOptions{};
+        bad.engine="UNITY";
+        bad.glbMode="AUTO";                                      // Unreal only
+        QVERIFY(!bad.problems().isEmpty());
+        PipelineOptions switched;
+        switched.render=switched.tempCleanup=switched.uvRepair=false;
+        switched.exportGltf=true;switched.gltfEmbedTextures=true;
+        const auto read=PipelineOptions::fromJson(switched.toJson());
+        QVERIFY(!read.render && !read.tempCleanup && !read.uvRepair && read.exportGltf && read.gltfEmbedTextures);
+        QVERIFY(!read.stages().contains("Auto Render") && !read.stages().contains("Clear Temporary Files"));
         bad=PipelineOptions{};
         bad.engine="UNITY";
         bad.nameIndex=100;                                       // Unity name index has two digits
@@ -1668,6 +1690,93 @@ private slots:
         release=true;
         QVERIFY(dispatcher.waitForIdle(5000));
     }
+    // The cover of a pack: its numbered references first, older names as a fallback.
+    void packReferenceImages() {
+        using namespace MeshFlow::Projects;
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/07_Rocks_TEST";
+        QDir().mkpath(pack);
+        const auto names=[&pack]{
+            QStringList list;
+            for(const auto& path:referenceImages(pack))list<<QFileInfo(path).fileName();
+            return list;
+        };
+        QVERIFY(names().isEmpty());
+        writeFile(pack+"/MediaGallery/FAB/01_Thumbnail.jpg","t");
+        QCOMPARE(names(),QStringList{"01_Thumbnail.jpg"});
+        writeFile(pack+"/concept.png","c");
+        QCOMPARE(names(),QStringList{"concept.png"});
+        writeFile(pack+"/Stylized_Rock_Ref.png","r");
+        QCOMPARE(names(),QStringList{"Stylized_Rock_Ref.png"});
+        writeFile(pack+"/07_Rocks_TEST_REF_02.png","2");
+        writeFile(pack+"/07_Rocks_TEST_REF_01.png","1");
+        writeFile(pack+"/07_Rocks_TEST_REF_01.txt","x");
+        QCOMPARE(names(),(QStringList{"07_Rocks_TEST_REF_01.png","07_Rocks_TEST_REF_02.png","Stylized_Rock_Ref.png"}));
+        QVERIFY(referenceImages({}).isEmpty());
+    }
+
+    // Phase 1 / Phase 2 state of a pack, from the toolkit's manifests and reports.
+    void blenderPhaseStates() {
+        using namespace MeshFlow::Projects;
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/07_Rocks";
+        QDir().mkpath(pack);
+        const auto state=[&pack](const char* key){return blenderPhases(pack).value(key).toString();};
+        QCOMPARE(state("phase1"),QStringLiteral("none"));
+        QCOMPARE(state("phase2"),QStringLiteral("none"));
+        writeFile(pack+"/batch_reports/20261127_010000_aa/summary.json",R"({"phase":1,"status":"RUNNING","timings":null})");
+        QCOMPARE(state("phase1"),QStringLiteral("partial"));
+        writeFile(pack+"/batch_reports/20261127_010000_aa/summary.json",R"({"phase":1,"status":"DONE","failed_files":1})");
+        QCOMPARE(state("phase1"),QStringLiteral("failed"));
+        writeFile(pack+"/batch_reports/20261127_020000_bb/summary.json",
+                  R"({"phase":1,"status":"DONE","failed_files":0,"timings":{"phase1_seconds":300}})");
+        writeFile(pack+"/!Blend/MeshInfo_BlendGenerated.json","{}");
+        QCOMPARE(state("phase1"),QStringLiteral("done"));       // the newest report counts
+        QCOMPARE(state("phase2"),QStringLiteral("none"));
+        QVERIFY(!blenderPhases(pack).value("finished").toBool());
+        QCOMPARE(inspectPack(pack).value("stages").toObject().value("blender").toObject().value("state").toString(),QStringLiteral("partial"));
+        writeFile(pack+"/batch_reports/20261127_030000_cc_phase2/summary.json",
+                  R"({"phase":2,"status":"COMPLETED","failed_files":0,"timings":{"phase2_seconds":200}})");
+        writeFile(pack+"/!Blend/MeshInfo_BlendFinal.json","{}");
+        QVERIFY(blenderPhases(pack).value("finished").toBool());
+        QVERIFY(blenderPhases(pack).value("summary").toString().contains("Phase 2 finished"));
+        QVERIFY(!blenderPhases(pack).value("finalized_at").toString().isEmpty());
+        // A cleanup removes the reports: the manifests still say finished, the time is kept.
+        const auto kept=blenderTimingArchive(pack);
+        QCOMPARE(kept.value("seconds").toDouble(),500.0);
+        QDir(pack+"/batch_reports").removeRecursively();
+        QVERIFY(blenderPhases(pack).value("finished").toBool());
+        QVERIFY(blenderTimingArchive(pack).isEmpty());
+        QString error;
+        QVERIFY(saveProjectFile(pack,{{"blender_archive",kept}},&error));
+        const auto blender=inspectPack(pack).value("stages").toObject().value("blender").toObject();
+        QCOMPARE(blender.value("state").toString(),QStringLiteral("done"));
+        QCOMPARE(blender.value("seconds").toDouble(),500.0);
+        // Cleanups: finalizing needs a finished pack, a reset needs the sources.
+        using namespace MeshFlow::Blender;
+        QVERIFY(cleanupRefusal(pack,"TEMP").contains("working .blend"));
+        writeFile(pack+"/07_Rocks.blend","b");
+        QVERIFY(cleanupRefusal(pack,"TEMP").isEmpty());
+        QVERIFY(cleanupRefusal(pack,"ALL").contains("!SourceFiles"));
+        writeFile(pack+"/!SourceFiles/a/mesh.glb","m");
+        QVERIFY(cleanupRefusal(pack,"ALL").isEmpty());
+        // Later runs are counted beside the archived time, the same reports only once.
+        writeFile(pack+"/batch_reports/20991127_010000_dd/summary.json",
+                  R"({"phase":1,"status":"DONE","timings":{"phase1_seconds":40}})");
+        QCOMPARE(inspectPack(pack).value("stages").toObject().value("blender").toObject().value("seconds").toDouble(),540.0);
+        QVERIFY(keepBlenderTiming(pack,&error));
+        QCOMPARE(loadProjectFile(pack).value("blender_archive").toObject().value("seconds").toDouble(),540.0);
+        QCOMPARE(inspectPack(pack).value("stages").toObject().value("blender").toObject().value("seconds").toDouble(),540.0);
+        QDir(pack+"/batch_reports").removeRecursively();
+        QCOMPARE(inspectPack(pack).value("stages").toObject().value("blender").toObject().value("seconds").toDouble(),540.0);
+        // A reset removes !Blend: nothing is finished any more.
+        QVERIFY(cleanupRefusal(pack,"TEMP").isEmpty());
+        QDir(pack+"/!Blend").removeRecursively();
+        QVERIFY(cleanupRefusal(pack,"TEMP").contains("finished pack"));
+        QVERIFY(!blenderPhases(pack).value("finished").toBool());
+        QCOMPARE(state("phase1"),QStringLiteral("none"));
+    }
+
     // Name Index from the folder, the pack's blend file and the Resize Before LODs options.
     void blenderPackHelpers() {
         using namespace MeshFlow::Blender;
@@ -1689,6 +1798,7 @@ private slots:
         writeFile(pack+"/02_Rocks_Red.blend","b");
         QVERIFY(packBlendFile(pack).endsWith("02_Rocks_Red.blend"));
         PipelineOptions o;
+        o.resize=false;
         QCOMPARE(o.toJson().value("resize").toBool(true),false);
         QVERIFY(!o.toJson().contains("resize_height"));
         QVERIFY(!o.stages().contains("Resize Before LODs"));

@@ -46,8 +46,34 @@ QFileInfo newest(const QString& folder,const QStringList& patterns) {
 }
 int count(const QString& folder,const QStringList& patterns) {return int(QDir(folder).entryList(patterns,QDir::Files).size());}
 
+// The newest report of one phase: its status and when it was written.
+struct Report {bool found=false;QString status;int failed=0;QDateTime at;};
+Report latestReport(const QString& root,int phase) {
+    Report report;
+    const auto folders=QDir(root+"/batch_reports").entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot,QDir::Name|QDir::Reversed);
+    for(const auto& folder:folders) {
+        const QFileInfo file(folder.filePath()+"/summary.json");
+        const auto summary=readJson(file.filePath());
+        if(summary.isEmpty() || (summary.value("phase").toInt()==2?2:1)!=phase)continue;
+        report={true,summary.value("status").toString().toUpper(),summary.value("failed_files").toInt(),file.lastModified()};
+        break;
+    }
+    return report;
+}
+// One phase from its output manifest and its newest report. A report newer than the output
+// wins: a failed or interrupted rerun is not hidden by the files of an earlier one.
+QString phaseState(const Report& report,const QFileInfo& output,bool outputsKept) {
+    const bool succeeded=report.status.isEmpty() || report.status==QLatin1String("DONE") || report.status==QLatin1String("COMPLETED");
+    if(report.found && (!succeeded || report.failed>0)) {
+        if(output.isFile() && output.lastModified()>report.at)return QStringLiteral("done");
+        return report.status==QLatin1String("RUNNING")?QStringLiteral("partial"):QStringLiteral("failed");
+    }
+    if(output.isFile() || (report.found && outputsKept))return QStringLiteral("done");
+    return QStringLiteral("none");
+}
+
 // Every AI Retopo Toolkit run leaves batch_reports/<stamp>[_phase2]/summary.json.
-Stage blenderStage(const QString& root) {
+Stage blenderStage(const QString& root,const QJsonObject& project,const QJsonObject& phases) {
     Stage stage;
     static const QRegularExpression stamp(QStringLiteral(R"(^(\d{8}_\d{6}))"));
     for(const auto& folder:QDir(root+"/batch_reports").entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot,QDir::Name)) {
@@ -64,15 +90,31 @@ Stage blenderStage(const QString& root) {
         stage.seen(started.isValid() && seconds>=0?started.addSecs(qint64(seconds)):QDateTime());
     }
     const QFileInfo final(root+"/!Blend/MeshInfo_BlendFinal.json");
-    if(final.isFile()) {
+    const int reported=stage.runs;
+    // Reports removed by a cleanup: the time kept in the project file stands in for them,
+    // beside the reports of later runs.
+    if(const auto kept=project.value("blender_archive").toObject();!kept.isEmpty()) {
+        const QDateTime first=parse(kept.value("first_at").toString()),last=parse(kept.value("last_at").toString());
+        const bool earlier=stage.seconds<0 || (stage.first.isValid() && last<stage.first);
+        // An archive that spans the present reports already contains them.
+        const bool covers=!earlier && stage.first.isValid() && first<=stage.first && last>=stage.last;
+        if(earlier || covers) {
+            if(covers) {stage.seconds=-1;stage.runs=0;}
+            stage.add(kept.value("seconds").toDouble(-1));
+            stage.runs+=kept.value("runs").toInt();
+            stage.seen(first);
+            stage.seen(last);
+        }
+    }
+    if(phases.value("finished").toBool()) {
         stage.state=QStringLiteral("done");
-        stage.seen(final.lastModified());
-    } else if(stage.runs>0 || count(root+"/!Blend",{"*.blend"})>0) {
+        if(final.isFile())stage.seen(final.lastModified());
+    } else if(reported>0 || count(root+"/!Blend",{"*.blend"})>0 || phases.value("phase1").toString("none")!=QLatin1String("none")) {
         stage.state=QStringLiteral("partial");
     }
     if(stage.state!=QLatin1String("none")) {
         const int blends=count(root+"/!Blend",{"*.blend"});
-        stage.detail=QStringLiteral("%1 .blend file(s)").arg(blends);
+        stage.detail=QStringLiteral("%1 · %2 .blend file(s)").arg(phases.value("summary").toString()).arg(blends);
         if(stage.seconds<0)stage.detail+=QStringLiteral(", no timing report");
     }
     return stage;
@@ -264,6 +306,81 @@ bool saveProjectFile(const QString& packRoot,const QJsonObject& data,QString* er
     return true;
 }
 
+QJsonObject blenderPhases(const QString& packRoot) {
+    const QString root=QDir::cleanPath(QFileInfo(packRoot).absoluteFilePath());
+    const bool kept=QFileInfo(root+"/!Blend").isDir();
+    const QFileInfo generated(root+"/!Blend/MeshInfo_BlendGenerated.json");
+    const QFileInfo final(root+"/!Blend/MeshInfo_BlendFinal.json");
+    const bool separated=!QDir(root).entryList({"*_Generated_*.blend"},QDir::Files).isEmpty();
+    QString second=packRoot.trimmed().isEmpty()?QStringLiteral("none"):phaseState(latestReport(root,2),final,kept);
+    QString first=packRoot.trimmed().isEmpty()?QStringLiteral("none"):phaseState(latestReport(root,1),generated,kept || separated);
+    // The import manifest outlives the reports.
+    if(first==QLatin1String("none") && !packRoot.trimmed().isEmpty()) {
+        const auto manifest=readJson(newest(root,{"*_import_manifest.json"}).filePath());
+        const auto files=manifest.value("files").toArray();
+        int completed=0;
+        for(const auto& file:files)completed+=file.toObject().value("status").toString()==QLatin1String("completed")?1:0;
+        if(!files.isEmpty() && (separated || kept))first=completed==files.size()?QStringLiteral("done"):QStringLiteral("partial");
+    }
+    const bool finished=second==QLatin1String("done");
+    if(finished)first=QStringLiteral("done"); // Phase 2 is made from Phase 1
+    const auto title=[](const QString& state) {
+        if(state==QLatin1String("done"))return QStringLiteral("finished");
+        if(state==QLatin1String("failed"))return QStringLiteral("failed");
+        if(state==QLatin1String("partial"))return QStringLiteral("not completed");
+        return QStringLiteral("not run");
+    };
+    return {{"phase1",first},{"phase2",second},{"finished",finished},
+            {"finalized_at",finished && final.isFile()?iso(final.lastModified()):QString()},
+            {"summary",QStringLiteral("Phase 1 %1 · Phase 2 %2").arg(title(first),title(second))}};
+}
+
+QJsonObject blenderTimingArchive(const QString& packRoot) {
+    const QString root=QDir::cleanPath(QFileInfo(packRoot).absoluteFilePath());
+    if(!QFileInfo(root+"/batch_reports").isDir())return {};
+    const Stage stage=blenderStage(root,{},{});
+    if(stage.seconds<0)return {};
+    return {{"seconds",stage.seconds},{"runs",stage.runs},{"first_at",iso(stage.first)},{"last_at",iso(stage.last)}};
+}
+
+bool keepBlenderTiming(const QString& packRoot,QString* error) {
+    auto archive=blenderTimingArchive(packRoot);
+    if(archive.isEmpty())return true;
+    auto project=loadProjectFile(packRoot);
+    const auto old=project.value("blender_archive").toObject();
+    // Earlier cleaned runs are added to; the same reports archived twice are not.
+    if(!old.isEmpty() && parse(old.value("last_at").toString())<parse(archive.value("first_at").toString())) {
+        archive.insert("seconds",archive.value("seconds").toDouble()+old.value("seconds").toDouble());
+        archive.insert("runs",archive.value("runs").toInt()+old.value("runs").toInt());
+        archive.insert("first_at",old.value("first_at"));
+    }
+    project.insert("blender_archive",archive);
+    return saveProjectFile(packRoot,project,error);
+}
+
+QStringList referenceImages(const QString& packRoot) {
+    const QDir root(QDir::cleanPath(QFileInfo(packRoot).absoluteFilePath()));
+    if(packRoot.trimmed().isEmpty() || !root.exists())return {};
+    const QStringList types={"*.png","*.jpg","*.jpeg","*.webp","*.bmp"};
+    const auto files=root.entryInfoList(types,QDir::Files,QDir::Name|QDir::IgnoreCase);
+    const QRegularExpression numbered(QStringLiteral("^%1_REF_\\d+$").arg(QRegularExpression::escape(root.dirName())),
+                                      QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression named(QStringLiteral(R"(_ref([_\s\-]?\d+)?$)"),QRegularExpression::CaseInsensitiveOption);
+    QStringList exact,marked,other;
+    for(const auto& file:files) {
+        const QString name=file.completeBaseName();
+        (numbered.match(name).hasMatch()?exact:named.match(name).hasMatch()?marked:other)<<file.absoluteFilePath();
+    }
+    // A renamed pack keeps older reference names beside the numbered ones.
+    if(!exact.isEmpty())return exact+marked;
+    if(!marked.isEmpty())return marked;
+    if(!other.isEmpty())return other;
+    const QDir media(root.filePath(QStringLiteral("MediaGallery/FAB")));
+    QStringList thumbnails;
+    for(const auto& file:media.entryInfoList({"01_Thumbnail*"},QDir::Files,QDir::Name))thumbnails<<file.absoluteFilePath();
+    return thumbnails;
+}
+
 QStringList findPacks(const QString& libraryFolder) {
     QStringList packs;
     if(libraryFolder.trimmed().isEmpty())return packs;
@@ -287,7 +404,9 @@ QJsonObject inspectPack(const QString& packRoot) {
     const auto upload=Market::loadUploadState(root);
 
     QMap<QString,Stage> stages;
-    stages["blender"]=blenderStage(root);
+    const auto phases=blenderPhases(root);
+    pack.insert("blender_phases",phases);
+    stages["blender"]=blenderStage(root,project,phases);
     stages["zbrush"]=zbrushStage(root);
     stages["unreal"]=unrealStage(root,false);
     stages["uefn"]=unrealStage(root,true);

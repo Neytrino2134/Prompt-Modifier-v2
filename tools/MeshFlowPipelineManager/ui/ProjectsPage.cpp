@@ -193,7 +193,11 @@ void ProjectsPage::reload() {
         QString name=pack.value("pack").toString();
         if(pack.value("missing").toBool())name+=QStringLiteral("  (missing)");
         else if(pack.value("excluded").toBool())name+=QStringLiteral("  (not counted)");
-        cell(name,pack.value("title").toString())->setData(Qt::UserRole,pack.value("root").toString());
+        const bool finished=pack.value("blender_phases").toObject().value("finished").toBool();
+        QStringList about{pack.value("title").toString(),pack.value("blender_phases").toObject().value("summary").toString()};
+        if(finished)about<<QStringLiteral("Finished · Завершен");
+        about.removeAll(QString());
+        cell(name,about.join('\n'),finished?Theme::ok:QColor())->setData(Qt::UserRole,pack.value("root").toString());
         const int assets=pack.value("assets").toInt();
         cell(assets?QString::number(assets):QStringLiteral("—"),pack.value("assets_source").toString(),{},true);
         const auto states=pack.value("stages").toObject();

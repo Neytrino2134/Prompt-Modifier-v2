@@ -51,15 +51,15 @@ QString packBlendFile(const QString& sourceDir,const QString& assetName={});
 QStringList importFormats(); // AUTO, GLB, FBX, OBJ, STL, USD, 3MF
 
 // Choices of the toolkit's Start Phase 2 dialog, sent as pipeline.start "options".
-// Defaults are the dialog's Unreal Export preset.
+// Defaults are what the dialog opens with.
 struct PipelineOptions {
-    QString preset=QStringLiteral("UNREAL");      // UNREAL | UNREAL_ZBRUSH
-    bool skipRebake=false;                        // ZBrush preset only
+    QString preset=QStringLiteral("UNREAL_ZBRUSH"); // UNREAL | UNREAL_ZBRUSH
+    bool skipRebake=true;                         // ZBrush preset only
     bool topologyGuardHigh=true;                  // ZBrush preset, when not skipping the rebake
     QString engine=QStringLiteral("FAB");         // FAB (Unreal) | UNITY
     QString lodPreset=QStringLiteral("standard");
     bool renderLods=true;
-    bool resize=false;                            // Resize Before LODs
+    bool resize=true;                             // Resize Before LODs
     double resizeHeight=3.0;                      // metres
     QString resizeMode=QStringLiteral("FIRST_FACTOR"); // FIRST_FACTOR | EACH_HEIGHT
     int nameIndex=0;
@@ -68,6 +68,24 @@ struct PipelineOptions {
     bool exportGlb=true;
     QString fbxNormalMaps=QStringLiteral("BOTH"); // OPENGL | DIRECTX | BOTH
     QString fbxSmoothing=QStringLiteral("FACE");  // FACE | EDGE | OFF
+    // Processing Parameters, Renders and single-file export layouts of the dialog. Workers
+    // that take them report the pipeline.start_options capability.
+    bool tempCleanup=true;                        // Clean Temporary Files at End
+    bool autosave=true;                           // Autosave Completed Collections
+    bool looseParts=true;
+    bool guardHighest=true;                       // Topology Guard on the highest LOD
+    bool uvRepair=true;
+    bool fixSource=true;                          // fix the source before MID
+    bool resculptBlend=true;                      // Unreal Export preset only
+    bool render=true;                             // Auto Render
+    bool renderDimensions=true;
+    bool exportGltf=false;
+    QString glbMode=QStringLiteral("ASSET_POSITIONS");
+    QString gltfMode=QStringLiteral("SOURCE_AND_LODS");
+    bool glbEmbedTextures=true;
+    bool gltfEmbedTextures=false;
+    static QStringList startOptionKeys();         // wire keys of the group above
+    static QStringList exportModes(const QString& engine,bool gltf);
     bool zbrush() const {return preset==QLatin1String("UNREAL_ZBRUSH");}
     QJsonObject toJson() const;                   // the wire form ("00"-style indices)
     static PipelineOptions fromJson(const QJsonObject& json);

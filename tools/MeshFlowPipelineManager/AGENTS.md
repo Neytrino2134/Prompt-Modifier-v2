@@ -107,6 +107,17 @@ only on the user's word. Details: [docs/Statistics_and_TaskQueue.md](docs/Statis
 The Task Queue tab runs stages for several packs; it has no agent tools. While it works,
 do not start Blender, Unreal or Fab jobs of your own.
 
+## Blender packs: status, start options and cleanup
+
+A pack is finished when Blender's Phase 2 is complete (`blender_phases.finished` in
+`projects.list`); do not start it again. `blender.pipeline_start` options left out use the
+start dialog's defaults: Unreal Export + ZBrush, skip rebake, Resize Before LODs to 3 m,
+FBX + GLB. State them when the user asked for something else.
+
+`blender.cleanup_preview` (`source_dir`, `mode`: TEMP, PHASE2 or ALL) only lists files.
+`blender.cleanup_pack` deletes them for good: run it only on the user's explicit request for
+that pack and mode, with `approved: true` and `expect` from the preview.
+
 ## Telegram remote
 
 The bot lives in `modules/Remote`. Control of the task queue from the chat is the owner's
