@@ -1248,23 +1248,12 @@ void MarketplacePage::submitForReview() {
 
 void MarketplacePage::startBridge() {
     const auto config=Market::BridgeConfig::load();
-    if(!QFileInfo(QDir(config.extensionDir).filePath("bridge/server.ts")).isFile()) {
-        QMessageBox::warning(this,"Marketplace",QStringLiteral("bridge\\server.ts not found in %1. Set the extension folder in Settings → Marketplace.")
-                                                    .arg(QDir::toNativeSeparators(config.extensionDir)));
-        return;
-    }
     if(m_status.value("reachable").toBool()) {
         QMessageBox::information(this,"Marketplace",QStringLiteral("A bridge already answers on port %1.").arg(m_status.value("port").toInt()));
         return;
     }
-    QProcess process;
-    process.setProgram("cmd.exe");
-    process.setNativeArguments(QStringLiteral("/c start \"FAB Publisher Bridge\" cmd /k npm run bridge"));
-    process.setWorkingDirectory(QDir::toNativeSeparators(config.extensionDir));
-    auto env=QProcessEnvironment::systemEnvironment();
-    env.insert("FPA_BRIDGE_PORT",QString::number(config.port));
-    process.setProcessEnvironment(env);
-    if(!process.startDetached()) {appendLog(LogLevel::Error,"Could not start cmd.exe for the bridge.");return;}
+    QString error;
+    if(!Market::startBridgeProcess(config,false,&error)) {QMessageBox::warning(this,"Marketplace",error);appendLog(LogLevel::Error,error);return;}
     appendLog(LogLevel::Info,QStringLiteral("Bridge starting on port %1 in its own window (npm run bridge). Then connect the side panel to that port.").arg(config.port));
 }
 

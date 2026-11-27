@@ -73,6 +73,14 @@ checkout. Build `MeshFlowPipelineManager` and relevant tests with the shared
 CMake build. A live workflow and output verification are required before
 claiming that the external application integration works.
 
+## FAB Publisher bridge
+
+Every `market.*` tool that needs the bridge starts it when none answers (Settings →
+Marketplace, on by default); `market.start_bridge` does only that and reports whether the
+side panel is connected. Do not start `npm run bridge` yourself. The panel in Chrome connects
+by itself or by the user (Agent Control); if a tool says it is not connected, tell the user
+instead of repeating the whole upload. Stop a sequence at its first failed step.
+
 ## Listing preparation (Listing Editor)
 
 Before Marketplace Publishing a pack needs its listing data (preset and

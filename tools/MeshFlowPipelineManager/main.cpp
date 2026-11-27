@@ -103,6 +103,7 @@ int main(int argc,char** argv) {
         MeshFlow::Unreal::registerTools(registry);
         MeshFlow::Projects::registerTools(registry);
         MeshFlow::Cleanup::registerTools(registry);
+        MeshFlow::Market::setBridgeLauncher([](const MeshFlow::Market::BridgeConfig& c,QString* e){return MeshFlow::Market::startBridgeProcess(c,true,e);});
         MeshFlow::PathPolicy policy;
         MeshFlow::ToolDispatcher dispatcher(registry,policy);
         dispatcher.setAgentAutoApprove(MeshFlow::Ui::SettingsPage::agentAutoApprove());
@@ -145,6 +146,8 @@ int main(int argc,char** argv) {
     MeshFlow::ToolDispatcher dispatcher(registry,policy);
     dispatcher.setAgentAutoApprove(MeshFlow::Ui::SettingsPage::agentAutoApprove());
     // Stage times of the tools that leave no report of their own.
+    // The FAB bridge starts by itself when a Marketplace tool finds none.
+    MeshFlow::Market::setBridgeLauncher([](const MeshFlow::Market::BridgeConfig& c,QString* e){return MeshFlow::Market::startBridgeProcess(c,true,e);});
     MeshFlow::Projects::RunRecorder recorder(dispatcher);
     // Agent jobs arrive over the same local channel and run in this process.
     MeshFlow::AgentJobs jobs(dispatcher);

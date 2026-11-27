@@ -12,6 +12,9 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QMutex>
+#include <QProcess>
+#include <QProcessEnvironment>
 #include <QNetworkAccessManager>
 #include <QNetworkProxy>
 #include <QNetworkReply>
@@ -26,6 +29,16 @@ namespace MeshFlow::Market {
 namespace {
 QString clean(const QString& path) {return path.trimmed().isEmpty()?QString():QDir::cleanPath(QFileInfo(path.trimmed()).absoluteFilePath());}
 constexpr int kScanFirst=47821,kScanLast=47830;
+constexpr int kStartSeconds=60;   // npm and tsx need a while on a cold start
+constexpr int kPanelSeconds=25;   // the side panel reconnects on its own
+BridgeLauncher& launcher() {static BridgeLauncher value;return value;}
+QMutex& startLock() {static QMutex mutex;return mutex;}
+// Waits while the thread keeps serving its events.
+void pause(int ms) {
+    QEventLoop loop;
+    QTimer::singleShot(ms,&loop,&QEventLoop::quit);
+    loop.exec();
+}
 }
 
 BridgeConfig BridgeConfig::defaults() {
@@ -44,6 +57,7 @@ BridgeConfig BridgeConfig::load() {
     c.port=s.value(QStringLiteral("bridge_port"),d.port).toInt();
     if(c.port<1 || c.port>65535)c.port=d.port;
     c.token=s.value(QStringLiteral("bridge_token")).toString().trimmed();
+    c.autoStart=s.value(QStringLiteral("auto_start_bridge"),true).toBool();
     return c;
 }
 void BridgeConfig::save() const {
@@ -53,7 +67,30 @@ void BridgeConfig::save() const {
     s.setValue(QStringLiteral("extension_dir"),QDir::cleanPath(extensionDir)==QDir::cleanPath(d.extensionDir)?QString():extensionDir);
     s.setValue(QStringLiteral("bridge_port"),port);
     s.setValue(QStringLiteral("bridge_token"),token.trimmed());
+    s.setValue(QStringLiteral("auto_start_bridge"),autoStart);
 }
+bool startBridgeProcess(const BridgeConfig& config,bool minimized,QString* error) {
+    if(!QFileInfo(QDir(config.extensionDir).filePath(QStringLiteral("bridge/server.ts"))).isFile()) {
+        if(error)*error=QStringLiteral("bridge\\server.ts not found in %1. Set the extension folder in Settings → Marketplace.")
+                            .arg(QDir::toNativeSeparators(config.extensionDir));
+        return false;
+    }
+    QProcess process;
+    process.setProgram(QStringLiteral("cmd.exe"));
+#ifdef Q_OS_WIN
+    process.setNativeArguments(QStringLiteral("/c start \"FAB Publisher Bridge\" %1cmd /k npm run bridge").arg(minimized?QStringLiteral("/min "):QString()));
+#endif
+    process.setWorkingDirectory(QDir::toNativeSeparators(config.extensionDir));
+    auto env=QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("FPA_BRIDGE_PORT"),QString::number(config.port));
+    process.setProcessEnvironment(env);
+    if(!process.startDetached()) {
+        if(error)*error=QStringLiteral("Could not start cmd.exe for the bridge.");
+        return false;
+    }
+    return true;
+}
+void setBridgeLauncher(BridgeLauncher value) {launcher()=std::move(value);}
 QString BridgeConfig::tokenFile() const {return QDir(extensionDir).filePath(QStringLiteral("bridge/.bridge-token"));}
 QString BridgeConfig::resolvedToken() const {
     if(!token.trimmed().isEmpty())return token.trimmed();
@@ -198,6 +235,51 @@ QJsonObject BridgeClient::probe(int port,int timeoutMs,QString* error) const {
 }
 
 bool BridgeClient::connect(QString* error,QStringList* notes) {
+    m_started=false;
+    if(find(error,notes))return true;
+    // A refused token means a bridge is there; starting another would not help.
+    if(!m_config.autoStart || !launcher() || error->contains(QLatin1String("refused the access token")))return false;
+    // One start at a time: calls arriving meanwhile wait and find the new bridge.
+    QMutexLocker locker(&startLock());
+    m_token=m_config.resolvedToken();
+    QString again;
+    if(find(&again,notes)) {error->clear();return true;}
+    static QElapsedTimer last;
+    if(!last.isValid() || last.elapsed()>kStartSeconds*1000) {
+        QString why;
+        if(!launcher()(m_config,&why)) {*error=why;return false;}
+        last.start();
+        m_started=true;
+        if(notes)notes->append(QStringLiteral("No bridge answered: MeshFlow started it on port %1 in its own window.").arg(m_config.port));
+    }
+    QElapsedTimer waiting;
+    waiting.start();
+    while(waiting.elapsed()<kStartSeconds*1000) {
+        pause(1000);
+        m_token=m_config.resolvedToken();   // the first start creates the token file
+        QString e;
+        if(!find(&e,nullptr))continue;
+        // The side panel needs a moment to find the new bridge.
+        QElapsedTimer panel;
+        panel.start();
+        while(!m_panelConnected && panel.elapsed()<kPanelSeconds*1000) {
+            pause(1500);
+            find(&e,nullptr);
+        }
+        if(m_port<0)continue;
+        error->clear();
+        if(notes && !m_panelConnected)
+            notes->append(QStringLiteral("The bridge runs, but the side panel has not connected: open FAB Publisher → Agent Control in Chrome."));
+        return true;
+    }
+    last.invalidate();
+    *error=QStringLiteral("MeshFlow started the bridge, but it did not answer on port %1 in %2 s. Look at the \"FAB Publisher Bridge\" window.")
+               .arg(m_config.port).arg(kStartSeconds);
+    return false;
+}
+
+bool BridgeClient::find(QString* error,QStringList* notes) {
+    error->clear();
     m_port=-1;m_panelConnected=false;m_status={};
     if(m_token.isEmpty()) {
         *error=QStringLiteral("No access token: %1 does not exist and Settings → Marketplace has no token. Start the bridge once (npm run bridge) to create it.")
@@ -205,9 +287,11 @@ bool BridgeClient::connect(QString* error,QStringList* notes) {
         return false;
     }
     QList<int> ports{m_config.port};
-    const int last=QSettings().value(QStringLiteral("marketplace/last_port")).toInt();
-    if(last>0 && !ports.contains(last))ports<<last;
-    for(int p=kScanFirst;p<=kScanLast;++p)if(!ports.contains(p))ports<<p;
+    if(m_config.scanPorts) {
+        const int last=QSettings().value(QStringLiteral("marketplace/last_port")).toInt();
+        if(last>0 && !ports.contains(last))ports<<last;
+        for(int p=kScanFirst;p<=kScanLast;++p)if(!ports.contains(p))ports<<p;
+    }
     int firstReachable=-1;
     QJsonObject firstStatus;
     QString firstError;
@@ -409,6 +493,18 @@ ToolResult outcomeResult(const QString& tool,const QJsonObject& outcome,const QS
 }
 
 ToolResult inspectTool(const QJsonObject& args,ToolContext&) {return ToolResult::success(inspectOutput(args.value("pack_root").toString()));}
+
+ToolResult startBridgeTool(const QJsonObject&,ToolContext& context) {
+    auto config=BridgeConfig::load();
+    config.autoStart=true;   // asked for by name
+    BridgeClient client(config);
+    QString error;
+    QStringList notes;
+    if(!client.connect(&error,&notes))return ToolResult::failure(error,{{"reachable",false}});
+    for(const auto& n:notes)context.info(n);
+    return ToolResult::success({{"reachable",true},{"port",client.port()},{"panel_connected",client.panelConnected()},
+                                {"started",client.started()}});
+}
 
 ToolResult statusTool(const QJsonObject&,ToolContext& context) {
     BridgeClient client(BridgeConfig::load());
@@ -901,6 +997,15 @@ void registerTools(ToolRegistry& registry) {
     inspect.inputSchema={{"type","object"},{"properties",packProperty},{"required",QJsonArray{"pack_root"}}};
     inspect.pathArguments={"pack_root"};
     registry.registerTool(inspect,inspectTool);
+
+    ToolDescriptor start;
+    start.id="market.start_bridge";
+    start.module="marketplace";
+    start.title="Start FAB Publisher Bridge";
+    start.description="Starts the local FAB Publisher bridge (npm run bridge) when none answers and reports whether the side panel is "
+                      "connected. Other market.* tools start it by themselves. Changes nothing on Fab.";
+    start.inputSchema={{"type","object"},{"properties",QJsonObject{}}};
+    registry.registerTool(start,startBridgeTool);
 
     ToolDescriptor status;
     status.id="market.bridge_status";

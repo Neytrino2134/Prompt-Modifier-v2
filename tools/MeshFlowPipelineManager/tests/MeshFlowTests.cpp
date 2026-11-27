@@ -687,6 +687,54 @@ private slots:
         QVERIFY(!error.isEmpty());
     }
 
+    // No bridge answers: the launcher is called once and the new bridge is used.
+    void fabBridgeAutoStart() {
+        using namespace MeshFlow::Market;
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const quint16 port=server.serverPort();
+        server.close();                                   // nothing listens yet
+        connect(&server,&QTcpServer::newConnection,&server,[&]{
+            while(auto* socket=server.nextPendingConnection()) {
+                connect(socket,&QTcpSocket::readyRead,socket,[socket]{
+                    if(!socket->peek(65536).contains("\r\n\r\n"))return;
+                    socket->readAll();
+                    const QByteArray body=R"({"success":true,"result":{"bridge":{"connected":true}}})";
+                    socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "+QByteArray::number(body.size())
+                                  +"\r\nConnection: close\r\n\r\n"+body);
+                    socket->disconnectFromHost();
+                });
+            }
+        });
+        BridgeConfig config;
+        config.port=port;
+        config.token="test-token";
+        config.scanPorts=false;                           // never the real bridge of this machine
+        int launches=0;
+        QString error;
+        QStringList notes;
+        {
+            BridgeClient client(config);                  // no launcher: nothing starts
+            QVERIFY(!client.connect(&error,&notes));
+            QVERIFY(error.contains("No FAB Publisher bridge"));
+        }
+        setBridgeLauncher([&](const BridgeConfig& c,QString*){++launches;return server.listen(QHostAddress::LocalHost,quint16(c.port));});
+        auto off=config;
+        off.autoStart=false;
+        QVERIFY(!BridgeClient(off).connect(&error,&notes));
+        QCOMPARE(launches,0);
+        BridgeClient client(config);
+        QVERIFY2(client.connect(&error,&notes),qPrintable(error));
+        QCOMPARE(launches,1);
+        QVERIFY(client.started() && client.panelConnected() && error.isEmpty());
+        QVERIFY(notes.join(' ').contains("started it"));
+        BridgeClient next(config);                        // it answers now
+        QVERIFY(next.connect(&error,&notes));
+        QCOMPARE(launches,1);
+        QVERIFY(!next.started());
+        setBridgeLauncher({});
+    }
+
     void unrealWorkflow() {
         using namespace MeshFlow::Unreal;
         QTemporaryDir temp;

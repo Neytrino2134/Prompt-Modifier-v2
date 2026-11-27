@@ -193,6 +193,10 @@ SettingsPage::SettingsPage(QWidget* parent):QWidget(parent) {
     token->setClearButtonEnabled(true);
     connect(token,&QLineEdit::editingFinished,this,[token,updateBridge]{updateBridge([&](Market::BridgeConfig& c){c.token=token->text().trimmed();});});
     marketForm->addRow("Access token",token);
+    auto* autoStart=new QCheckBox("Start the bridge automatically when a Marketplace action finds none",market);
+    autoStart->setChecked(bridge.autoStart);
+    connect(autoStart,&QCheckBox::toggled,this,[updateBridge](bool on){updateBridge([&](Market::BridgeConfig& c){c.autoStart=on;});});
+    marketForm->addRow(autoStart);
     marketForm->addRow(makeMutedLabel("Start Bridge runs npm run bridge on this port. MeshFlow also finds a running bridge on ports 47821–47830; "
                                       "the side panel (Agent Control) must use the same port and token.",market));
     bodyLayout->addWidget(market);
