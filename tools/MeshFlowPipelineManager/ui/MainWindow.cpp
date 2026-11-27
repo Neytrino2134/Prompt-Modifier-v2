@@ -15,6 +15,9 @@
 #include "ProjectsPage.h"
 #include "StatisticsPage.h"
 #include "TaskQueuePage.h"
+#include "TelegramPage.h"
+#include "BotActivityPage.h"
+#include "modules/Remote/RemoteService.h"
 #include "modules/Queue/TaskQueue.h"
 #include "ListingEditorPage.h"
 #include "TaskPanel.h"
@@ -161,6 +164,7 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     connect(m_mediaGallery,&MediaGalleryPage::settingsRequested,this,[this]{showPage("settings");});
     m_pages.insert("settings",settings);
     createProductionPages();
+    createRemotePages();
     for(const auto& module:Pipeline::modules()) {
         if(m_pages.contains(module.id))continue;
         QWidget* extra=nullptr;
@@ -215,6 +219,8 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
         connect(page,SIGNAL(packFolderRequested()),m_packBar,SLOT(chooseFolder()));
     m_ai->refreshGrantedFolders();
     createActivityViews();
+    m_remote->setCurrentPack(m_appliedPack);
+    m_remote->startIfEnabled();
     connect(settings,&SettingsPage::testNotificationRequested,this,&MainWindow::showTestNotification);
     connect(settings,&SettingsPage::agentControlChanged,m_mini,&MiniWindow::refresh);
     restoreLayout();
@@ -246,6 +252,16 @@ void MainWindow::createProductionPages() {
         m_activity->finishExternal(QStringLiteral("queue"),blocked==0,
             tr("%1 pack(s) done, %2 waiting or failed").arg(done).arg(blocked),0);
     });
+}
+
+void MainWindow::createRemotePages() {
+    const QString appData=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    // The bot hears of finished tasks from the activity tracker, like the desktop popups.
+    m_remote=new Remote::RemoteService(*m_activity,m_queue,appData,Remote::TokenStore::windows(),this);
+    auto* bot=new TelegramPage(*m_remote,m_stack);
+    connect(bot,&TelegramPage::activityRequested,this,[this]{showPage("bot_activity");});
+    m_pages.insert("telegram",bot);
+    m_pages.insert("bot_activity",new BotActivityPage(*m_remote,m_stack));
 }
 
 void MainWindow::createActivityViews() {
@@ -618,6 +634,7 @@ void MainWindow::onPackSourceChanged(const QString& root) {
     }
     m_appliedPack=root;
     if(m_mini)m_mini->setPack(root);
+    if(m_remote)m_remote->setCurrentPack(root);
     QSettings().setValue("pipeline/pack_root",root);
     applyPackSource(root);
 }

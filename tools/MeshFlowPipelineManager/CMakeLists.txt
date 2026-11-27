@@ -109,9 +109,16 @@ add_library(MeshFlowCore STATIC
     modules/Projects/ProjectStore.cpp
     modules/Queue/TaskQueue.h
     modules/Queue/TaskQueue.cpp
+    modules/Remote/TelegramBot.h
+    modules/Remote/TelegramBot.cpp
+    modules/Remote/RemoteService.h
+    modules/Remote/RemoteService.cpp
 )
 target_include_directories(MeshFlowCore PUBLIC ${MESHFLOW_DIR} ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(MeshFlowCore PUBLIC Qt6::Core Qt6::Network PRIVATE MINIZIP::minizip-ng)
+if(WIN32)
+    target_link_libraries(MeshFlowCore PRIVATE advapi32) # Credential Manager (bot token)
+endif()
 set_target_properties(MeshFlowCore PROPERTIES AUTOMOC ON)
 
 add_executable(MeshFlowPipelineManager WIN32
@@ -162,6 +169,10 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/StatisticsPage.cpp
     ui/TaskQueuePage.h
     ui/TaskQueuePage.cpp
+    ui/TelegramPage.h
+    ui/TelegramPage.cpp
+    ui/BotActivityPage.h
+    ui/BotActivityPage.cpp
     ui/ListingEditorPage.h
     ui/ListingEditorPage.cpp
     MeshFlow.qrc

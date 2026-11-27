@@ -107,6 +107,13 @@ only on the user's word. Details: [docs/Statistics_and_TaskQueue.md](docs/Statis
 The Task Queue tab runs stages for several packs; it has no agent tools. While it works,
 do not start Blender, Unreal or Fab jobs of your own.
 
+## Telegram remote
+
+The bot lives in `modules/Remote` and is read only. Never read, print or pass the bot token;
+do not start the bot, send messages or widen what notifications contain without the owner's
+request. Control commands follow the stages and rules of [docs/Remote_Plan.md](docs/Remote_Plan.md).
+The old standalone MeshFlow Remote must not run beside it.
+
 ## Full asset pack by number
 
 "Сделай ассет пак N" authorizes a full local delivery. Resolve N to the unique

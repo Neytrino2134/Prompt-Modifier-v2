@@ -4,6 +4,7 @@
 #include "modules/Projects/PackInspector.h"
 #include "modules/Projects/ProjectStore.h"
 #include "modules/Queue/TaskQueue.h"
+#include "modules/Remote/RemoteService.h"
 #include "core/McpAdapter.h"
 #include "core/PlannedTools.h"
 #include "core/ToolDispatcher.h"
@@ -1479,6 +1480,111 @@ private slots:
         QCOMPARE(again.items().size(),1);
         QCOMPARE(again.items().at(0).steps.at(1).status,StepStatus::Failed);
         QVERIFY(!again.isRunning());
+    }
+    // The embedded bot against a loopback stand-in of the Telegram Bot API.
+    void telegramRemote() {
+        using namespace MeshFlow::Remote;
+        const QString token="123456:abcdefghijklmnopqrstuvwxyz_ABC";
+        BotConfig config{token,42,42};
+        const auto update=[](qint64 id,qint64 user,qint64 chat,const QString& text){
+            return QJsonObject{{"update_id",id},{"message",QJsonObject{{"from",QJsonObject{{"id",user}}},{"chat",QJsonObject{{"id",chat}}},{"text",text}}}};
+        };
+        QCOMPARE(TelegramBot::authorizedText(update(1,42,42,"/status extra"),config,"bot"),QStringLiteral("/status"));
+        QCOMPARE(TelegramBot::authorizedText(update(1,42,42,"/status@bot"),config,"bot"),QStringLiteral("/status"));
+        QVERIFY(TelegramBot::authorizedText(update(1,42,42,"/status@other"),config,"bot").isEmpty());
+        QVERIFY(TelegramBot::authorizedText(update(1,7,42,"/status"),config,"bot").isEmpty());
+        QVERIFY(TelegramBot::authorizedText(update(1,42,7,"/status"),config,"bot").isEmpty());
+        // Paths never leave the computer; details are opt-in.
+        ActivityEntry entry;
+        entry.title="Build Archives";entry.state=ActivityState::Failed;entry.durationMs=65000;
+        entry.detail="Cannot write D:\\Work\\secret pack\\Output\\a.zip";
+        const auto plain=RemoteService::notificationText(entry,"01_Rocks",false);
+        QVERIFY(plain.contains("Build Archives") && plain.contains("1 min 05 s"));
+        QVERIFY(!plain.contains("01_Rocks") && !plain.contains("Cannot write"));
+        const auto detailed=RemoteService::notificationText(entry,"01_Rocks",true);
+        QVERIFY(detailed.contains("01_Rocks") && detailed.contains("Cannot write <path>"));
+        QVERIFY(!detailed.contains("secret"));
+
+        // Fake API: one stranger and one owner command, then an empty poll; the first
+        // notification send is rate limited and must be retried.
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QStringList sentTexts;
+        int polls=0,sends=0;
+        connect(&server,&QTcpServer::newConnection,this,[&]{
+            while(auto* socket=server.nextPendingConnection()) {
+                auto buffer=std::make_shared<QByteArray>();
+                connect(socket,&QTcpSocket::readyRead,this,[&,socket,buffer]{
+                    buffer->append(socket->readAll());
+                    const int head=buffer->indexOf("\r\n\r\n");
+                    if(head<0)return;
+                    static const QRegularExpression length("content-length: *(\\d+)",QRegularExpression::CaseInsensitiveOption);
+                    const int size=length.match(QString::fromLatin1(buffer->left(head))).captured(1).toInt();
+                    if(buffer->size()<head+4+size)return;
+                    const QByteArray line=buffer->left(buffer->indexOf('\r'));
+                    const auto body=QJsonDocument::fromJson(buffer->mid(head+4,size)).object();
+                    buffer->clear();
+                    QJsonObject reply{{"ok",true}};
+                    QByteArray status="200 OK";
+                    if(line.contains("getMe"))reply.insert("result",QJsonObject{{"username","bot"}});
+                    else if(line.contains("getUpdates")) {
+                        QJsonArray updates;
+                        if(polls++==0)updates={update(10,7,7,"/status"),update(11,42,42,"/ping")};
+                        else if(polls>2)return; // later polls stay open like a real long poll
+                        reply.insert("result",updates);
+                    } else {
+                        sentTexts<<body.value("text").toString();
+                        QCOMPARE(body.value("chat_id").toInteger(),42);
+                        if(body.value("text").toString().startsWith("NOTE") && sends++==0) {
+                            status="429 Too Many Requests";
+                            reply={{"ok",false},{"error_code",429},{"parameters",QJsonObject{{"retry_after",1}}}};
+                        }
+                    }
+                    const QByteArray json=QJsonDocument(reply).toJson(QJsonDocument::Compact);
+                    socket->write("HTTP/1.1 "+status+"\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                                  +QByteArray::number(json.size())+"\r\n\r\n"+json);
+                    socket->disconnectFromHost();
+                });
+            }
+        });
+        QTemporaryDir temp;
+        QString stored=token;
+        const TokenStore tokens{[&]{return stored;},[&](const QString& t){stored=t;return true;},[&]{stored.clear();return true;}};
+        ToolRegistry registry;
+        PathPolicy policy;
+        ToolDispatcher dispatcher(registry,policy);
+        ActivityTracker tracker(dispatcher);
+        const QUrl endpoint(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+        {
+            RemoteService service(tracker,nullptr,temp.path(),tokens,nullptr,endpoint);
+            QVERIFY(!service.settings().enabled);
+            service.notify("NOTE while disabled");
+            QCOMPARE(service.pending(),0);
+            auto settings=service.settings();
+            settings.userId=42;settings.chatId=42;
+            QString error;
+            QVERIFY(!service.apply(settings,"not-a-token",&error));
+            QVERIFY(service.apply(settings,{},&error));
+            QVERIFY2(service.start(&error),qPrintable(error));
+            QTRY_VERIFY_WITH_TIMEOUT(sentTexts.join('|').contains("Pong"),10000);
+            QCOMPARE(service.rejectedCount(),1);
+            QCOMPARE(service.commandCount(),1);
+            service.notify("NOTE one");
+            QTRY_COMPARE_WITH_TIMEOUT(sentTexts.count("NOTE one"),2,20000); // retried after 429
+            QTRY_COMPARE_WITH_TIMEOUT(service.pending(),0,10000);
+            QVERIFY(service.deliveredCount()>=2);
+            QVERIFY(service.answer("/help").contains("/queue"));
+            QVERIFY(service.answer("/run").contains("not available"));
+        }
+        QFile file(temp.path()+"/telegram.json");
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray saved=file.readAll();
+        QVERIFY(!saved.contains(token.toUtf8()));           // the token is never written
+        RemoteService again(tracker,nullptr,temp.path(),tokens,nullptr,endpoint);
+        QVERIFY(again.settings().enabled);
+        QCOMPARE(again.commandCount(),1);
+        again.forgetToken();
+        QVERIFY(stored.isEmpty() && !again.settings().enabled);
     }
 };
 

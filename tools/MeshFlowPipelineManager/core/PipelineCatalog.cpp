@@ -42,6 +42,10 @@ const QList<ModuleInfo>& modules() {
          "Fills the Fab listing through the FAB Publisher Assistant Chrome extension: pack reports into Included formats, "
          "listing fields and validation. Nothing is submitted for review.",
          {},"marketplace"},
+        {"telegram","Telegram Bot","Remote","link",ModuleStatus::Ready,
+         "MeshFlow Remote inside MeshFlow: the Telegram bot's connection, access and notifications.",{},{}},
+        {"bot_activity","Bot Activity","Remote","console",ModuleStatus::Ready,
+         "Commands, replies and notifications of the Telegram bot.",{},{}},
         {"ai_assistant","AI Assistant","System","sparkle",ModuleStatus::NotConnected,
          "An assistant that operates MeshFlow only through the registered tools, the same ones the UI uses.",
          {"Connect an LLM provider","MCP adapter over the tool registry","Ask before any tool that writes files"},{}},
@@ -58,7 +62,7 @@ const ModuleInfo* find(const QString& id) {
     return nullptr;
 }
 QStringList chain() {return {"prompt_modifier","ai_3d_generation","blender","unreal","package_builder","media_gallery","marketplace"};}
-QStringList sections() {return {"Workspace","Pipeline","System"};}
+QStringList sections() {return {"Workspace","Pipeline","Remote","System"};}
 QList<ModuleInfo> inSection(const QString& section) {
     QList<ModuleInfo> result;
     for(const auto& module:modules())if(module.section==section)result<<module;

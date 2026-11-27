@@ -13,6 +13,7 @@ class QSystemTrayIcon;
 
 namespace MeshFlow {class ActivityTracker;class ToolDispatcher;}
 namespace MeshFlow::Queue {class TaskQueue;}
+namespace MeshFlow::Remote {class RemoteService;}
 
 namespace MeshFlow::Ui {
 class AiAssistantPanel;
@@ -50,6 +51,7 @@ private:
     QWidget* createTitleBar();
     void createActivityViews();     // popup notifications and the mini window
     void createProductionPages();   // project status, statistics and the task queue
+    void createRemotePages();       // Telegram bot and its activity
     void showTestNotification();
     void toggleMaximized();
     void toggleFullScreen();
@@ -85,6 +87,7 @@ private:
     MiniWindow* m_mini = nullptr;       // top-level, owned here
     QToolButton* m_miniButton = nullptr;
     Queue::TaskQueue* m_queue = nullptr;
+    Remote::RemoteService* m_remote = nullptr;
     QAction* m_miniAction = nullptr;
     bool m_fullscreenWasMaximized = false;
     bool m_quitting = false;
