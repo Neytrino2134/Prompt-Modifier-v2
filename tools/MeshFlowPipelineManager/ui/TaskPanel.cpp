@@ -54,7 +54,10 @@ TaskPanel::TaskPanel(ToolDispatcher& dispatcher,QWidget* parent):QFrame(parent),
         slot.elapsed->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
         slot.cancel=new QToolButton(this);
         slot.cancel->setText(QStringLiteral("Cancel"));
-        slot.cancel->setCursor(Qt::PointingHandCursor);
+        slot.cancel->setStyleSheet(
+            "QToolButton{background:#1d3350;color:#e6eef7;border:0;border-radius:6px;padding:4px 14px;}"
+            "QToolButton:hover{background:#27456b;}"
+            "QToolButton:disabled{background:#121d2b;color:#46586f;}");
         slot.detail=makeMutedLabel(QString(),this);
         slot.detail->setTextFormat(Qt::PlainText);
         slot.detail->setMinimumWidth(1);
@@ -116,7 +119,7 @@ void TaskPanel::place(ToolCall* call) {
         slot.bar->setState(FlowBar::State::Running);
         slot.bar->setProgress(-1); // unknown until the first progress report
         slot.elapsed->setText(clock(0));
-        slot.cancel->setEnabled(true);
+        setResting(slot,false);
         break;
     }
     updateHeader();
@@ -129,7 +132,7 @@ void TaskPanel::release(ToolCall* call,bool ok,bool cancelled,const QString& err
         const QString took=clock(slot.timer.elapsed());
         slot.call=nullptr;
         slot.bar->setState(ok?FlowBar::State::Done:cancelled?FlowBar::State::Idle:FlowBar::State::Failed);
-        slot.cancel->setEnabled(false);
+        setResting(slot,true);
         slot.title->setText(QStringLiteral("Idle  (last: %1)").arg(titleOf(slot.tool)));
         slot.detail->setText(ok?QStringLiteral("Done in %1").arg(took)
                                :cancelled?QStringLiteral("Cancelled after %1").arg(took)
@@ -145,7 +148,14 @@ void TaskPanel::showIdle(Slot& slot) {
     slot.detail->clear();
     slot.elapsed->clear();
     slot.bar->setState(FlowBar::State::Idle);
-    slot.cancel->setEnabled(false);
+    setResting(slot,true);
+}
+void TaskPanel::setResting(Slot& slot,bool resting) {
+    slot.bar->setDimmed(resting);
+    slot.title->setStyleSheet(resting?QStringLiteral("color:#6c829c;"):QString());
+    slot.detail->setStyleSheet(resting?QStringLiteral("color:#53687f;"):QString());
+    slot.cancel->setEnabled(!resting);
+    slot.cancel->setCursor(resting?Qt::ArrowCursor:Qt::PointingHandCursor);
 }
 
 void TaskPanel::updateHeader() {

@@ -16,6 +16,8 @@ public:
     void setState(State state);
     void setProgress(double progress); // 0..1, negative = unknown
     State state() const {return m_state;}
+    // A resting bar: drawn half transparent, keeping the colour of the last result.
+    void setDimmed(bool dimmed);
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
 protected:
@@ -25,6 +27,7 @@ protected:
 private:
     void animate(bool visible);
     State m_state=State::Idle;
+    bool m_dimmed=false;
     double m_progress=0;
     QTimer* m_timer=nullptr;
     QElapsedTimer m_clock;

@@ -33,6 +33,8 @@ private:
     void place(ToolCall* call);
     void release(ToolCall* call,bool ok,bool cancelled,const QString& error);
     void showIdle(Slot& slot);
+    // A resting row is faded and its Cancel button looks switched off.
+    void setResting(Slot& slot,bool resting);
     void updateHeader();
     void tick();
     QString titleOf(const QString& toolId) const;

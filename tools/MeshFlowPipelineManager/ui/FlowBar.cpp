@@ -32,6 +32,11 @@ void FlowBar::setState(State state) {
     animate(isVisible());
     update();
 }
+void FlowBar::setDimmed(bool dimmed) {
+    if(m_dimmed==dimmed)return;
+    m_dimmed=dimmed;
+    update();
+}
 void FlowBar::setProgress(double progress) {
     m_progress=progress<0?-1:qMin(1.0,progress);
     update();
@@ -47,6 +52,7 @@ void FlowBar::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
+    if(m_dimmed)p.setOpacity(0.35);
     const QRectF track=QRectF(rect()).adjusted(0,0.5,0,-0.5);
     const double radius=track.height()/2;
     QPainterPath shape;
