@@ -402,7 +402,8 @@ QString RemoteService::notificationText(const ActivityEntry& entry,const QString
                       // "Blender pipeline · <pack>": the name after the dot needs the owner's consent.
                       details?entry.title:entry.title.section(QStringLiteral(" · "),0,0)};
     if(details && !pack.isEmpty() && entry.module!=QLatin1String("task_queue"))lines<<QStringLiteral("Pack: %1").arg(pack);
-    if(entry.durationMs>0)lines<<QStringLiteral("Duration: %1").arg(duration(entry.durationMs));
+    // "0 s" says nothing (the queue summary has no duration of its own).
+    if(entry.durationMs>=1000)lines<<QStringLiteral("Duration: %1").arg(duration(entry.durationMs));
     lines<<QStringLiteral("Started by: %1").arg(entry.agent?QStringLiteral("agent"):QStringLiteral("MeshFlow"));
     // The queue's summary is only counts; other detail lines need the owner's consent.
     if(!entry.detail.isEmpty() && (details || entry.module==QLatin1String("task_queue")))lines<<withoutPaths(entry.detail).left(300);

@@ -1544,6 +1544,8 @@ private slots:
         ActivityEntry named=entry;
         named.title="Blender pipeline · 01_Rocks";               // a pack name inside the title
         QVERIFY(!RemoteService::notificationText(named,"01_Rocks",false).contains("01_Rocks"));
+        named.durationMs=12;                                      // the queue summary
+        QVERIFY(!RemoteService::notificationText(named,{},false).contains("Duration"));
         QVERIFY(RemoteService::notificationText(named,"01_Rocks",true).contains("Blender pipeline · 01_Rocks"));
         const auto detailed=RemoteService::notificationText(entry,"01_Rocks",true);
         QVERIFY(detailed.contains("01_Rocks") && detailed.contains("Cannot write <path>"));
