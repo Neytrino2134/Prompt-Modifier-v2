@@ -219,6 +219,18 @@ ToolResult pipelineStart(const QString& storeDir,const QJsonObject& args,ToolCon
         record.options.remove("render_lods");
         context.info(QStringLiteral("This add-on version uses its own LOD and LOD render settings."));
     }
+    if(!info.value("capabilities").toArray().contains(QStringLiteral("pipeline.resize"))) {
+        // Silently skipping a requested resize would deliver assets of the wrong size.
+        if(options.resize) {
+            terminateProcess(record.pid);
+            record.state=JobState::Failed;
+            record.error=QStringLiteral("This add-on version cannot resize from MeshFlow. Update AI Retopo Toolkit or switch Resize Before LODs off.");
+            record.finishedAt=nowUnix();
+            store.save(record);
+            return ToolResult::failure(record.error,record.toJson());
+        }
+        record.options.remove("resize");
+    }
     const QJsonObject request{{"source_dir",source},{"asset_name",name},{"import_format",format},{"options",record.options}};
     if(const auto failure=session.submit(record.jobId,QStringLiteral("pipeline.start"),request);!failure.isEmpty()) {
         record.state=JobState::Failed;
@@ -370,6 +382,9 @@ void registerTools(ToolRegistry& registry,const QString& storeDir) {
                                   {"engine",QJsonObject{{"type","string"},{"enum",QJsonArray{"FAB","UNITY"}}}},
                                   {"lod_preset",QJsonObject{{"type","string"},{"enum",QJsonArray{"simple","standard","detailed","complex","custom"}}}},
                                   {"render_lods",QJsonObject{{"type","boolean"}}},
+                                  {"resize",QJsonObject{{"type","boolean"},{"description","Resize Before LODs"}}},
+                                  {"resize_height",QJsonObject{{"type","number"},{"description","New height in metres"}}},
+                                  {"resize_mode",QJsonObject{{"type","string"},{"enum",QJsonArray{"FIRST_FACTOR","EACH_HEIGHT"}}}},
                                   {"name_index",QJsonObject{{"type","string"},{"description","e.g. \"00\""}}},
                                   {"version_index",QJsonObject{{"type","string"},{"description","e.g. \"01\""}}},
                                   {"export_fbx",QJsonObject{{"type","boolean"}}},{"export_glb",QJsonObject{{"type","boolean"}}},

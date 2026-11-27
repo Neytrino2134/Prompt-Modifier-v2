@@ -101,6 +101,27 @@ QString workingBlendPath(const QString& sourceDir,const QString& assetName) {
     if(safe.isEmpty())safe=QStringLiteral("file");
     return QDir::toNativeSeparators(QDir(sourceDir).filePath(safe+QStringLiteral(".blend")));
 }
+int packNameIndex(const QString& sourceDir) {
+    static const QRegularExpression leading(QStringLiteral("^[! ]*([0-9]+)(?=$|[ _.\\-])"));
+    const auto match=leading.match(QFileInfo(QDir::cleanPath(sourceDir.trimmed())).fileName());
+    if(!match.hasMatch())return -1;
+    bool ok=false;
+    const int index=match.captured(1).toInt(&ok);
+    return ok && index<=9999?index:-1;
+}
+QString packBlendFile(const QString& sourceDir,const QString& assetName) {
+    const QFileInfo folder(sourceDir.trimmed());
+    if(sourceDir.trimmed().isEmpty() || !folder.isDir())return {};
+    const QDir root(folder.absoluteFilePath());
+    QStringList candidates{root.filePath(folder.fileName()+QStringLiteral(".blend"))};
+    candidates<<workingBlendPath(root.absolutePath(),assetName.isEmpty()?defaultAssetName(sourceDir):assetName);
+    for(const auto& path:std::as_const(candidates))
+        if(!path.isEmpty() && QFileInfo(path).isFile())return QDir::toNativeSeparators(QDir::cleanPath(path));
+    QStringList blends;
+    for(const auto& name:root.entryList({"*.blend"},QDir::Files))
+        if(!name.contains(QLatin1String("_Generated_"),Qt::CaseInsensitive))blends<<name;
+    return blends.size()==1?QDir::toNativeSeparators(root.filePath(blends.first())):QString();
+}
 QStringList importFormats() {return {"AUTO","GLB","FBX","OBJ","STL","USD","3MF"};}
 
 // --- Start Phase 2 options -----------------------------------------------------------
@@ -118,6 +139,11 @@ QJsonObject PipelineOptions::toJson() const {
                      {"export_fbx",exportFbx},{"export_glb",exportGlb},{"fbx_normal_maps",fbxNormalMaps},{"fbx_smoothing",fbxSmoothing}};
     json.insert("lod_preset",lodPreset);
     json.insert("render_lods",renderLods);
+    json.insert("resize",resize);
+    if(resize) {
+        json.insert("resize_height",resizeHeight);
+        json.insert("resize_mode",resizeMode);
+    }
     if(zbrush()) {
         json.insert("skip_rebake",skipRebake);
         json.insert("topology_guard_high",topologyGuardHigh && !skipRebake);
@@ -132,6 +158,9 @@ PipelineOptions PipelineOptions::fromJson(const QJsonObject& json) {
     o.engine=json.value("engine").toString(o.engine);
     o.lodPreset=json.value("lod_preset").toString(o.lodPreset);
     o.renderLods=json.value("render_lods").toBool(o.renderLods);
+    o.resize=json.value("resize").toBool(o.resize);
+    o.resizeHeight=json.value("resize_height").toDouble(o.resizeHeight);
+    o.resizeMode=json.value("resize_mode").toString(o.resizeMode);
     o.nameIndex=indexValue(json.value("name_index"),o.nameIndex);
     o.versionIndex=indexValue(json.value("version_index"),o.versionIndex);
     o.exportFbx=json.value("export_fbx").toBool(o.exportFbx);
@@ -149,6 +178,8 @@ QStringList PipelineOptions::problems() const {
     if(!QStringList{"simple","standard","detailed","complex","custom"}.contains(lodPreset))
         p<<QStringLiteral("Unknown LOD preset");
     if(!exportFbx && !exportGlb)p<<QStringLiteral("Choose FBX, GLB or both");
+    if(resize && !(resizeHeight>=0.001 && resizeHeight<=100000))p<<QStringLiteral("Resize height must be at least 0.001 m");
+    if(resize && resizeMode!=QLatin1String("FIRST_FACTOR") && resizeMode!=QLatin1String("EACH_HEIGHT"))p<<QStringLiteral("Unknown resize method");
     if(!QStringList{"OPENGL","DIRECTX","BOTH"}.contains(fbxNormalMaps))p<<QStringLiteral("Unknown FBX normal maps mode");
     if(!QStringList{"FACE","EDGE","OFF"}.contains(fbxSmoothing))p<<QStringLiteral("Unknown FBX smoothing mode");
     return p;
@@ -156,6 +187,7 @@ QStringList PipelineOptions::problems() const {
 QStringList PipelineOptions::stages() const {
     QStringList s{QStringLiteral("Restore and Processing"),QStringLiteral("Prepare LODs / Rename"),
                   QStringLiteral("Export Prepared GLB / FBX"),QStringLiteral("Export Blend")};
+    if(resize)s.insert(1,QStringLiteral("Resize Before LODs"));
     if(zbrush())s<<QStringLiteral("Export ZBrush / Build ZTL")<<QStringLiteral("Cleanup Temporary Collections / Mesh");
     s<<QStringLiteral("Auto Render");
     if(renderLods)s<<QStringLiteral("LOD Renders");
@@ -170,6 +202,8 @@ QString PipelineOptions::summary() const {
     text+=QStringLiteral(" · %1 · %2/%3 · %4").arg(engine==QLatin1String("UNITY")?QStringLiteral("Unity"):QStringLiteral("Unreal (FAB)"),
                                                    indexText(nameIndex),indexText(versionIndex),formats.join('+'));
     text+=QStringLiteral(" · LOD %1").arg(lodPreset);
+    if(resize)text+=QStringLiteral(" · resize to %1 m (%2)").arg(resizeHeight,0,'f',3)
+        .arg(resizeMode==QLatin1String("EACH_HEIGHT")?QStringLiteral("same height per asset"):QStringLiteral("first asset multiplier"));
     if(exportFbx && engine!=QLatin1String("UNITY"))text+=QStringLiteral(" · normals %1 · smoothing %2").arg(fbxNormalMaps.toLower(),fbxSmoothing.toLower());
     return text;
 }

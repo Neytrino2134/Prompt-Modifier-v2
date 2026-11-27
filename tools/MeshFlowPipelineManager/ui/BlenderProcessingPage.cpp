@@ -8,6 +8,8 @@
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QProcess>
 #include <QSpinBox>
 #include <QDateTime>
 #include <QDesktopServices>
@@ -119,8 +121,8 @@ BlenderProcessingPage::BlenderProcessingPage(ToolDispatcher& dispatcher,QWidget*
     QSettings s;
     m_format->setCurrentText(s.value("blender/last_format","AUTO").toString());
     const QString last=s.value("blender/last_source").toString();
-    if(!last.isEmpty()) {m_source->setText(last);sourceChanged();}
     setOptions(PipelineOptions::load());
+    if(!last.isEmpty()) {m_source->setText(last);sourceChanged();}
     refreshWorker();
     updateCheck();
     QTimer::singleShot(0,this,&BlenderProcessingPage::poll);
@@ -156,7 +158,12 @@ QWidget* BlenderProcessingPage::createPackBox() {
     m_blend=new QLineEdit("—",box);
     m_blend->setReadOnly(true);
     m_blend->setFocusPolicy(Qt::ClickFocus);
-    grid->addWidget(m_blend,3,1,1,2);
+    grid->addWidget(m_blend,3,1);
+    m_openPackBlend=new QPushButton(Theme::icon("document",16),"Open Blend File",box);
+    m_openPackBlend->setCursor(Qt::PointingHandCursor);
+    m_openPackBlend->setAutoDefault(false);
+    grid->addWidget(m_openPackBlend,3,2);
+    connect(m_openPackBlend,&QPushButton::clicked,this,&BlenderProcessingPage::openPackBlend);
 
     m_check=makeMutedLabel({},box);
     m_check->setTextFormat(Qt::RichText);
@@ -168,10 +175,18 @@ QWidget* BlenderProcessingPage::createPackBox() {
     m_start->setAutoDefault(false);
     m_start->setCursor(Qt::PointingHandCursor);
     m_start->setMinimumHeight(34);
-    m_prepare=new QPushButton("Prepare Pack",box);
-    m_prepare->setToolTip("Move sources to !SourceFiles, name the references and save your startup scene.");
-    grid->addWidget(m_prepare,5,0,1,3);
-    grid->addWidget(m_start,6,0,1,3);
+    auto* ready=new QHBoxLayout;
+    m_readyChip=makeChip("Not ready",ChipState::Idle,box);
+    ready->addWidget(m_readyChip);
+    m_readyText=makeMutedLabel({},box);
+    ready->addWidget(m_readyText,1);
+    grid->addLayout(ready,5,0,1,3);
+    m_prepare=new QPushButton(Theme::icon("folder",16),"Prepare Asset Pack",box);
+    m_prepare->setCursor(Qt::PointingHandCursor);
+    m_prepare->setAutoDefault(false);
+    m_prepare->setMinimumHeight(34);
+    grid->addWidget(m_prepare,6,0,1,3);
+    grid->addWidget(m_start,7,0,1,3);
     connect(m_prepare,&QPushButton::clicked,this,&BlenderProcessingPage::prepare);
 
     connect(m_source,&QLineEdit::textChanged,this,&BlenderProcessingPage::sourceChanged);
@@ -309,6 +324,28 @@ QWidget* BlenderProcessingPage::createPhase2Box() {
     m_renderLods=new QCheckBox("LOD Renders",box);
     grid->addWidget(m_renderLods,6,0,1,2);
     layout->addLayout(grid);
+
+    m_resize=new QCheckBox("Resize Before LODs",box);
+    m_resize->setToolTip("Scale the restored assets to a new height before the LODs are made");
+    layout->addWidget(m_resize);
+    m_resizeOptions=new QWidget(box);
+    auto* resize=new QVBoxLayout(m_resizeOptions);
+    resize->setContentsMargins(0,0,0,0);
+    resize->setSpacing(6);
+    auto* height=new QHBoxLayout;
+    height->addWidget(new QLabel("New Height (m)",m_resizeOptions));
+    m_resizeHeight=new QDoubleSpinBox(m_resizeOptions);
+    m_resizeHeight->setDecimals(3);
+    m_resizeHeight->setRange(0.001,100000);
+    m_resizeHeight->setSingleStep(0.1);
+    height->addWidget(m_resizeHeight,1);
+    resize->addLayout(height);
+    m_resizeFirst=segment("First Asset Multiplier",m_resizeOptions);
+    m_resizeFirst->setToolTip("The first asset gets the new height; the others are scaled by the same factor");
+    m_resizeEach=segment("Same Height per Asset",m_resizeOptions);
+    m_resizeEach->setToolTip("Every asset gets the new height with its own factor");
+    resize->addLayout(segmentRow({m_resizeFirst,m_resizeEach},true,m_resizeOptions));
+    layout->addWidget(m_resizeOptions);
     auto* assetHint=makeMutedLabel("Asset Name is the field in Pack.",box);
     assetHint->setWordWrap(false);
     layout->addWidget(assetHint);
@@ -323,7 +360,9 @@ QWidget* BlenderProcessingPage::createPhase2Box() {
     connect(m_presetZbrush,&QPushButton::toggled,this,[this](bool on){if(on && !m_loadingOptions)m_guardHigh->setChecked(true);});
     for(auto* b:{m_presetUnreal,m_presetZbrush,m_engineFab,m_engineUnity,m_fbx,m_glb})
         connect(b,&QPushButton::toggled,this,&BlenderProcessingPage::optionsChanged);
-    for(auto* c:{m_skipRebake,m_guardHigh,m_renderLods})connect(c,&QCheckBox::toggled,this,&BlenderProcessingPage::optionsChanged);
+    for(auto* c:{m_skipRebake,m_guardHigh,m_renderLods,m_resize})connect(c,&QCheckBox::toggled,this,&BlenderProcessingPage::optionsChanged);
+    for(auto* b:{m_resizeFirst,m_resizeEach})connect(b,&QPushButton::toggled,this,&BlenderProcessingPage::optionsChanged);
+    connect(m_resizeHeight,&QDoubleSpinBox::valueChanged,this,&BlenderProcessingPage::optionsChanged);
     for(auto* s:{m_nameIndex,m_versionIndex})connect(s,&QSpinBox::valueChanged,this,&BlenderProcessingPage::optionsChanged);
     for(auto* c:{m_normalMaps,m_smoothing,m_lodPreset})connect(c,&QComboBox::currentIndexChanged,this,&BlenderProcessingPage::optionsChanged);
     return box;
@@ -337,6 +376,9 @@ PipelineOptions BlenderProcessingPage::options() const {
     o.engine=m_engineUnity->isChecked()?QStringLiteral("UNITY"):QStringLiteral("FAB");
     o.lodPreset=m_lodPreset->currentData().toString();
     o.renderLods=m_renderLods->isChecked();
+    o.resize=m_resize->isChecked();
+    o.resizeHeight=m_resizeHeight->value();
+    o.resizeMode=m_resizeEach->isChecked()?QStringLiteral("EACH_HEIGHT"):QStringLiteral("FIRST_FACTOR");
     o.nameIndex=m_nameIndex->value();
     o.versionIndex=m_versionIndex->value();
     o.exportFbx=m_fbx->isChecked();
@@ -353,6 +395,9 @@ void BlenderProcessingPage::setOptions(const PipelineOptions& o) {
     (o.engine==QLatin1String("UNITY")?m_engineUnity:m_engineFab)->setChecked(true);
     m_lodPreset->setCurrentIndex(qMax(0,m_lodPreset->findData(o.lodPreset)));
     m_renderLods->setChecked(o.renderLods);
+    m_resize->setChecked(o.resize);
+    m_resizeHeight->setValue(o.resizeHeight);
+    (o.resizeMode==QLatin1String("EACH_HEIGHT")?m_resizeEach:m_resizeFirst)->setChecked(true);
     m_nameIndex->setValue(o.nameIndex);
     m_versionIndex->setValue(o.versionIndex);
     m_fbx->setChecked(o.exportFbx);
@@ -370,6 +415,7 @@ void BlenderProcessingPage::optionsChanged() {
     m_skipRebake->setVisible(o.zbrush());
     m_guardHigh->setVisible(o.zbrush());
     m_guardHigh->setEnabled(!o.skipRebake);
+    m_resizeOptions->setVisible(o.resize);
     const bool fbxOptions=o.exportFbx && o.engine!=QLatin1String("UNITY");
     m_normalMaps->setEnabled(fbxOptions);
     m_smoothing->setEnabled(fbxOptions);
@@ -486,7 +532,45 @@ void BlenderProcessingPage::setSource(const QString& root) {
 }
 void BlenderProcessingPage::sourceChanged() {
     if(!m_assetEdited)m_asset->setText(defaultAssetName(m_source->text().trimmed()));
+    applyPackIndex();
     updateCheck();
+}
+
+// The Name Index follows the number in front of the pack folder; it stays editable afterwards.
+void BlenderProcessingPage::applyPackIndex() {
+    const int index=packNameIndex(m_source->text());
+    if(index>=0 && index<=m_nameIndex->maximum())m_nameIndex->setValue(index);
+}
+
+void BlenderProcessingPage::openPackBlend() {
+    const QString blend=packBlendFile(m_source->text(),m_asset->text().trimmed());
+    if(blend.isEmpty())return;
+    const QString blender=WorkerConfig::load().blenderExecutable();
+    if(blender.isEmpty() || !QProcess::startDetached(blender,{blend},QFileInfo(blend).absolutePath()))
+        QMessageBox::warning(this,"Open Blend File",QStringLiteral("Blender could not be started for %1. Check the Blender path in Settings.").arg(blend));
+    else appendLog(QStringLiteral("Opened %1 in Blender").arg(blend));
+}
+
+// "Ready for start" or why not, and whether the pack was prepared.
+void BlenderProcessingPage::showReadiness() {
+    const QString source=m_source->text().trimmed();
+    const bool exists=!source.isEmpty() && QFileInfo(source).isDir();
+    const QString blend=packBlendFile(source,m_asset->text().trimmed());
+    m_openPackBlend->setEnabled(!blend.isEmpty());
+    m_openPackBlend->setToolTip(blend.isEmpty()?QStringLiteral("This pack has no .blend file yet"):blend);
+    QString prepareWhy;
+    if(!exists)prepareWhy=QStringLiteral("Choose a pack folder first");
+    else if(m_prepared || QFileInfo::exists(QDir(source).filePath(QStringLiteral("pack.layout.json"))))prepareWhy=QStringLiteral("The pack is already prepared");
+    else if(!QDir(source).entryList({"*.blend"},QDir::Files).isEmpty())prepareWhy=QStringLiteral("The pack already has a working .blend");
+    m_prepare->setToolTip(prepareWhy.isEmpty()?QStringLiteral("Move source folders and archives to !SourceFiles, name the references and create the working blend"):prepareWhy);
+    const bool ready=exists && m_start->isEnabled();
+    setChip(m_readyChip,ready?QStringLiteral("Ready for start"):QStringLiteral("Not ready"),ready?ChipState::Ready:ChipState::Warning);
+    QString text;
+    if(!exists)text=QStringLiteral("No pack folder");
+    else if(m_prepared)text=ready?QStringLiteral("Prepared pack"):m_start->toolTip().section('\n',0,0);
+    else if(!ready)text=m_start->toolTip().section('\n',0,0);
+    else text=QStringLiteral("Not prepared: you can prepare it first, or start as it is");
+    m_readyText->setText(text);
 }
 
 void BlenderProcessingPage::updateCheck() {
@@ -496,9 +580,11 @@ void BlenderProcessingPage::updateCheck() {
         m_blend->setText("—");
         m_check->setText("Choose a pack folder. Every supported mesh in it and its subfolders becomes one asset.");
         m_checkErrors={QStringLiteral("Choose the pack folder.")};
+        m_prepared=false;
     } else {
         const auto check=checkSource(source,name,m_format->currentText());
         m_checkErrors=check.errors;
+        m_prepared=check.prepared;
         // The pack of the shown job: its own working blend is not an error to report.
         if(!m_record.jobId.isEmpty() && QDir::cleanPath(m_record.sourceDir).compare(QDir::cleanPath(source),Qt::CaseInsensitive)==0) {
             m_blend->setText(QDir::toNativeSeparators(m_record.blendPath));
@@ -532,6 +618,7 @@ void BlenderProcessingPage::updateCheck() {
     m_start->setEnabled(m_checkErrors.isEmpty() && workerOk && !busy && optionProblems.isEmpty());
     m_start->setToolTip(busy?QStringLiteral("A Blender pipeline is running"):!workerOk?config.problems().join('\n')
                             :!m_checkErrors.isEmpty()?m_checkErrors.join('\n'):optionProblems.join('\n'));
+    showReadiness();
 }
 
 void BlenderProcessingPage::refreshWorker() {

@@ -1,7 +1,7 @@
 #pragma once
 #include <QWidget>
 
-class QLineEdit;
+class QComboBox;
 
 namespace MeshFlow::Ui {
 // The one asset-pack folder of the whole pipeline (AI generation .. Marketplace). It sits in the
@@ -15,14 +15,21 @@ public:
     void setRootSilently(const QString& root);
 public slots:
     void chooseFolder();                   // folder dialog; also opened by a stage that needs a pack
+    void reloadPacks();                    // re-read the pack folders of the library
 signals:
     void rootChanged(const QString& root); // the user typed, browsed or cleared the folder
 private:
     void commit(const QString& text);
     void openFolder();
+    void openLibrary();
+    void chooseLibrary();
     void updateState();
-    QLineEdit* m_edit=nullptr;
+    void showRoot();
+    // The folder a typed or picked text stands for: a pack name of the library or a path.
+    QString resolve(const QString& text) const;
+    QComboBox* m_edit=nullptr;
     QWidget* m_open=nullptr;
     QString m_root;
+    QString m_library;
 };
 }

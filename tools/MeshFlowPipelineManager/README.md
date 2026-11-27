@@ -62,6 +62,16 @@ ZIP пишет **minizip-ng 4.2.2** поверх **zlib-ng 2.3.3**. Обе би�
 `%LOCALAPPDATA%\MeshFlow\MeshFlowPipelineManager\telegram.json`. План развития:
 [docs/Remote_Plan.md](docs/Remote_Plan.md).
 
+## Выбор пака и Blender Processing
+
+- **Source** в шапке — список паков каталога с поиском по части имени; рядом обновление списка,
+  открытие папки пака и каталога в проводнике, смена каталога и выбор папки вне каталога.
+- При смене пака обновляются Asset name, рабочий `.blend` и Name Index (число в начале имени
+  папки). Очередь задач берёт Name Index каждого пака так же.
+- **Prepare Asset Pack**, статус **Ready for start / Not ready** и **Open Blend File**.
+- **Resize Before LODs** (высота и способ) передаётся аддону, если он сообщает
+  `pipeline.resize`; иначе запуск с resize отклоняется.
+
 ## Тесты
 
 ```powershell

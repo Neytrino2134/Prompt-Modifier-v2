@@ -252,7 +252,10 @@ void TaskQueue::runBlender() {
         if(stageState(activePack(),"blender")==QLatin1String("done")) {finishStep(StepStatus::Done,QStringLiteral("Already done"));return;}
     }
     const QString pack=activePack();
-    call(QStringLiteral("blender.pipeline_start"),{{"source_dir",QDir::toNativeSeparators(pack)},{"import_format","AUTO"},{"options",m_options.blender}},
+    // Each pack's own Name Index comes from the number in front of its folder name.
+    auto options=Blender::PipelineOptions::fromJson(m_options.blender);
+    if(const int index=Blender::packNameIndex(pack);index>=0 && (options.engine!=QLatin1String("UNITY") || index<=99))options.nameIndex=index;
+    call(QStringLiteral("blender.pipeline_start"),{{"source_dir",QDir::toNativeSeparators(pack)},{"import_format","AUTO"},{"options",options.toJson()}},
          [this](const ToolResult& result){
         auto* active=activeStep();
         if(!active)return;

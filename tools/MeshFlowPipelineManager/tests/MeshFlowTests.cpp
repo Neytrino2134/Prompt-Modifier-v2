@@ -1668,6 +1668,41 @@ private slots:
         release=true;
         QVERIFY(dispatcher.waitForIdle(5000));
     }
+    // Name Index from the folder, the pack's blend file and the Resize Before LODs options.
+    void blenderPackHelpers() {
+        using namespace MeshFlow::Blender;
+        QCOMPARE(packNameIndex("D:/Packs/07_Desert_Rocks_Arc_TEST"),7);
+        QCOMPARE(packNameIndex("D:/Packs/!12 - Cliffs"),12);
+        QCOMPARE(packNameIndex("D:/Packs/03"),3);
+        QCOMPARE(packNameIndex("D:/Packs/Desert_01"),-1);
+        QCOMPARE(packNameIndex("D:/Packs/3D_Rocks"),-1);
+        QCOMPARE(packNameIndex("D:/Packs/20260101_Rocks"),-1);
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/02_Rocks_Red";
+        QDir().mkpath(pack);
+        QVERIFY(packBlendFile(pack).isEmpty());
+        writeFile(pack+"/02_Rock_Red.blend","b");           // older name: the only blend
+        writeFile(pack+"/02_Rock_Red_Generated_001.blend","b");
+        QVERIFY(packBlendFile(pack).endsWith("02_Rock_Red.blend"));
+        writeFile(pack+"/other.blend","b");
+        QVERIFY(packBlendFile(pack).isEmpty());             // ambiguous: none is guessed
+        writeFile(pack+"/02_Rocks_Red.blend","b");
+        QVERIFY(packBlendFile(pack).endsWith("02_Rocks_Red.blend"));
+        PipelineOptions o;
+        QCOMPARE(o.toJson().value("resize").toBool(true),false);
+        QVERIFY(!o.toJson().contains("resize_height"));
+        QVERIFY(!o.stages().contains("Resize Before LODs"));
+        o.resize=true;o.resizeHeight=2.5;o.resizeMode="EACH_HEIGHT";
+        const auto back=PipelineOptions::fromJson(o.toJson());
+        QVERIFY(back.resize);
+        QCOMPARE(back.resizeHeight,2.5);
+        QCOMPARE(back.resizeMode,QStringLiteral("EACH_HEIGHT"));
+        QCOMPARE(back.stages().at(1),QStringLiteral("Resize Before LODs"));
+        QVERIFY(back.summary().contains("2.500 m"));
+        QVERIFY(back.problems().isEmpty());
+        o.resizeHeight=0;
+        QVERIFY(!o.problems().isEmpty());
+    }
 };
 
 QTEST_GUILESS_MAIN(MeshFlowTests)

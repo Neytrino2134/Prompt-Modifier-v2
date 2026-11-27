@@ -6,6 +6,7 @@
 
 class QCheckBox;
 class QComboBox;
+class QDoubleSpinBox;
 class QSpinBox;
 class QGridLayout;
 class QLabel;
@@ -48,6 +49,9 @@ private:
     void updateCheck();
     void refreshWorker();
     void prepare();
+    void openPackBlend();
+    void applyPackIndex();
+    void showReadiness();
     void start();
     void poll();
     void render(const Blender::JobRecord& record,const Blender::Observation& observation);
@@ -68,6 +72,15 @@ private:
     QLabel* m_check=nullptr;
     QPushButton* m_start=nullptr;
     QPushButton* m_prepare=nullptr;
+    QPushButton* m_openPackBlend=nullptr;
+    QLabel* m_readyChip=nullptr;
+    QLabel* m_readyText=nullptr;
+    bool m_prepared=false;
+    QCheckBox* m_resize=nullptr;
+    QWidget* m_resizeOptions=nullptr;
+    QDoubleSpinBox* m_resizeHeight=nullptr;
+    QPushButton* m_resizeFirst=nullptr;
+    QPushButton* m_resizeEach=nullptr;
     bool m_assetEdited=false;
     QStringList m_checkErrors;
 

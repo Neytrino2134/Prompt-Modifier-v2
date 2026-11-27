@@ -41,6 +41,13 @@ QString normalizeAssetName(const QString& value);
 // <source>/<safe name>.blend — where pipeline.start saves the working project.
 QString workingBlendPath(const QString& sourceDir,const QString& assetName);
 
+// The Name Index of a pack: the number its folder name starts with ("07_Desert_Rocks" -> 7),
+// -1 when there is none or it does not fit the toolkit's four digits.
+int packNameIndex(const QString& sourceDir);
+// The working project of an existing pack: <folder>.blend, else the asset-named blend, else
+// the only .blend at the pack root. Empty when there is none or the choice is ambiguous.
+QString packBlendFile(const QString& sourceDir,const QString& assetName={});
+
 QStringList importFormats(); // AUTO, GLB, FBX, OBJ, STL, USD, 3MF
 
 // Choices of the toolkit's Start Phase 2 dialog, sent as pipeline.start "options".
@@ -52,6 +59,9 @@ struct PipelineOptions {
     QString engine=QStringLiteral("FAB");         // FAB (Unreal) | UNITY
     QString lodPreset=QStringLiteral("standard");
     bool renderLods=true;
+    bool resize=false;                            // Resize Before LODs
+    double resizeHeight=3.0;                      // metres
+    QString resizeMode=QStringLiteral("FIRST_FACTOR"); // FIRST_FACTOR | EACH_HEIGHT
     int nameIndex=0;
     int versionIndex=1;
     bool exportFbx=true;
