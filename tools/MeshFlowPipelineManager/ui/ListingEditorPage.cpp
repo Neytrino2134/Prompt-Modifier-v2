@@ -1,4 +1,6 @@
 #include "ListingEditorPage.h"
+#include "modules/Projects/ProductCatalog.h"
+#include <QListWidget>
 #include "MeshFlowTheme.h"
 #include "Widgets.h"
 #include "app/UiDesign.h"
@@ -227,6 +229,19 @@ QWidget* ListingEditorPage::createEditorBox() {
         if(index==2)m_json->setPlainText(json(manifestFromFields()));
     });
     form->addRow("Description",m_descriptionTabs);
+    auto* related=new QHBoxLayout;
+    m_related=new QListWidget(box);
+    m_related->setFixedHeight(96);
+    m_related->setToolTip("Products of the catalog (Statistics → Products). Checked ones are linked in the description");
+    related->addWidget(m_related,1);
+    auto* insert=actionButton("Insert links","link",box);
+    insert->setToolTip("Sets the \"More from MeshFlow\" section of the description to the checked products");
+    connect(insert,&QPushButton::clicked,this,&ListingEditorPage::insertRelated);
+    related->addWidget(insert,0,Qt::AlignTop);
+    form->addRow("Catalog links",related);
+    connect(&m_dispatcher,&ToolDispatcher::callFinished,this,[this](const QString& tool,const ToolResult& result){
+        if(result.ok && tool.startsWith(QLatin1String("products.")))updateRelated();
+    });
     m_category=new QLineEdit(box);
     m_category->setPlaceholderText("Environments / Desert");
     form->addRow("Category",m_category);
@@ -400,6 +415,45 @@ void ListingEditorPage::loadVersion() {
     updateValidation();
 }
 
+// The catalog without this pack; the ones already linked in the text, else the same theme, are checked.
+void ListingEditorPage::updateRelated() {
+    if(!m_related)return;
+    const auto catalog=Projects::ProductCatalog().products();
+    const QString theme=Projects::productOfPack(catalog,m_pack).value("theme").toString();
+    const QString text=m_description->toPlainText();
+    const bool linked=text.contains(QLatin1String(Projects::RelatedHeading));
+    m_related->clear();
+    for(const auto& value:Projects::relatedProducts(catalog,m_pack,theme)) {
+        const auto product=value.toObject();
+        const QString subject=product.value("theme").toString();
+        auto* item=new QListWidgetItem(subject.isEmpty()?product.value("title").toString()
+                                       :QStringLiteral("%1  ·  %2").arg(product.value("title").toString(),subject),m_related);
+        item->setData(Qt::UserRole,product.value("id").toString());
+        item->setToolTip(product.value("url").toString());
+        const bool checked=linked?text.contains(product.value("url").toString())
+                                 :!theme.isEmpty() && subject.compare(theme,Qt::CaseInsensitive)==0;
+        item->setCheckState(checked?Qt::Checked:Qt::Unchecked);
+    }
+    if(!m_related->count()) {
+        auto* empty=new QListWidgetItem("No products yet: add them in Statistics → Products",m_related);
+        empty->setFlags(Qt::NoItemFlags);
+    }
+}
+
+void ListingEditorPage::insertRelated() {
+    const auto catalog=Projects::ProductCatalog().products();
+    QStringList ids;
+    for(int i=0;i<m_related->count();++i)
+        if(m_related->item(i)->checkState()==Qt::Checked)ids<<m_related->item(i)->data(Qt::UserRole).toString();
+    QJsonArray chosen;
+    for(const auto& value:Projects::relatedProducts(catalog,m_pack))
+        if(ids.contains(value.toObject().value("id").toString()))chosen.append(value);
+    const QString theme=Projects::productOfPack(catalog,m_pack).value("theme").toString();
+    m_description->setPlainText(Projects::withRelatedBlock(m_description->toPlainText(),Projects::relatedBlock(chosen,theme)));
+    setStatus(chosen.isEmpty()?QStringLiteral("The catalog links were removed from the description (not saved yet).")
+                              :QStringLiteral("%1 product link(s) set in the description (not saved yet).").arg(chosen.size()));
+}
+
 void ListingEditorPage::showManifest(const QJsonObject& manifest) {
     m_loading=true;
     m_manifest=manifest;
@@ -418,6 +472,7 @@ void ListingEditorPage::showManifest(const QJsonObject& manifest) {
     if(m_descriptionTabs->currentIndex()==1)m_preview->setMarkdown(m_description->toPlainText());
     if(m_descriptionTabs->currentIndex()==2)m_json->setPlainText(json(manifest));
     m_loading=false;
+    updateRelated();
     m_titleCount->setText(QStringLiteral("%1 / %2").arg(m_title->text().size()).arg(Market::kTitleMaxLength));
     m_tagCount->setText(QStringLiteral("%1 tags").arg(tags.size()));
 }

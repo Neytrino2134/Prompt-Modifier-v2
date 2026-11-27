@@ -13,6 +13,7 @@
 #include "modules/Cleanup/CleanupCore.h"
 #include "modules/Cleanup/CleanupTools.h"
 #include "modules/Cleanup/PackBackup.h"
+#include "modules/Projects/ProductCatalog.h"
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/Marketplace/FabPublisher.h"
 #include "modules/Marketplace/ListingEditor.h"
@@ -685,6 +686,48 @@ private slots:
         error.clear();
         unconnected.execute("fab_get_status",{},&cancel,&error);
         QVERIFY(!error.isEmpty());
+    }
+
+    // The product catalog and the related-products section of a listing.
+    void productCatalogAndRelatedLinks() {
+        using namespace MeshFlow::Projects;
+        QTemporaryDir temp;
+        ProductCatalog catalog(temp.path()+"/products.json");
+        QString error;
+        QVERIFY(catalog.save({{"title","X"},{"url","not a link"}},&error).isEmpty());
+        QVERIFY(error.contains("web address"));
+        QVERIFY(catalog.save({{"title"," "},{"url","https://www.fab.com/listings/a"}},&error).isEmpty());
+        const auto one=catalog.save({{"title","Desert Rocks"},{"url","https://www.fab.com/listings/a"},{"theme","Desert Rocks"},
+                                     {"pack_root","D:/Packs/01"}},&error);
+        const auto two=catalog.save({{"title","Red Rocks"},{"url","https://www.fab.com/listings/b"},{"theme","Desert Rocks"},
+                                     {"pack_root","D:/Packs/02"}},&error);
+        const auto tool=catalog.save({{"title","A tool"},{"url","https://example.com/tool"}},&error);
+        QCOMPARE(one.value("kind").toString(),QStringLiteral("pack"));
+        QCOMPARE(tool.value("kind").toString(),QStringLiteral("other"));
+        QCOMPARE(catalog.products().size(),3);
+        // The same link updates; keys left out stay; another entry cannot take it.
+        QCOMPARE(catalog.save({{"title","Desert Rocks Pack"},{"url","https://www.fab.com/listings/a"}},&error).value("theme").toString(),
+                 QStringLiteral("Desert Rocks"));
+        QCOMPARE(catalog.products().size(),3);
+        QVERIFY(catalog.save({{"id",two.value("id")},{"title","Red"},{"url","https://www.fab.com/listings/a"}},&error).isEmpty());
+        // A pack's listing never links to itself; the theme comes first.
+        const auto related=relatedProducts(catalog.products(),"D:/Packs/01");
+        QCOMPARE(related.size(),2);
+        QCOMPARE(related.first().toObject().value("title").toString(),QStringLiteral("Red Rocks"));
+        const QString block=relatedBlock(related,"Desert Rocks");
+        QVERIFY(block.startsWith(RelatedHeading));
+        QVERIFY(block.contains("### More Desert Rocks packs") && block.contains("### Other products"));
+        QVERIFY(block.contains("- Red Rocks – https://www.fab.com/listings/b"));
+        // Set, replaced and removed without touching the rest.
+        const QString text="# Pack\n\nBody.";
+        const QString with=withRelatedBlock(text,block);
+        QCOMPARE(with,text+"\n\n"+block);
+        QCOMPARE(withRelatedBlock(with,block),with);
+        QCOMPARE(withRelatedBlock(with+"\n## After\ntail",{}),text+"\n\n## After\ntail");
+        QVERIFY(relatedBlock({},"x").isEmpty());
+        QVERIFY(catalog.remove(tool.value("id").toString(),&error));
+        QVERIFY(!catalog.remove("nope",&error));
+        QCOMPARE(catalog.products().size(),2);
     }
 
     // The templates hold 20 assets: a 12-asset pack leaves out the pages that would be empty.

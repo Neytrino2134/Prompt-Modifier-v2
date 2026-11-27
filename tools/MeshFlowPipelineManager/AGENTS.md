@@ -73,6 +73,13 @@ checkout. Build `MeshFlowPipelineManager` and relevant tests with the shared
 CMake build. A live workflow and output verification are required before
 claiming that the external application integration works.
 
+## Product catalog
+
+`products.list` / `save` / `remove` keep the public store links (MeshFlow → Statistics →
+Products). Save a link only when the user gave it or it is the published page; never build one
+from a portal listing id. `listing.related` returns the "More from MeshFlow" section for a
+listing's description; add it when the user wants cross-links, then `listing.save`.
+
 ## FAB Publisher bridge
 
 Every `market.*` tool that needs the bridge starts it when none answers (Settings →

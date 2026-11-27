@@ -91,6 +91,7 @@ QJsonArray listingRules() {
         QStringLiteral("Category: Fab's path, e.g. \"Environments / Desert\"."),
         QStringLiteral("Prices in USD; professional is not lower than personal. The user sets the final prices."),
         QStringLiteral("Files are taken from <pack>/Output when saving; do not edit files.* by hand."),
+        QStringLiteral("Related products: listing.related gives the \"More from MeshFlow\" block from the product catalog; add it only with catalog links."),
     };
 }
 

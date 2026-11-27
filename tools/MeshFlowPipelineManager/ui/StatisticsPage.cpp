@@ -1,4 +1,5 @@
 #include "StatisticsPage.h"
+#include "ProductsPanel.h"
 #include "BarChart.h"
 #include "Widgets.h"
 #include "core/ToolDispatcher.h"
@@ -14,6 +15,7 @@
 #include <QPushButton>
 #include <QSaveFile>
 #include <QTableWidget>
+#include <QTabWidget>
 #include <QVBoxLayout>
 
 namespace MeshFlow::Ui {
@@ -93,7 +95,14 @@ StatisticsPage::StatisticsPage(ToolDispatcher& dispatcher,QWidget* parent):QWidg
     inner->addLayout(actions);
     column->addWidget(box);
     column->addStretch(1);
-    layout->addWidget(body,1);
+    // The figures and the store links of the products.
+    auto* tabs=new QTabWidget(this);
+    tabs->addTab(body,"Production");
+    tabs->addTab(new ProductsPanel(dispatcher,tabs),"Products");
+    auto* frame=new QVBoxLayout;
+    frame->setContentsMargins(18,10,18,0);
+    frame->addWidget(tabs);
+    layout->addLayout(frame,1);
 
     connect(m_refresh,&QPushButton::clicked,this,[this]{
         m_refresh->setEnabled(false);

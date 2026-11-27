@@ -7,6 +7,7 @@ class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
+class QListWidget;
 class QPlainTextEdit;
 class QTabWidget;
 class QTableWidget;
@@ -59,6 +60,9 @@ private:
     QLabel* m_titleCount=nullptr;
     QTabWidget* m_descriptionTabs=nullptr;
     QPlainTextEdit* m_description=nullptr;
+    QListWidget* m_related=nullptr;       // catalog products to link in the description
+    void updateRelated();
+    void insertRelated();
     QTextBrowser* m_preview=nullptr;
     QPlainTextEdit* m_json=nullptr;
     QLineEdit* m_category=nullptr;

@@ -101,6 +101,10 @@ ZIP пишет **minizip-ng 4.2.2** поверх **zlib-ng 2.3.3**. Обе би�
   Пак исчезает из статистики, очереди и Source. **Restore pack** возвращает его на прежнее
   место (ничего не перезаписывая), **Delete backup** удаляет копию навсегда. Инструменты:
   `service.list_packs`, `delete_pack`, `list_backups`, `restore_pack`, `delete_backup`.
+- **Каталог продуктов** (Statistics → Products): ссылки на товары с темой и паком, копирование
+  одной или всех, открытие в браузере. В Listing Editor блок **Catalog links** добавляет в
+  описание раздел «More from MeshFlow» (сначала паки той же темы). Хранится в
+  `%LOCALAPPDATA%\MeshFlow\MeshFlowPipelineManager\products.json`.
 - **Галерея Fab** подстраивается под число ассетов (шаблон рассчитан на 20): листы
   `Asset_Multi_View_x6_NN` и `Unreal_Render_NN`, начинающиеся дальше числа ассетов пака, не
   загружаются (для 12 ассетов это 42, 43, 57–60).
