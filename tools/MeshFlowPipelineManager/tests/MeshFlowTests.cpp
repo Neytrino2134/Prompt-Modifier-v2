@@ -1488,6 +1488,9 @@ private slots:
             QVERIFY(stopped.wait(10000));
             QVERIFY(queue.items().at(0).finished());
             QCOMPARE(calls.size(),5);
+            // The summary counts only the packs of this run, not the blocked one left alone.
+            QCOMPARE(stopped.last().at(0).toInt(),1);
+            QCOMPARE(stopped.last().at(1).toInt(),0);
             // A tool that reports success without the result is a failure; existing results are skipped.
             queue.clearFinished();
             queue.remove(0);

@@ -77,6 +77,7 @@ signals:
     void changed();
     void log(MeshFlow::LogLevel level,const QString& message);
     // The queue stopped: nothing left to run (finished) or paused / stopped by the user.
+    // done and blocked count the packs worked on since start().
     void stopped(int done,int blocked,bool finished);
 private:
     void next();
@@ -97,6 +98,7 @@ private:
     QList<Item> m_items;
     Options m_options;
     bool m_useSavedOptions=false;
+    QStringList m_worked;         // pack folders with a step run since start()
     bool m_running=false;
     bool m_pauseRequested=false;
     int m_activeItem=-1;

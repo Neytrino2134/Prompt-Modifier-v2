@@ -90,6 +90,8 @@ void TaskQueue::start() {
     if(m_running)return;
     m_running=true;
     m_pauseRequested=false;
+    // A step still followed from before the restart belongs to this run too.
+    m_worked=activePack().isEmpty()?QStringList():QStringList{activePack()};
     emit changed();
     if(m_activeItem<0)QTimer::singleShot(0,this,&TaskQueue::next);
 }
@@ -162,6 +164,7 @@ void TaskQueue::halt(bool finished) {
     m_pauseRequested=false;
     int done=0,blocked=0;
     for(const auto& item:std::as_const(m_items)) {
+        if(!m_worked.contains(item.packRoot))continue;
         if(item.finished())++done;
         else if(item.current()->status!=StepStatus::Pending)++blocked;
     }
@@ -182,6 +185,7 @@ void TaskQueue::run(int item,int stepIndex) {
     m_draftSubstep.clear();
     const QString pack=activePack();
     const QString stage=step->stage;
+    if(!m_worked.contains(pack))m_worked<<pack;
     emit log(LogLevel::Info,QStringLiteral("%1: %2").arg(packName(pack),Projects::stageTitle(stage)));
     save();emit changed();
 

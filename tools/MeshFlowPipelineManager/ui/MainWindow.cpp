@@ -253,6 +253,8 @@ void MainWindow::createProductionPages() {
     connect(m_queue,&Queue::TaskQueue::stopped,this,[this](int done,int blocked,bool finished){
         // The stages notify on their own; this one says the whole queue came to an end.
         if(!finished || (!done && !blocked))return;
+        // The last pack's pipeline notification comes before the queue's summary.
+        m_blender->followNow();
         m_activity->setExternal(QStringLiteral("queue"),tr("Task queue"),QStringLiteral("task_queue"),{},-1);
         m_activity->finishExternal(QStringLiteral("queue"),blocked==0,
             tr("%1 pack(s) done, %2 waiting or failed").arg(done).arg(blocked),0);
