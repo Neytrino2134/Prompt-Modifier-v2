@@ -12,6 +12,7 @@
 #include "modules/BlenderProcessing/JobReport.h"
 #include "modules/Cleanup/CleanupCore.h"
 #include "modules/Cleanup/CleanupTools.h"
+#include "modules/Cleanup/PackBackup.h"
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/Marketplace/FabPublisher.h"
 #include "modules/Marketplace/ListingEditor.h"
@@ -1786,6 +1787,72 @@ private slots:
         options.grantedRoots={root};
         QVERIFY(dispatcher.invokeSync("service.delete_temp",{{"files",result.data.value("files")}},Caller::Agent,nullptr,options)
                     .error.contains("approval"));
+    }
+
+    // A whole pack: removed with a backup, out of the statistics, and restored.
+    void packDeleteAndRestore() {
+        using namespace MeshFlow::Cleanup;
+        using namespace MeshFlow::Projects;
+        QTemporaryDir temp;
+        const QString library=temp.path()+"/library",pack=library+"/04_Test",other=library+"/05_Other",backups=temp.path()+"/backups";
+        for(const auto& root:{pack,other}) {
+            writeFile(root+"/!Blend/MeshInfo_BlendFinal.json",R"({"assets":[{"name":"a"},{"name":"b"}]})");
+            writeFile(root+"/!SourceFiles/a/mesh.glb","mesh");
+        }
+        writeFile(library+"/notes/readme.txt","n");
+        QVERIFY(packRemovalRefusal(pack,library,backups).isEmpty());
+        QVERIFY(!packRemovalRefusal(library,library,backups).isEmpty());
+        QVERIFY(!packRemovalRefusal(temp.path(),library,backups).isEmpty());
+        QVERIFY(packRemovalRefusal(library+"/notes",library,backups).contains("does not look like"));
+        QVERIFY(packRemovalRefusal(pack,library,pack+"/backups").contains("overlap"));
+        QString error;
+        ProjectStore store(temp.path()+"/projects.json");
+        store.scan(library,&error);
+        QCOMPARE(statistics(store.packs()).value("packs").toInt(),2);
+
+        ToolRegistry tools;
+        MeshFlow::Cleanup::registerTools(tools,temp.path()+"/jobs",temp.path()+"/projects.json",temp.path()+"/queue.json");
+        PathPolicy paths;
+        ToolDispatcher dispatcher(tools,paths);
+        dispatcher.setAgentAutoApprove(true);
+        const QJsonObject args{{"pack_root",pack},{"backup",true},{"backup_folder",backups}};
+        CallOptions options;
+        options.grantedRoots={temp.path()};
+        QVERIFY(dispatcher.invokeSync("service.delete_pack",args,Caller::Agent,nullptr,options).error.contains("approval"));
+        // The queue working on it keeps it.
+        writeFile(temp.path()+"/queue.json",QJsonDocument(QJsonObject{{"items",QJsonArray{QJsonObject{{"pack_root",pack},
+            {"steps",QJsonArray{QJsonObject{{"status","running"}}}}}}}}).toJson());
+        QVERIFY(dispatcher.invokeSync("service.delete_pack",args,Caller::Test).error.contains("Task Queue"));
+        QFile::remove(temp.path()+"/queue.json");
+        const auto deleted=dispatcher.invokeSync("service.delete_pack",args,Caller::Test);
+        QVERIFY2(deleted.ok,qPrintable(deleted.error));
+        QVERIFY(!QFileInfo::exists(pack) && QFileInfo::exists(other));
+        QCOMPARE(statistics(store.packs()).value("packs").toInt(),1);     // gone from the statistics
+        auto list=listBackups(backups);
+        QCOMPARE(list.size(),1);
+        auto entry=list.first().toObject();
+        QVERIFY(entry.value("restorable").toBool());
+        QCOMPARE(entry.value("files").toInt(),2);
+        QCOMPARE(entry.value("assets").toInt(),2);
+        // Nothing is overwritten.
+        writeFile(pack+"/new.txt","n");
+        QVERIFY(!listBackups(backups).first().toObject().value("restorable").toBool());
+        const QString id=entry.value("id").toString();
+        QVERIFY(dispatcher.invokeSync("service.restore_pack",{{"id",id},{"backup_folder",backups}},Caller::Test).error.contains("already exists"));
+        QDir(pack).removeRecursively();
+        QVERIFY(dispatcher.invokeSync("service.restore_pack",{{"id","../library"},{"backup_folder",backups}},Caller::Test).error.contains("No such backup"));
+        const auto restored=dispatcher.invokeSync("service.restore_pack",{{"id",id},{"backup_folder",backups}},Caller::Test);
+        QVERIFY2(restored.ok,qPrintable(restored.error));
+        QVERIFY(QFileInfo(pack+"/!SourceFiles/a/mesh.glb").isFile());
+        QVERIFY(listBackups(backups).isEmpty());
+        QCOMPARE(statistics(store.packs()).value("packs").toInt(),2);
+        // Without a backup it is gone for good; a backup can be deleted too.
+        QVERIFY(dispatcher.invokeSync("service.delete_pack",{{"pack_root",pack},{"backup",false},{"backup_folder",backups}},Caller::Test).ok);
+        QVERIFY(listBackups(backups).isEmpty() && !QFileInfo::exists(pack));
+        QVERIFY(dispatcher.invokeSync("service.delete_pack",{{"pack_root",other},{"backup",true},{"backup_folder",backups}},Caller::Test).ok);
+        const QString second=listBackups(backups).first().toObject().value("id").toString();
+        QVERIFY(removeBackupEntry(backups,second,&error));
+        QVERIFY(listBackups(backups).isEmpty());
     }
 
     // MeshFlow's own report: an independent check of the files, and the pack status with it.

@@ -36,6 +36,8 @@ public:
     // Reads the followed job now instead of at the next tick, so its end is reported
     // before whatever follows it.
     void followNow() {poll();}
+    // The chosen pack no longer exists.
+    void clearSource();
 signals:
     void settingsRequested();
     // The followed pipeline job, on every poll. Blender runs it outside of the core's calls.

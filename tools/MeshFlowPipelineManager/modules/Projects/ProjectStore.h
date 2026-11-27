@@ -29,6 +29,10 @@ public:
     // Writes publication / notes / excluded into the pack's project file and refreshes it here.
     // Keys: status ("auto" returns to the automatic state), submitted_at, published_at, notes, excluded.
     QJsonObject setState(const QString& packRoot,const QJsonObject& changes,QString* error);
+    // Forgets a pack (deleted by the user): it leaves the statistics.
+    bool remove(const QString& packRoot,QString* error);
+    // Reads one pack again and stores it (restored, or changed).
+    bool refresh(const QString& packRoot,QString* error);
     // A stage run MeshFlow measured; kept in the pack's project file.
     void recordRun(const QString& packRoot,const QString& stage,const QString& tool,const QDateTime& startedAt,double seconds,bool ok,bool agent);
 private:

@@ -1,5 +1,6 @@
 #include "ServicePage.h"
 #include "MeshFlowTheme.h"
+#include "PackBackupPanel.h"
 #include "Widgets.h"
 #include "app/UiDesign.h"
 #include "core/ToolDispatcher.h"
@@ -23,6 +24,7 @@
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QTableWidget>
+#include <QTabWidget>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -63,12 +65,20 @@ ServicePage::ServicePage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(par
     layout->setSpacing(0);
     QLabel* chip=nullptr;
     layout->addWidget(makePageHeader("scan","Service",
-        "Temporary Blender files: backup saves (.blend1, .blend2 …) and autosaves (.blendAutosave) in the pack catalog or any folder.",&chip,this));
+        "Temporary Blender files in any folder; deleting whole asset packs with backups and restoring them.",&chip,this));
     setChip(chip,QStringLiteral("Ready"),ChipState::Ready);
-    auto* body=new QVBoxLayout;
-    body->setContentsMargins(18,16,18,16);
+    auto* tabs=new QTabWidget(this);
+    auto* temporary=new QWidget(tabs);
+    auto* body=new QVBoxLayout(temporary);
+    body->setContentsMargins(0,10,0,0);
     body->setSpacing(12);
-    layout->addLayout(body,1);
+    tabs->addTab(temporary,"Temporary files");
+    m_packs=new PackBackupPanel(dispatcher,tabs);
+    tabs->addTab(m_packs,"Packs and backups");
+    auto* frame=new QVBoxLayout;
+    frame->setContentsMargins(18,12,18,16);
+    frame->addWidget(tabs);
+    layout->addLayout(frame,1);
 
     auto* search=new QGroupBox("Search",this);
     auto* column=new QVBoxLayout(search);
@@ -129,6 +139,9 @@ ServicePage::ServicePage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(par
     m_table->horizontalHeader()->setSectionResizeMode(Folder,QHeaderView::Stretch);
     for(const int c:{int(Kind),int(Size),int(Modified)})m_table->horizontalHeader()->setSectionResizeMode(c,QHeaderView::ResizeToContents);
     m_table->setSortingEnabled(true);
+    m_table->setStyleSheet(
+        "QTableView::indicator{width:13px;height:13px;border:1px solid #5b7a99;border-radius:3px;}"
+        "QTableView::indicator:checked{background:#12a9e0;border-color:#12a9e0;}");
     list->addWidget(m_table,1);
     auto* actions=new QHBoxLayout;
     m_summary=new QLabel("No scan yet",results);
@@ -165,7 +178,7 @@ ServicePage::ServicePage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(par
     updateSummary();
 }
 
-bool ServicePage::isBusy() const {return m_call!=nullptr;}
+bool ServicePage::isBusy() const {return m_call!=nullptr || m_packs->isBusy();}
 
 void ServicePage::setSource(const QString& root) {
     m_source=root;

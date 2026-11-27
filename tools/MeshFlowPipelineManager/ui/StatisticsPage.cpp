@@ -105,7 +105,7 @@ StatisticsPage::StatisticsPage(ToolDispatcher& dispatcher,QWidget* parent):QWidg
     });
     connect(save,&QPushButton::clicked,this,&StatisticsPage::exportCsv);
     connect(&m_dispatcher,&ToolDispatcher::callFinished,this,[this](const QString& tool,const ToolResult& result){
-        if(result.ok && (tool==QLatin1String("projects.scan") || tool==QLatin1String("projects.set_state")))reload();
+        if(result.ok && (tool==QLatin1String("projects.scan") || tool==QLatin1String("projects.set_state") || tool==QLatin1String("service.delete_pack") || tool==QLatin1String("service.restore_pack")))reload();
     });
     reload();
 }

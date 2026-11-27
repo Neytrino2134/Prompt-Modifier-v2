@@ -13,6 +13,7 @@ class QTableWidget;
 namespace MeshFlow {class ToolCall;class ToolDispatcher;}
 
 namespace MeshFlow::Ui {
+class PackBackupPanel;
 // Service: finds backup saves (.blendN) and autosaves (.blendAutosaveN) in the pack
 // catalog or any other folder and removes the checked ones.
 class ServicePage final : public QWidget {
@@ -35,6 +36,7 @@ private:
     QJsonArray checkedShown() const;
 
     ToolDispatcher& m_dispatcher;
+    PackBackupPanel* m_packs=nullptr;
     QPointer<ToolCall> m_call;
     QString m_source,m_scanned;
     QJsonArray m_files;

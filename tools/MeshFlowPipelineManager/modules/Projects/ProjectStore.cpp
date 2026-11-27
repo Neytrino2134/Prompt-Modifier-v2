@@ -118,6 +118,35 @@ QJsonObject ProjectStore::setState(const QString& packRoot,const QJsonObject& ch
     return record;
 }
 
+bool ProjectStore::remove(const QString& packRoot,QString* error) {
+    const QString root=clean(packRoot);
+    QMutexLocker locker(&lock());
+    auto data=read();
+    if(data.isEmpty())return true;
+    QJsonArray kept;
+    for(const auto& value:data.value("packs").toArray())
+        if(!samePath(value.toObject().value("root").toString(),root))kept.append(value);
+    data.insert("packs",kept);
+    data.insert("updated_at",QDateTime::currentDateTime().toString(Qt::ISODate));
+    return write(data,error);
+}
+
+bool ProjectStore::refresh(const QString& packRoot,QString* error) {
+    const QString root=clean(packRoot);
+    if(!QFileInfo(root).isDir())return false;
+    const auto record=inspectPack(root);
+    QMutexLocker locker(&lock());
+    auto data=read();
+    // A database that never saw this library is filled by the next scan.
+    if(data.isEmpty() || !root.startsWith(data.value("library").toString()+'/',Qt::CaseInsensitive))return true;
+    auto list=data.value("packs").toArray();
+    bool replaced=false;
+    for(int i=0;i<list.size();++i)if(samePath(list.at(i).toObject().value("root").toString(),root)) {list[i]=record;replaced=true;}
+    if(!replaced)list.append(record);
+    data.insert("packs",list);
+    return write(data,error);
+}
+
 void ProjectStore::recordRun(const QString& packRoot,const QString& stage,const QString& tool,const QDateTime& startedAt,double seconds,bool ok,bool agent) {
     const QString root=clean(packRoot);
     if(!QFileInfo(root).isDir() || stage.isEmpty())return;

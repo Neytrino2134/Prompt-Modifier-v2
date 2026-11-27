@@ -120,6 +120,11 @@ that pack and mode, with `approved: true` and `expect` from the preview. `servic
 finds `.blendN` / `.blendAutosaveN` files in any granted folder; `service.delete_temp` removes
 returned entries (Recycle Bin by default) under the same approval rule.
 
+`service.delete_pack` removes a whole pack folder (backed up by default) and drops it from
+the statistics; `service.delete_backup` removes a backup for good. Both need
+`approved: true` and the user's explicit request naming the pack. Keep the backup unless the
+user asked to delete without one. `service.list_backups` / `restore_pack` bring a pack back.
+
 ## Task Queue
 
 With the window running, `queue.add` (`pack_roots`, `stages`), `queue.start` and

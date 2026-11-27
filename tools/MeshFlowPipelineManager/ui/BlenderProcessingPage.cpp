@@ -672,6 +672,11 @@ void BlenderProcessingPage::setSource(const QString& root) {
     m_assetEdited=false;
     m_source->setText(native);
 }
+void BlenderProcessingPage::clearSource() {
+    m_assetEdited=false;
+    m_source->clear();
+    QSettings().remove("blender/last_source");
+}
 void BlenderProcessingPage::sourceChanged() {
     if(!m_assetEdited)m_asset->setText(defaultAssetName(m_source->text().trimmed()));
     applyPackIndex();

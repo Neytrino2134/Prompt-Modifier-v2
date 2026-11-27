@@ -134,7 +134,7 @@ ProjectsPage::ProjectsPage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(p
     connect(m_enqueue,&QPushButton::clicked,this,[this]{if(!selectedRoots().isEmpty())emit queueRequested(selectedRoots());});
     // Agent calls and the other pages change the same database.
     connect(&m_dispatcher,&ToolDispatcher::callFinished,this,[this](const QString& tool,const ToolResult&){
-        if(tool==QLatin1String("projects.scan") || tool==QLatin1String("projects.set_state"))reload();
+        if(tool==QLatin1String("projects.scan") || tool==QLatin1String("projects.set_state") || tool==QLatin1String("service.delete_pack") || tool==QLatin1String("service.restore_pack"))reload();
     });
     reload();
 }

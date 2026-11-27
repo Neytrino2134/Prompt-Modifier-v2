@@ -245,6 +245,22 @@ void MainWindow::createProductionPages() {
     m_pages.insert("task_queue",queue);
     m_service=new ServicePage(m_dispatcher,m_stack);
     m_pages.insert("service",m_service);
+    connect(&m_dispatcher,&ToolDispatcher::callFinished,this,[this](const QString& tool,const ToolResult& result){
+        const bool deleted=tool==QLatin1String("service.delete_pack"),restored=tool==QLatin1String("service.restore_pack");
+        if(!result.ok || (!deleted && !restored))return;
+        const QString root=result.data.value("root").toString();
+        if(deleted) {
+            for(int i=int(m_queue->items().size())-1;i>=0;--i)
+                if(m_queue->items().at(i).packRoot.compare(root,Qt::CaseInsensitive)==0)m_queue->remove(i);
+            if(m_packBar->root().compare(root,Qt::CaseInsensitive)==0) {
+                m_packBar->setRootSilently({});
+                m_appliedPack.clear();
+                QSettings().remove("pipeline/pack_root");
+                m_blender->clearSource();
+            }
+        }
+        m_packBar->reloadPacks();
+    });
     connect(projects,&ProjectsPage::sourceRequested,this,[this](const QString& root){
         m_packBar->setRootSilently(root);
         onPackSourceChanged(root);

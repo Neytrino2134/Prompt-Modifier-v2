@@ -44,6 +44,9 @@ QJsonObject preview(const Scan& scan);
 // deleted_bytes, errors, adopted_layout}.
 QJsonObject cleanPack(const QString& packRoot,const QString& mode,bool deleteBakes,qint64 expectFiles,qint64 expectBytes,QString* error);
 
+// Deletes a folder without ever following a link or junction inside it.
+bool removeTree(const QString& folder,QStringList& errors);
+
 // --- Backup saves anywhere (Service page) ---------------------------------------------
 bool isBackupSave(const QString& fileName);      // *.blendN
 bool isAutosave(const QString& fileName);        // *.blendAutosaveN

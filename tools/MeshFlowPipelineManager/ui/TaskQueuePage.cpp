@@ -187,7 +187,7 @@ TaskQueuePage::TaskQueuePage(Queue::TaskQueue& queue,ToolDispatcher& dispatcher,
         m_log->appendHtml(QStringLiteral("<span style='color:%1'>%2  %3</span>").arg(color,QDateTime::currentDateTime().toString("HH:mm:ss"),message.toHtmlEscaped()));
     });
     connect(&m_dispatcher,&ToolDispatcher::callFinished,this,[this](const QString& tool,const ToolResult& result){
-        if(result.ok && (tool==QLatin1String("projects.scan") || tool==QLatin1String("projects.set_state")))reloadPacks();
+        if(result.ok && (tool==QLatin1String("projects.scan") || tool==QLatin1String("projects.set_state") || tool==QLatin1String("service.delete_pack") || tool==QLatin1String("service.restore_pack")))reloadPacks();
     });
     reloadPacks();
     refresh();

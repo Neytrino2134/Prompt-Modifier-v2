@@ -54,28 +54,6 @@ bool removeFile(const QString& path) {
     file.setPermissions(file.permissions()|QFileDevice::WriteOwner|QFileDevice::WriteUser);
     return file.remove();
 }
-// Deletes a folder without ever following a link or junction inside it.
-bool removeTree(const QString& folder,QStringList& errors) {
-    bool ok=true;
-    for(const auto& info:entries(folder)) {
-        const QString path=info.absoluteFilePath();
-        if(info.isDir() && isLink(info)) {
-#ifdef Q_OS_WIN
-            const bool removed=RemoveDirectoryW(reinterpret_cast<const wchar_t*>(QDir::toNativeSeparators(path).utf16()));
-#else
-            const bool removed=QFile::remove(path);
-#endif
-            if(!removed) {errors<<QStringLiteral("Cannot remove the link %1").arg(path);ok=false;}
-        } else if(info.isDir()) {
-            ok=removeTree(path,errors) && ok;
-        } else if(!removeFile(path)) {
-            errors<<QStringLiteral("Cannot delete %1 (is it open?)").arg(QDir::toNativeSeparators(path));
-            ok=false;
-        }
-    }
-    if(ok && !QDir().rmdir(folder)) {errors<<QStringLiteral("Cannot remove the folder %1").arg(QDir::toNativeSeparators(folder));ok=false;}
-    return ok;
-}
 QString absoluteRoot(const QString& packRoot) {return QDir::cleanPath(QFileInfo(packRoot.trimmed()).absoluteFilePath());}
 // A drive or a top-level folder is never a pack.
 bool safeRoot(const QString& root) {
@@ -155,6 +133,28 @@ bool restartable(const Scan& scan) {
 }
 }
 
+// Deletes a folder without ever following a link or junction inside it.
+bool removeTree(const QString& folder,QStringList& errors) {
+    bool ok=true;
+    for(const auto& info:entries(folder)) {
+        const QString path=info.absoluteFilePath();
+        if(info.isDir() && isLink(info)) {
+#ifdef Q_OS_WIN
+            const bool removed=RemoveDirectoryW(reinterpret_cast<const wchar_t*>(QDir::toNativeSeparators(path).utf16()));
+#else
+            const bool removed=QFile::remove(path);
+#endif
+            if(!removed) {errors<<QStringLiteral("Cannot remove the link %1").arg(path);ok=false;}
+        } else if(info.isDir()) {
+            ok=removeTree(path,errors) && ok;
+        } else if(!removeFile(path)) {
+            errors<<QStringLiteral("Cannot delete %1 (is it open?)").arg(QDir::toNativeSeparators(path));
+            ok=false;
+        }
+    }
+    if(ok && !QDir().rmdir(folder)) {errors<<QStringLiteral("Cannot remove the folder %1").arg(QDir::toNativeSeparators(folder));ok=false;}
+    return ok;
+}
 qint64 Scan::files() const {qint64 n=0;for(const auto& i:items)n+=i.files;return n;}
 qint64 Scan::bytes() const {qint64 n=0;for(const auto& i:items)n+=i.bytes;return n;}
 
