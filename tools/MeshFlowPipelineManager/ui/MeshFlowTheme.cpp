@@ -147,7 +147,7 @@ UI::IconType iconType(const QString& key) {
         {"link",IconType::LinkChain},{"chain",IconType::LinkChain},{"gear",IconType::SettingsGear},{"scan",IconType::Search},
         {"play",IconType::MediaPlay},{"stop",IconType::MediaStop},{"close",IconType::WinClose},{"chevron-right",IconType::ChevronRight},
         {"chevron-left",IconType::ChevronLeft},{"console",IconType::TerminalConsole},{"reload",IconType::ReloadArrow},{"save",IconType::Save},
-        {"eye",IconType::Eye},{"document",IconType::Document}};
+        {"eye",IconType::Eye},{"document",IconType::Document},{"copy",IconType::Copy}};
     return map.value(key,IconType::Lines);
 }
 QIcon icon(const QString& key,int size,const QString& color) {

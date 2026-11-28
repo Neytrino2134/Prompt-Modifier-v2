@@ -3,21 +3,30 @@
 #include "Widgets.h"
 #include "core/ToolDispatcher.h"
 #include "modules/Projects/PackInspector.h"
+#include "modules/Projects/ProductCatalog.h"
 #include "modules/Projects/ProjectStore.h"
 #include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QImageReader>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QToolButton>
+#include <QToolTip>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -34,6 +43,17 @@ QPushButton* button(const QString& text,QWidget* parent) {
     auto* b=new QPushButton(text,parent);
     b->setCursor(Qt::PointingHandCursor);
     b->setAutoDefault(false);
+    return b;
+}
+constexpr int RowHeight=52;
+const QSize PreviewSize(80,45);
+QToolButton* cellButton(const QString& icon,const QString& tip,QWidget* parent) {
+    auto* b=new QToolButton(parent);
+    b->setIcon(Theme::icon(icon,16));
+    b->setIconSize({16,16});
+    b->setToolTip(tip);
+    b->setCursor(Qt::PointingHandCursor);
+    b->setFocusPolicy(Qt::NoFocus);
     return b;
 }
 }
@@ -63,7 +83,7 @@ ProjectsPage::ProjectsPage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(p
     const QStringList stages=Projects::stageIds();
     QStringList headers{"Pack","Assets"};
     for(const auto& id:stages)headers<<Projects::stageTitle(id);
-    headers<<"Publication"<<"Published"<<"Time";
+    headers<<"Publication"<<"Published"<<"Preview"<<"Time";
     m_table=new QTableWidget(0,int(headers.size()),body);
     m_table->setHorizontalHeaderLabels(headers);
     m_table->verticalHeader()->hide();
@@ -72,6 +92,9 @@ ProjectsPage::ProjectsPage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(p
     m_table->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_table->setMinimumHeight(260);
+    m_table->verticalHeader()->setDefaultSectionSize(RowHeight);
+    m_table->setIconSize(PreviewSize);
+    m_table->setToolTip("Double-click a pack to make it the Source");
     column->addWidget(m_table);
 
     auto* actions=new QHBoxLayout;
@@ -127,6 +150,14 @@ ProjectsPage::ProjectsPage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(p
     connect(m_library,&QLineEdit::returnPressed,this,&ProjectsPage::scan);
     connect(m_table,&QTableWidget::itemSelectionChanged,this,&ProjectsPage::showSelected);
     connect(m_save,&QPushButton::clicked,this,&ProjectsPage::saveSelected);
+    connect(m_table,&QTableWidget::cellDoubleClicked,this,[this](int row,int){
+        const auto* item=m_table->item(row,0);
+        if(!item)return;
+        const QString root=item->data(Qt::UserRole).toString();
+        if(record(root).value("missing").toBool())return;
+        emit sourceRequested(root);
+        setChip(m_chip,QStringLiteral("Source: %1").arg(record(root).value("pack").toString()),ChipState::Ready);
+    });
     connect(m_open,&QPushButton::clicked,this,[this]{
         for(const auto& root:selectedRoots().mid(0,3))QDesktopServices::openUrl(QUrl::fromLocalFile(root));
     });
@@ -134,7 +165,8 @@ ProjectsPage::ProjectsPage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(p
     connect(m_enqueue,&QPushButton::clicked,this,[this]{if(!selectedRoots().isEmpty())emit queueRequested(selectedRoots());});
     // Agent calls and the other pages change the same database.
     connect(&m_dispatcher,&ToolDispatcher::callFinished,this,[this](const QString& tool,const ToolResult&){
-        if(tool==QLatin1String("projects.scan") || tool==QLatin1String("projects.set_state") || tool==QLatin1String("service.delete_pack") || tool==QLatin1String("service.restore_pack"))reload();
+        if(tool==QLatin1String("projects.scan") || tool==QLatin1String("projects.set_state") || tool==QLatin1String("service.delete_pack") || tool==QLatin1String("service.restore_pack")
+           || tool==QLatin1String("products.save") || tool==QLatin1String("products.remove"))reload();
     });
     reload();
 }
@@ -177,6 +209,7 @@ void ProjectsPage::reload() {
     const QSignalBlocker blocker(m_table);
     m_table->setRowCount(int(m_packs.size()));
     const auto stages=Projects::stageIds();
+    const auto catalog=Projects::ProductCatalog().products();
     for(int r=0;r<m_packs.size();++r) {
         const auto pack=m_packs.at(r).toObject();
         const bool dim=pack.value("excluded").toBool() || pack.value("missing").toBool();
@@ -214,16 +247,83 @@ void ProjectsPage::reload() {
         const auto publication=pack.value("publication").toObject();
         const QString status=publication.value("status").toString();
         cell(Projects::publicationTitle(status),publication.value("source").toString()==QLatin1String("manual")?QStringLiteral("Set by you"):QStringLiteral("From the upload record"),statusColor(status));
-        cell(publication.value("published_at").toString().left(10));
+        const QString root=pack.value("root").toString();
+        // The item keeps the row selectable; the widget over it carries the mark and the buttons.
+        const int published=c;
+        cell({});
+        m_table->setCellWidget(r,published,publishedCell(root,publication,Projects::productOfPack(catalog,root).value("url").toString()));
+        QString image;
+        const QIcon preview=thumbnail(root,&image);
+        auto* picture=cell(preview.isNull()?QStringLiteral("—"):QString(),
+                           preview.isNull()?QStringLiteral("No 01_Thumbnail image in MediaGallery/FAB"):QDir::toNativeSeparators(image),{},preview.isNull());
+        picture->setIcon(preview);
         const double seconds=pack.value("machine_seconds").toDouble();
         cell(seconds>0?Projects::durationText(seconds):QStringLiteral("—"),"Measured machine time of all stages");
     }
     for(int r=0;r<m_table->rowCount();++r)
         if(keep.contains(m_table->item(r,0)->data(Qt::UserRole).toString()))
             for(int c=0;c<m_table->columnCount();++c)m_table->item(r,c)->setSelected(true);
-    m_table->setFixedHeight(qBound(160,m_table->horizontalHeader()->sizeHint().height()+m_table->rowCount()*34+20,460));
+    // ResizeToContents measures items only; the column of buttons needs the widgets' width.
+    m_table->resizeColumnsToContents();
+    m_table->setFixedHeight(qBound(160,m_table->horizontalHeader()->sizeHint().height()+m_table->rowCount()*RowHeight+20,520));
     m_editing.clear(); // show the stored values again
     showSelected();
+}
+
+QWidget* ProjectsPage::publishedCell(const QString& root,const QJsonObject& publication,const QString& link) {
+    auto* cell=new QWidget(m_table);
+    auto* row=new QHBoxLayout(cell);
+    row->setContentsMargins(6,0,6,0);
+    row->setSpacing(2);
+    const bool done=publication.value("status").toString()==QLatin1String("published");
+    const QString date=publication.value("published_at").toString().left(10);
+    auto* mark=new QLabel(done?QStringLiteral("✓"):QStringLiteral("–"),cell);
+    mark->setFixedWidth(18);
+    mark->setAlignment(Qt::AlignCenter);
+    mark->setStyleSheet(QStringLiteral("color:%1;font-size:15px;font-weight:700;background:transparent;").arg((done?Theme::ok:Theme::idle).name()));
+    mark->setToolTip(!done?QStringLiteral("Not published"):date.isEmpty()?QStringLiteral("Published"):QStringLiteral("Published %1").arg(date));
+    row->addWidget(mark);
+    const QString none=QStringLiteral("No store link yet: add it in Statistics → Products");
+    auto* copy=cellButton("copy",link.isEmpty()?none:QStringLiteral("Copy link\n%1").arg(link),cell);
+    auto* browser=cellButton("link",link.isEmpty()?none:QStringLiteral("Open in browser\n%1").arg(link),cell);
+    auto* folder=cellButton("folder",QStringLiteral("Open the pack folder in Explorer"),cell);
+    copy->setEnabled(!link.isEmpty());
+    browser->setEnabled(!link.isEmpty());
+    folder->setEnabled(QFileInfo(root).isDir());
+    for(auto* b:{copy,browser,folder})row->addWidget(b);
+    connect(copy,&QToolButton::clicked,this,[this,copy,link]{
+        QGuiApplication::clipboard()->setText(link);
+        QToolTip::showText(copy->mapToGlobal(QPoint(0,copy->height())),QStringLiteral("Link copied"),copy);
+        setChip(m_chip,"Link copied",ChipState::Ready);
+    });
+    connect(browser,&QToolButton::clicked,this,[this,link]{
+        if(!QDesktopServices::openUrl(QUrl(link)))setChip(m_chip,"The browser could not be opened",ChipState::Error);
+    });
+    connect(folder,&QToolButton::clicked,this,[this,root]{
+        if(!QDesktopServices::openUrl(QUrl::fromLocalFile(root)))setChip(m_chip,"The folder could not be opened",ChipState::Error);
+    });
+    return cell;
+}
+
+QIcon ProjectsPage::thumbnail(const QString& root,QString* file) {
+    const auto found=QDir(root+"/MediaGallery/FAB").entryInfoList({"01_Thumbnail*.jpg","01_Thumbnail*.jpeg","01_Thumbnail*.png"},QDir::Files,QDir::Name);
+    if(found.isEmpty())return {};
+    *file=found.first().absoluteFilePath();
+    const QString key=*file+'|'+QString::number(found.first().lastModified().toMSecsSinceEpoch());
+    if(const auto cached=m_thumbnails.constFind(key);cached!=m_thumbnails.cend())return *cached;
+    QImageReader reader(*file);
+    reader.setAutoTransform(true);
+    const QSize size=reader.size();
+    // Decoded small: the gallery images are large. Twice the cell size stays sharp on scaled screens.
+    if(size.isValid())reader.setScaledSize(size.scaled(PreviewSize*2,Qt::KeepAspectRatio));
+    const QImage image=reader.read();
+    if(image.isNull())return {};
+    QIcon icon;
+    const QPixmap pixmap=QPixmap::fromImage(image);
+    // The same picture when the row is selected, without the highlight tint.
+    for(const auto mode:{QIcon::Normal,QIcon::Selected,QIcon::Disabled})icon.addPixmap(pixmap,mode);
+    m_thumbnails.insert(key,icon);
+    return icon;
 }
 
 QStringList ProjectsPage::selectedRoots() const {

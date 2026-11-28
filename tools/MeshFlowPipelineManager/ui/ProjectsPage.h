@@ -1,4 +1,6 @@
 #pragma once
+#include <QHash>
+#include <QIcon>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QStringList>
@@ -33,12 +35,15 @@ private:
     QJsonObject record(const QString& root) const;
     void showSelected();
     void saveSelected();
+    QWidget* publishedCell(const QString& root,const QJsonObject& publication,const QString& link);
+    QIcon thumbnail(const QString& root,QString* file);
 
     ToolDispatcher& m_dispatcher;
     QJsonArray m_packs;
     bool m_scanned=false;
     bool m_scanning=false;
     QString m_editing;          // pack shown in the editor
+    QHash<QString,QIcon> m_thumbnails; // by file and its modification time
     QLineEdit* m_library=nullptr;
     QPushButton* m_refresh=nullptr;
     QLabel* m_chip=nullptr;
