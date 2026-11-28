@@ -73,6 +73,12 @@ checkout. Build `MeshFlowPipelineManager` and relevant tests with the shared
 CMake build. A live workflow and output verification are required before
 claiming that the external application integration works.
 
+## Emergency stop
+
+The red **Emergency Stop** button of the Tasks panel is the owner's. While it is active every
+agent call that changes something is refused ("Emergency stop is active"): report that and wait,
+never work around it, and do not restart MeshFlow to clear it.
+
 ## Unreal progress and warnings
 
 Agent job files carry `progress`, `current` ("Step 2/9 · Asset renders · LOD · 15/20 images")

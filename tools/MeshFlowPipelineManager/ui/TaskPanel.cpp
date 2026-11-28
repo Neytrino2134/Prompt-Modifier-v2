@@ -6,6 +6,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPushButton>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -35,6 +36,13 @@ TaskPanel::TaskPanel(ToolDispatcher& dispatcher,QWidget* parent):QFrame(parent),
     auto* hint=makeMutedLabel(QStringLiteral("Buttons and agent jobs"),this);
     hint->setWordWrap(false);
     header->addWidget(hint);
+    m_emergency=new QPushButton(this);
+    m_emergency->setCursor(Qt::PointingHandCursor);
+    m_emergency->setFocusPolicy(Qt::NoFocus); // never pressed by a stray Enter
+    header->addWidget(m_emergency);
+    connect(m_emergency,&QPushButton::clicked,this,&TaskPanel::emergencyRequested);
+    connect(&m_dispatcher,&ToolDispatcher::haltedChanged,this,&TaskPanel::showHalted);
+    showHalted(m_dispatcher.halted());
     layout->addLayout(header);
 
     auto* grid=new QGridLayout;
@@ -166,6 +174,16 @@ void TaskPanel::updateHeader() {
     QString text=QStringLiteral("Running %1/%2").arg(running).arg(m_slots.size());
     if(queued)text+=QStringLiteral("  ·  Queued %1").arg(queued);
     setChip(m_counter,text,running?ChipState::Busy:queued?ChipState::Warning:ChipState::Idle);
+}
+
+void TaskPanel::showHalted(bool halted) {
+    m_emergency->setText(halted?QStringLiteral("STOPPED · Release"):QStringLiteral("Emergency Stop"));
+    m_emergency->setToolTip(halted?QStringLiteral("Agent work and the task queue are blocked. Press to allow them again.")
+                                  :QStringLiteral("Stop the task queue, every running task and the Unreal / UEFN jobs"));
+    m_emergency->setStyleSheet(halted
+        ?QStringLiteral("QPushButton{background:#f5b84b;color:#1d1402;border:0;border-radius:6px;padding:4px 14px;font-weight:700;}")
+        :QStringLiteral("QPushButton{background:#b4232f;color:#ffffff;border:0;border-radius:6px;padding:4px 14px;font-weight:700;}"
+                        "QPushButton:hover{background:#d62f3d;}"));
 }
 
 void TaskPanel::tick() {

@@ -23,6 +23,10 @@
 #include "modules/Queue/TaskQueue.h"
 #include "ListingEditorPage.h"
 #include "TaskPanel.h"
+#include "modules/EmergencyStop/EmergencyStop.h"
+#include <QThread>
+#include "modules/UnrealIntegration/UnrealPipeline.h"
+#include "modules/Projects/ProjectStore.h"
 #include "SettingsPage.h"
 #include "Widgets.h"
 #include <QJsonObject>
@@ -110,7 +114,9 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_stack=new QStackedWidget(center);
     centerLayout->addWidget(m_stack,1);
     // Pinned under every page: the core's worker slots (buttons and agent jobs).
-    centerLayout->addWidget(new TaskPanel(dispatcher,center));
+    auto* tasks=new TaskPanel(dispatcher,center);
+    connect(tasks,&TaskPanel::emergencyRequested,this,&MainWindow::emergencyStop);
+    centerLayout->addWidget(tasks);
     center->setMinimumWidth(240);
     m_ai=new AiAssistantPanel(dispatcher,m_splitter);
     m_splitter->addWidget(m_nav);
@@ -278,6 +284,53 @@ void MainWindow::createProductionPages() {
         m_activity->finishExternal(QStringLiteral("queue"),blocked==0,
             tr("%1 pack(s) done, %2 waiting or failed").arg(done).arg(blocked),0);
     });
+}
+
+void MainWindow::emergencyStop() {
+    if(m_dispatcher.halted()) {
+        m_dispatcher.setHalted(false);
+        return;
+    }
+    // Everything that costs no data stops before any question is asked.
+    QStringList packs{m_packBar->root()};
+    for(const auto& arguments:m_dispatcher.activeArguments())packs<<arguments.value("pack_root").toString();
+    for(const auto& value:Projects::ProjectStore().packs())packs<<value.toObject().value("root").toString();
+    m_dispatcher.setHalted(true);
+    if(m_queue)m_queue->stop();
+    m_dispatcher.cancelAll();
+    const auto config=Unreal::UnrealConfig::load();
+    Emergency::Options options;
+    options.uePort=config.uePort;
+    options.uefnPort=config.uefnPort;
+    options.packRoots=packs;
+    runEmergency(options);
+}
+
+void MainWindow::runEmergency(const Emergency::Options& options) {
+    auto report=std::make_shared<Emergency::Report>();
+    auto* thread=QThread::create([report,options]{*report=Emergency::stopUnreal(options);});
+    thread->setParent(this);
+    connect(thread,&QThread::finished,this,[this,thread,report,options]{
+        thread->deleteLater();
+        QStringList lines=report->done;
+        for(const auto& problem:std::as_const(report->problems))lines<<QStringLiteral("⚠ ")+problem;
+        QMessageBox box(QMessageBox::Warning,tr("Emergency stop"),
+                        tr("MeshFlow cancelled its tasks, stopped the queue and blocks agent changes until you press "
+                           "\"STOPPED · Release\". A running Blender job continues in Blender."),QMessageBox::NoButton,this);
+        box.setInformativeText(lines.join('\n'));
+        QPushButton* force=nullptr;
+        if(!options.forceClose)force=box.addButton(tr("Force close Unreal and UEFN…"),QMessageBox::DestructiveRole);
+        box.setDefaultButton(box.addButton(QMessageBox::Close));
+        box.exec();
+        if(!force || box.clickedButton()!=force)return;
+        if(QMessageBox::warning(this,tr("Emergency stop"),tr("End the Unreal Editor on port %1 and UEFN on port %2 now? "
+               "Unsaved changes in them are lost.").arg(options.uePort).arg(options.uefnPort),
+               QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Yes)return;
+        auto forced=options;
+        forced.forceClose=true;
+        runEmergency(forced);
+    });
+    thread->start();
 }
 
 void MainWindow::createRemotePages() {

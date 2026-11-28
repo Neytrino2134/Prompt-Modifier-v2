@@ -14,6 +14,7 @@ class QSystemTrayIcon;
 namespace MeshFlow {class ActivityTracker;class ToolDispatcher;}
 namespace MeshFlow::Queue {class TaskQueue;}
 namespace MeshFlow::Remote {class RemoteService;}
+namespace MeshFlow::Emergency {struct Options;}
 
 namespace MeshFlow::Ui {
 class AiAssistantPanel;
@@ -54,6 +55,8 @@ private:
     void createActivityViews();     // popup notifications and the mini window
     void createProductionPages();   // project status, statistics and the task queue
     void createRemotePages();       // Telegram bot and its activity
+    void emergencyStop();           // the Tasks panel's red button
+    void runEmergency(const Emergency::Options& options);
     void showTestNotification();
     void toggleMaximized();
     void toggleFullScreen();

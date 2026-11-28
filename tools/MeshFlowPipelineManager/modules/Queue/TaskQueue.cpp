@@ -89,6 +89,10 @@ bool TaskQueue::writesToFab() const {
 
 void TaskQueue::start() {
     if(m_running)return;
+    if(m_dispatcher.halted()) {
+        emit log(LogLevel::Warning,QStringLiteral("Emergency stop is active: release it before starting the queue."));
+        return;
+    }
     m_running=true;
     m_pauseRequested=false;
     // A step still followed from before the restart belongs to this run too.
@@ -96,6 +100,7 @@ void TaskQueue::start() {
     emit changed();
     if(m_activeItem<0)QTimer::singleShot(0,this,&TaskQueue::next);
 }
+bool TaskQueue::halted() const {return m_dispatcher.halted();}
 void TaskQueue::pause() {
     if(!m_running)return;
     m_pauseRequested=true;

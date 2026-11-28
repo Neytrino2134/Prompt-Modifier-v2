@@ -55,16 +55,22 @@ public:
     bool hasActiveCalls() const {return !m_active.isEmpty();}
     int maxConcurrentCalls() const {return m_pool.maxThreadCount();}
     void cancelAll();
+    // Emergency stop: while halted, agents may only read; the owner releases it.
+    void setHalted(bool halted);
+    bool halted() const {return m_halted;}
+    QList<QJsonObject> activeArguments() const;
     bool waitForIdle(int msecs=-1);
 signals:
     void callStarted(MeshFlow::ToolCall* call);
     void callFinished(const QString& toolId,const MeshFlow::ToolResult& result);
+    void haltedChanged(bool halted);
 private:
     const ToolRegistry& m_registry;
     PathPolicy& m_policy;
     QThreadPool m_pool;
     QSet<ToolCall*> m_active;
     bool m_agentAutoApprove=false;
+    std::atomic_bool m_halted=false;
 };
 }
 Q_DECLARE_METATYPE(MeshFlow::ToolProgress)

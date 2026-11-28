@@ -60,6 +60,7 @@ public:
     // blender: start options for these packs only.
     int add(const QStringList& packRoots,const QStringList& stages,const QJsonObject& blender={});
     bool isRunning() const {return m_running;}
+    bool halted() const;          // the emergency stop is active: start() does nothing
     bool isBusy() const {return m_activeItem>=0;}
     int activeItem() const {return m_activeItem;}
     // True when a pending step of the queue writes to Fab.

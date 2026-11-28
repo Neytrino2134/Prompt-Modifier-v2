@@ -22,6 +22,8 @@ QString ToolDispatcher::checkCall(const QString& toolId,const QJsonObject& argum
     if(!descriptor)return QStringLiteral("Unknown tool: %1").arg(toolId);
     if(!descriptor->available)return QStringLiteral("%1 is not available: %2").arg(toolId,descriptor->unavailableReason);
     if(caller==Caller::Agent) {
+        if(m_halted && (descriptor->requiresConfirmation || descriptor->writesFiles))
+            return QStringLiteral("Emergency stop is active: %1 is refused until the owner releases it in MeshFlow.").arg(toolId);
         if(descriptor->alwaysAsk && !options.approved)
             return QStringLiteral("%1 needs the user's explicit approval: pass approved=true only after the user asked for it.").arg(toolId);
         if(descriptor->requiresConfirmation && !options.approved && !m_agentAutoApprove)
@@ -77,7 +79,8 @@ ToolCall* ToolDispatcher::invokeAsync(const QString& toolId,const QJsonObject& a
         };
         ToolResult result;
         try {
-            result=handler(arguments,context);
+            // A call cancelled while it waited for a slot never starts its work.
+            result=cancel->load()?ToolResult::cancel():handler(arguments,context);
         } catch(const std::exception& e) {
             result=ToolResult::failure(QStringLiteral("%1 failed: %2").arg(toolId,QString::fromLocal8Bit(e.what())));
         }
@@ -86,5 +89,13 @@ ToolCall* ToolDispatcher::invokeAsync(const QString& toolId,const QJsonObject& a
     return call;
 }
 void ToolDispatcher::cancelAll() {for(auto* call:std::as_const(m_active))call->cancel();}
+void ToolDispatcher::setHalted(bool halted) {
+    if(m_halted.exchange(halted)!=halted)emit haltedChanged(halted);
+}
+QList<QJsonObject> ToolDispatcher::activeArguments() const {
+    QList<QJsonObject> list;
+    for(const auto* call:m_active)list<<call->arguments();
+    return list;
+}
 bool ToolDispatcher::waitForIdle(int msecs) {return m_pool.waitForDone(msecs);}
 }

@@ -117,6 +117,8 @@ add_library(MeshFlowCore STATIC
     modules/Cleanup/CleanupTools.cpp
     modules/Projects/ProductCatalog.h
     modules/Projects/ProductCatalog.cpp
+    modules/EmergencyStop/EmergencyStop.h
+    modules/EmergencyStop/EmergencyStop.cpp
     modules/Queue/TaskQueue.h
     modules/Queue/TaskQueue.cpp
     modules/Queue/QueueTools.h

@@ -297,6 +297,8 @@ Reply RemoteService::controlMenu() const {
 QString RemoteService::refusal(const QString& action,int item) const {
     if(!m_settings.control)return QStringLiteral("Control from Telegram is switched off. Enable it in MeshFlow → Telegram Bot.");
     if(!m_queue)return QStringLiteral("The task queue is not available.");
+    if((action=="resume" || action=="retry") && m_queue->halted())
+        return QStringLiteral("Emergency stop is active. Release it on the computer first.");
     if(action=="pause" || action=="stop")
         return m_queue->isRunning()?QString():QStringLiteral("The queue is not running.");
     if(action=="resume") {

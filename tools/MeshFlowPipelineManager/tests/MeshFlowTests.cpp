@@ -13,6 +13,7 @@
 #include "modules/Cleanup/CleanupCore.h"
 #include "modules/Cleanup/CleanupTools.h"
 #include "modules/Cleanup/PackBackup.h"
+#include "modules/EmergencyStop/EmergencyStop.h"
 #include "modules/Projects/ProductCatalog.h"
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/Marketplace/FabPublisher.h"
@@ -686,6 +687,62 @@ private slots:
         error.clear();
         unconnected.execute("fab_get_status",{},&cancel,&error);
         QVERIFY(!error.isEmpty());
+    }
+
+    // The emergency stop: agents are refused, waiting calls never start, UEFN gets its flag.
+    void emergencyStop() {
+        using namespace MeshFlow;
+        ToolRegistry registry;
+        std::atomic_int ran=0;
+        std::atomic_bool release=false;
+        ToolDescriptor busy;
+        busy.id="test.write";busy.module="test";busy.writesFiles=true;busy.requiresConfirmation=true;
+        registry.registerTool(busy,[&](const QJsonObject&,ToolContext&){
+            ++ran;
+            while(!release)QThread::msleep(5);
+            return ToolResult::success({});
+        });
+        ToolDescriptor read;
+        read.id="test.read";read.module="test";
+        registry.registerTool(read,[](const QJsonObject&,ToolContext&){return ToolResult::success({});});
+        PathPolicy policy;
+        ToolDispatcher dispatcher(registry,policy);
+        QList<ToolResult> results;
+        for(int i=0;i<dispatcher.maxConcurrentCalls()+1;++i) {
+            auto* call=dispatcher.invokeAsync("test.write",{{"pack_root","D:/p"}},Caller::Ui);
+            connect(call,&ToolCall::finished,this,[&results](const ToolResult& r){results<<r;});
+        }
+        QTRY_COMPARE(ran.load(),dispatcher.maxConcurrentCalls());
+        QCOMPARE(dispatcher.activeArguments().size(),dispatcher.maxConcurrentCalls()+1);
+        QSignalSpy halted(&dispatcher,&ToolDispatcher::haltedChanged);
+        dispatcher.setHalted(true);
+        dispatcher.setHalted(true);
+        dispatcher.cancelAll();
+        release=true;
+        QTRY_COMPARE(results.size(),dispatcher.maxConcurrentCalls()+1);
+        QCOMPARE(ran.load(),dispatcher.maxConcurrentCalls());   // the waiting call never started
+        QCOMPARE(halted.size(),1);
+        QVERIFY(dispatcher.checkCall("test.write",{},Caller::Agent,{true,{}}).contains("Emergency stop")); // approval does not pass it
+        QVERIFY(dispatcher.checkCall("test.write",{},Caller::Agent).contains("Emergency stop"));
+        QVERIFY(dispatcher.checkCall("test.read",{},Caller::Agent).isEmpty());
+        QVERIFY(dispatcher.checkCall("test.write",{},Caller::Ui).isEmpty());
+        Queue::TaskQueue queue(dispatcher);
+        queue.start();
+        QVERIFY(queue.halted() && !queue.isRunning());
+        dispatcher.setHalted(false);
+        QVERIFY(!dispatcher.checkCall("test.write",{},Caller::Agent).contains("Emergency stop"));
+
+        QTemporaryDir temp;
+        const QString output=temp.path()+"/!Unreal/FinalProject/";
+        writeFile(output+"P_UEFN_1/BatchReport.json",R"({"status":"running"})");
+        writeFile(output+"P_UEFN_0/BatchReport.json",R"({"status":"passed"})");
+        const auto folders=Emergency::requestUefnStop({temp.path(),temp.path(),QString()});
+        QCOMPARE(folders.size(),1);
+        QVERIFY(QFileInfo(output+"P_UEFN_1/STOP").isFile());
+        QVERIFY(!QFileInfo::exists(output+"P_UEFN_0/STOP"));
+        QVERIFY(Emergency::exporterKillScript().contains("export_uefn.py"));
+        const QString kill=Emergency::editorKillScript(8008,8001);
+        QVERIFY(kill.contains("8008,8001") && kill.contains("-like 'UnrealEditor*'"));
     }
 
     // Workflow progress and non-critical remarks of the Unreal plugin, up to the notification.

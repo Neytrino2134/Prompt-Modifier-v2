@@ -5,6 +5,7 @@
 #include <QPointer>
 
 class QLabel;
+class QPushButton;
 class QToolButton;
 class QTimer;
 
@@ -18,6 +19,9 @@ class TaskPanel final : public QFrame {
     Q_OBJECT
 public:
     explicit TaskPanel(ToolDispatcher& dispatcher,QWidget* parent=nullptr);
+signals:
+    // The red button: stop everything, or release an earlier stop.
+    void emergencyRequested();
 private:
     struct Slot {
         QPointer<ToolCall> call;
@@ -41,6 +45,8 @@ private:
 
     ToolDispatcher& m_dispatcher;
     QLabel* m_counter=nullptr;
+    QPushButton* m_emergency=nullptr;
+    void showHalted(bool halted);
     QList<Slot> m_slots;
     QList<QPointer<ToolCall>> m_queue;
     QTimer* m_timer=nullptr;
