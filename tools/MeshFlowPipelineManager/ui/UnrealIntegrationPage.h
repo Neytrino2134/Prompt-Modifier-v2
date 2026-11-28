@@ -37,6 +37,8 @@ private:
     QWidget* createConnectionBox();
     QWidget* createStepsBox();
     QWidget* createExportsBox();
+    QWidget* createTexturesBox();
+    void showTextures(const QJsonObject& status);
     QWidget* createProgressBox();
     void loadSettings();
     void saveSettings();
@@ -63,6 +65,12 @@ private:
     QLineEdit* m_pack=nullptr;
     QPushButton* m_browse=nullptr;
     QLabel* m_sources=nullptr;
+    // Textures: one status line per map and a table per asset
+    QList<QLabel*> m_mapMarks;
+    QList<QLabel*> m_mapNotes;
+    QLabel* m_textureNote=nullptr;
+    QPushButton* m_perAsset=nullptr;
+    QTableWidget* m_textureTable=nullptr;
     QLabel* m_latestUe=nullptr;
     QLabel* m_latestUefn=nullptr;
     // Quick Start

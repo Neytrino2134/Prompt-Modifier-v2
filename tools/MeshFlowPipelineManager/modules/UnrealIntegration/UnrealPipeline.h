@@ -61,6 +61,12 @@ private:
 
 // Local view of <pack>/!Unreal/FinalProject: newest Unreal and UEFN exports with their files.
 QJsonObject inspectExports(const QString& packRoot);
+// The textures of the pack's assets as the Unreal importer finds them: <pack>/!Unreal/
+// MeshInfo.json, else T_<asset>_<map>.png in FBX/Textures. BaseColor and a normal map are
+// required; ORM and EmissionStrength are optional.
+// {mesh_info, assets: [{asset, base_color, normal_dx, normal_gl, orm, emission}],
+//  totals: {assets, base_color, normal, normal_dx, normal_gl, orm, emission}, other_files}
+QJsonObject textureStatus(const QString& packRoot);
 // True for terminal workflow states.
 bool isFinished(const QString& status);
 // The progress of a workflow_status record: "Step 2/9 · Asset renders · LOD · 15/20 images"

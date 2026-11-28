@@ -52,6 +52,10 @@ ZIP пишет **minizip-ng 4.2.2** поверх **zlib-ng 2.3.3**. Обе би�
 библиотеки, измеренное время производства и количество уникальных ассетов, поэтапный запуск
 нескольких паков от Blender до черновика на Fab (без отправки на ревью). Постановка и
 правила: [docs/Statistics_and_TaskQueue.md](docs/Statistics_and_TaskQueue.md).
+Блок **Textures** на странице Unreal Integration показывает карты пака: Base Color и Normal
+(DirectX / OpenGL) обязательны, ORM и Emission Strength — нет (пустой кружок). Агентам —
+`unreal.textures`.
+
 **Emergency Stop** (красная кнопка в панели Tasks) сразу останавливает очередь, все задачи
 MeshFlow, задачи UE, экспорт и импорт UEFN и запрещает агентам изменения, пока не нажата
 **STOPPED · Release**. Если редактор занят или завис, предлагается принудительно закрыть Unreal

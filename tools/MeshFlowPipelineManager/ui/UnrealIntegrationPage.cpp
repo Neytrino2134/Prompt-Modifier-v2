@@ -74,6 +74,7 @@ UnrealIntegrationPage::UnrealIntegrationPage(ToolDispatcher& dispatcher,QWidget*
     bodyLayout->setContentsMargins(14,10,14,12);
     bodyLayout->setSpacing(8);
     bodyLayout->addWidget(createPackBox());
+    bodyLayout->addWidget(createTexturesBox());
     auto* columns=new QHBoxLayout;
     columns->setSpacing(8);
     columns->addWidget(createQuickStartBox(),3);
@@ -128,6 +129,92 @@ QWidget* UnrealIntegrationPage::createPackBox() {
     grid->addWidget(m_latestUefn,3,1,1,3);
     grid->setColumnStretch(1,1);
     return box;
+}
+
+QWidget* UnrealIntegrationPage::createTexturesBox() {
+    auto* box=new QGroupBox("Textures",this);
+    auto* grid=new QGridLayout(box);
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(4);
+    auto* scan=actionButton("Scan","scan",box);
+    scan->setToolTip("Read MeshInfo.json and FBX/Textures of the pack again");
+    connect(scan,&QPushButton::clicked,this,[this]{
+        showTextures(m_dispatcher.invokeSync("unreal.textures",{{"pack_root",packRoot()}},Caller::Ui).data);
+    });
+    pinToTitle(box,scan);
+    int row=0;
+    for(const auto& title:{"Base Color","Normal map","ORM  (occlusion / roughness / metallic)","Emission Strength"}) {
+        auto* mark=new QLabel(box);
+        mark->setFixedWidth(22);
+        mark->setAlignment(Qt::AlignCenter);
+        auto* note=valueLabel(box);
+        grid->addWidget(mark,row,0);
+        grid->addWidget(new QLabel(QString::fromLatin1(title),box),row,1);
+        grid->addWidget(note,row,2);
+        m_mapMarks<<mark;
+        m_mapNotes<<note;
+        ++row;
+    }
+    grid->setColumnStretch(2,1);
+    m_textureNote=makeMutedLabel({},box);
+    grid->addWidget(m_textureNote,row++,0,1,3);
+    m_perAsset=actionButton("Per asset","eye",box);
+    m_perAsset->setCheckable(true);
+    grid->addWidget(m_perAsset,row++,0,1,3,Qt::AlignLeft);
+    m_textureTable=new QTableWidget(0,6,box);
+    m_textureTable->setHorizontalHeaderLabels({"Asset","Base Color","Normal DX","Normal GL","ORM","Emission"});
+    m_textureTable->verticalHeader()->hide();
+    m_textureTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_textureTable->setSelectionMode(QAbstractItemView::NoSelection);
+    m_textureTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_textureTable->horizontalHeader()->setSectionResizeMode(0,QHeaderView::Stretch);
+    m_textureTable->setFixedHeight(240);
+    m_textureTable->hide();
+    grid->addWidget(m_textureTable,row,0,1,3);
+    connect(m_perAsset,&QPushButton::toggled,m_textureTable,&QWidget::setVisible);
+    return box;
+}
+
+void UnrealIntegrationPage::showTextures(const QJsonObject& status) {
+    const auto totals=status.value("totals").toObject();
+    const int assets=totals.value("assets").toInt();
+    const auto put=[&](int row,int count,bool required,const QString& detail) {
+        const bool all=assets>0 && count==assets;
+        // An optional map that is not there is an empty circle: nothing is wrong.
+        const QString mark=!assets?QStringLiteral("○"):all?QStringLiteral("✓"):count?QStringLiteral("◐"):required?QStringLiteral("✗"):QStringLiteral("○");
+        const char* tone=!assets?kMuted:all?kGood:count?kWarn:required?kBad:kMuted;
+        m_mapMarks[row]->setText(mark);
+        m_mapMarks[row]->setStyleSheet(QStringLiteral("color:%1;font-size:15px;font-weight:700;").arg(QLatin1String(tone)));
+        m_mapNotes[row]->setText(!assets?QStringLiteral("—"):count?QStringLiteral("%1 of %2 assets%3").arg(count).arg(assets).arg(detail)
+                                 :required?QStringLiteral("missing: the import needs it"):QStringLiteral("not in this pack (optional)"));
+    };
+    put(0,totals.value("base_color").toInt(),true,{});
+    QStringList kinds;
+    if(const int dx=totals.value("normal_dx").toInt())kinds<<QStringLiteral("DirectX %1").arg(dx);
+    if(const int gl=totals.value("normal_gl").toInt())kinds<<QStringLiteral("OpenGL %1").arg(gl);
+    put(1,totals.value("normal").toInt(),true,kinds.isEmpty()?QString():QStringLiteral("  ·  ")+kinds.join(" · "));
+    put(2,totals.value("orm").toInt(),false,{});
+    put(3,totals.value("emission").toInt(),false,QStringLiteral("  ·  glow colour from Base Color"));
+    const int other=status.value("other_files").toInt();
+    m_textureNote->setText(!assets?QStringLiteral("No !Unreal/MeshInfo.json in this pack yet.")
+        :other?QStringLiteral("%1 texture file(s) in FBX/Textures belong to other asset names (an earlier export).").arg(other):QString());
+    m_textureNote->setVisible(!m_textureNote->text().isEmpty());
+    const auto list=status.value("assets").toArray();
+    m_textureTable->setRowCount(int(list.size()));
+    for(int r=0;r<list.size();++r) {
+        const auto asset=list.at(r).toObject();
+        m_textureTable->setItem(r,0,new QTableWidgetItem(asset.value("asset").toString()));
+        int c=1;
+        for(const auto& key:{"base_color","normal_dx","normal_gl","orm","emission"}) {
+            const bool has=asset.value(QLatin1String(key)).toBool();
+            const bool needed=c==1 || (c<4 && !asset.value("normal_dx").toBool() && !asset.value("normal_gl").toBool());
+            auto* item=new QTableWidgetItem(has?QStringLiteral("✓"):needed?QStringLiteral("✗"):QStringLiteral("○"));
+            item->setTextAlignment(Qt::AlignCenter);
+            item->setForeground(QColor(QLatin1String(has?kGood:needed?kBad:kMuted)));
+            m_textureTable->setItem(r,c++,item);
+        }
+    }
+    m_perAsset->setEnabled(!list.isEmpty());
 }
 
 QWidget* UnrealIntegrationPage::createQuickStartBox() {
@@ -464,6 +551,7 @@ void UnrealIntegrationPage::refresh() {
         setTone(m_sources,kMuted);
     }
     showExports(m_dispatcher.invokeSync("unreal.list_exports",{{"pack_root",pack}},Caller::Ui).data);
+    showTextures(m_dispatcher.invokeSync("unreal.textures",{{"pack_root",pack}},Caller::Ui).data);
     setBusy(false);
 }
 

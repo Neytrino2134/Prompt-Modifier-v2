@@ -8,6 +8,9 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFileInfo>
+#include <QHash>
+#include <QSet>
+#include <QMap>
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QNetworkProxy>
@@ -204,6 +207,69 @@ QStringList workflowWarnings(const QJsonObject& status) {
     QStringList warnings;
     for(const auto& value:std::as_const(list))if(!value.toString().isEmpty())warnings<<value.toString();
     return warnings;
+}
+
+QJsonObject textureStatus(const QString& packRoot) {
+    const QString unreal=clean(packRoot)+"/!Unreal";
+    QFile catalog(unreal+"/MeshInfo.json");
+    QJsonObject data;
+    if(clean(packRoot).isEmpty() || !catalog.open(QIODevice::ReadOnly))return data;
+    data.insert("mesh_info",QDir::toNativeSeparators(catalog.fileName()));
+    // asset -> the maps found: "BaseColor", "DirectX", "OpenGL", "ORM", "EmissionStrength".
+    QMap<QString,QSet<QString>> found;
+    QSet<QString> listedRoles;   // asset|role entries MeshInfo names, readable or not
+    const auto convention=[](const QString& label,const QString& path) {
+        const QString text=label.toLower(),stem=QFileInfo(path).completeBaseName().toLower();
+        if(text=="directx" || text=="dx" || (text.isEmpty() && (stem.endsWith("_directx") || stem.endsWith("_dx"))))return QStringLiteral("DirectX");
+        return QStringLiteral("OpenGL"); // unlabeled normals are Blender/OpenGL bakes
+    };
+    for(const auto& value:QJsonDocument::fromJson(catalog.readAll()).object().value("meshes").toArray()) {
+        const auto mesh=value.toObject();
+        const QString asset=mesh.value("asset").toString();
+        if(asset.isEmpty())continue;
+        auto& maps=found[asset];
+        for(const auto& entry:mesh.value("textures").toArray()) {
+            const auto texture=entry.toObject();
+            const QString role=texture.value("role").toString(),path=texture.value("path").toString();
+            if(path.isEmpty() || (role!="BaseColor" && role!="Normal" && role!="ORM" && role!="EmissionStrength"))continue;
+            listedRoles.insert(asset+'|'+role);
+            if(!QFileInfo(QDir(unreal).absoluteFilePath(path)).isFile())continue;
+            maps.insert(role=="Normal"?convention(texture.value("convention").toString(),path):role);
+        }
+    }
+    const QString folder=unreal+"/FBX/Textures/";
+    QSet<QString> known;
+    QJsonArray assets;
+    QHash<QString,int> totals;
+    for(auto it=found.begin();it!=found.end();++it) {
+        const QString asset=it.key(),stem=folder+"T_"+asset+'_';
+        auto& maps=it.value();
+        for(const auto& role:{QStringLiteral("BaseColor"),QStringLiteral("ORM"),QStringLiteral("EmissionStrength")})
+            if(!listedRoles.contains(asset+'|'+role) && QFileInfo(stem+role+".png").isFile())maps.insert(role);
+        if(!listedRoles.contains(asset+"|Normal"))
+            for(const auto& suffix:{"Normal_DirectX","Normal_DX","Normal_OpenGL","Normal_GL","Normal"})
+                if(QFileInfo(stem+suffix+".png").isFile())maps.insert(convention({},stem+suffix+".png"));
+        const bool dx=maps.contains("DirectX"),gl=maps.contains("OpenGL");
+        const QJsonObject row{{"asset",asset},{"base_color",maps.contains("BaseColor")},{"normal_dx",dx},{"normal_gl",gl},
+                              {"orm",maps.contains("ORM")},{"emission",maps.contains("EmissionStrength")}};
+        assets.append(row);
+        for(const auto& key:{"base_color","normal_dx","normal_gl","orm","emission"})totals[key]+=row.value(key).toBool()?1:0;
+        totals["normal"]+=(dx||gl)?1:0;
+        known.insert(asset);
+    }
+    // Files left by an earlier export under other asset names.
+    static const QRegularExpression named(QStringLiteral(R"(^T_(.+)_(?:BaseColor|Normal(?:_[A-Za-z]+)?|ORM|EmissionStrength)\.png$)"));
+    int other=0;
+    for(const auto& file:QDir(folder).entryList({"T_*.png"},QDir::Files)) {
+        const auto m=named.match(file);
+        if(m.hasMatch() && !known.contains(m.captured(1)))++other;
+    }
+    QJsonObject counts{{"assets",int(assets.size())}};
+    for(const auto& key:{"base_color","normal","normal_dx","normal_gl","orm","emission"})counts.insert(key,totals.value(key));
+    data.insert("assets",assets);
+    data.insert("totals",counts);
+    data.insert("other_files",other);
+    return data;
 }
 
 QJsonObject inspectExports(const QString& packRoot) {
@@ -469,6 +535,11 @@ ToolResult clearHubTool(const QJsonObject&,ToolContext& context) {
     return clearHub(config,context);
 }
 
+ToolResult texturesTool(const QJsonObject& args,ToolContext&) {
+    const auto status=textureStatus(args.value("pack_root").toString());
+    if(status.isEmpty())return ToolResult::failure(QStringLiteral("No !Unreal/MeshInfo.json in the pack."));
+    return ToolResult::success(status);
+}
 ToolResult exportsTool(const QJsonObject& args,ToolContext&) {return ToolResult::success(inspectExports(args.value("pack_root").toString()));}
 
 // --- Fortnite play-test session through UEFN's own SessionToolset (UEFN MCP, port 8001) ---
@@ -806,6 +877,14 @@ void registerTools(ToolRegistry& registry) {
     clear.inputSchema={{"type","object"},{"properties",QJsonObject{}}};
     clear.writesFiles=true;clear.requiresConfirmation=true;
     registry.registerTool(clear,clearHubTool);
+
+    ToolDescriptor textures;
+    textures.id="unreal.textures";textures.module="unreal";textures.title="Pack Textures";
+    textures.description="Which maps each asset has for the Unreal import: BaseColor and Normal (DirectX / OpenGL) are required, "
+                         "ORM and EmissionStrength optional. Read-only, local.";
+    textures.inputSchema={{"type","object"},{"properties",pack},{"required",QJsonArray{"pack_root"}}};
+    textures.pathArguments={"pack_root"};
+    registry.registerTool(textures,texturesTool);
 
     ToolDescriptor exports;
     exports.id="unreal.list_exports";exports.module="unreal";exports.title="Unreal Exports";

@@ -689,6 +689,31 @@ private slots:
         QVERIFY(!error.isEmpty());
     }
 
+    // The pack's maps as the Unreal importer finds them; ORM and emission are optional.
+    void unrealTextureStatus() {
+        using namespace MeshFlow;
+        QTemporaryDir temp;
+        const QString unreal=temp.path()+"/!Unreal/";
+        QVERIFY(Unreal::textureStatus(temp.path()).isEmpty());
+        writeFile(unreal+"MeshInfo.json",R"({"meshes":[
+            {"asset":"A_01","textures":[{"role":"Normal","convention":"DirectX","path":"FBX/Textures/T_A_01_Normal_DirectX.png"},
+                {"role":"Emissive","path":"FBX/Textures/T_A_01_BaseColor.png"},{"role":"ORM","path":"FBX/Textures/gone.png"}]},
+            {"asset":"A_02"}]})");
+        for(const auto* name:{"T_A_01_BaseColor.png","T_A_01_Normal_DirectX.png","T_A_01_ORM.png","T_A_01_EmissionStrength.png",
+                              "T_A_02_Normal.png","T_B_01_BaseColor.png","T_B_01_Normal_OpenGL.png"})
+            writeFile(unreal+"FBX/Textures/"+name,"x");
+        const auto status=Unreal::textureStatus(temp.path());
+        const auto totals=status.value("totals").toObject();
+        QCOMPARE(totals.value("assets").toInt(),2);
+        QCOMPARE(totals.value("base_color").toInt(),1);   // A_02 has none: found by name only when it exists
+        QCOMPARE(totals.value("normal").toInt(),2);
+        QCOMPARE(totals.value("normal_dx").toInt(),1);
+        QCOMPARE(totals.value("normal_gl").toInt(),1);    // an unlabeled normal counts as OpenGL
+        QCOMPARE(totals.value("orm").toInt(),0);          // listed in MeshInfo but unreadable
+        QCOMPARE(totals.value("emission").toInt(),1);
+        QCOMPARE(status.value("other_files").toInt(),2);
+    }
+
     // The emergency stop: agents are refused, waiting calls never start, UEFN gets its flag.
     void emergencyStop() {
         using namespace MeshFlow;
