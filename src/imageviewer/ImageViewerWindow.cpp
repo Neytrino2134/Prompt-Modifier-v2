@@ -527,7 +527,7 @@ void ImageViewerWindow::prefetch() {
 
 void ImageViewerWindow::applyImage(const QImage& image,const QString& error) {
     m_image=image;m_error=error;
-    m_canvas->setImage(image);
+    m_canvas->setImage(image, UI::ImageViewerCanvas::FitMode::ActualSizeOrFit);
     if(image.isNull())showStatus(L("Cannot open image: ","Не удалось открыть изображение: ")+error,8000);
     updateInfo();
 }

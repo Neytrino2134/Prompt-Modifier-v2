@@ -19,13 +19,17 @@ namespace UI {
 class ImageViewerCanvas : public QWidget {
 public:
     enum class Tool { Hand, Magnifier };
+    enum class FitMode { Fill, ActualSizeOrFit };
     explicit ImageViewerCanvas(QWidget* parent = nullptr) : QWidget(parent) {
         setObjectName("imageViewerCanvas");
         setFocusPolicy(Qt::StrongFocus);
         setTool(Tool::Hand);
     }
     std::function<void(double)> zoomChanged;
-    void setImage(const QImage& image) { m_image = image; fit(); }
+    void setImage(const QImage& image, FitMode mode = FitMode::Fill) {
+        m_image = image;
+        fitImage(mode);
+    }
     double zoom() const { return m_zoom; }
     QPointF imagePoint(QPointF point) const { return (point - m_offset) / m_zoom; }
     QRectF imageRect() const { return {m_offset, QSizeF(m_image.size()) * m_zoom}; }
@@ -33,14 +37,7 @@ public:
         m_tool = tool;
         setCursor(tool == Tool::Hand ? Qt::OpenHandCursor : Qt::CrossCursor);
     }
-    void fit() {
-        m_fit = true;
-        if (m_image.isNull()) { update(); return; }
-        m_zoom = std::clamp(std::min(std::max(1, width()-32)/double(m_image.width()),
-                                     std::max(1, height()-32)/double(m_image.height())), 0.0001, 20.0);
-        m_offset = center() - QPointF(m_image.width(), m_image.height()) * (m_zoom/2);
-        changed();
-    }
+    void fit() { fitImage(FitMode::Fill); }
     void zoomFromImageCenter(double scale) {
         // Keep the image's center fixed, including after a hand-pan.
         zoomAt(scale, imageRect().center());
@@ -74,7 +71,7 @@ protected:
         p.drawImage(QPointF(0, 0), m_image);
     }
     void resizeEvent(QResizeEvent* e) override {
-        if (m_fit) fit();
+        if (m_fit) fitImage(m_fitMode);
         else if (e->oldSize().isValid()) {
             m_offset += QPointF(e->size().width()-e->oldSize().width(),
                                 e->size().height()-e->oldSize().height())/2;
@@ -117,12 +114,25 @@ protected:
         e->accept();
     }
 private:
+    void fitImage(FitMode mode) {
+        m_fit = true;
+        m_fitMode = mode;
+        if (m_image.isNull()) { update(); return; }
+        const bool actualSize = mode == FitMode::ActualSizeOrFit;
+        const int padding = actualSize ? 0 : 32;
+        const double scale = std::min(std::max(1, width() - padding) / double(m_image.width()),
+                                      std::max(1, height() - padding) / double(m_image.height()));
+        m_zoom = std::clamp(scale, 0.0001, actualSize ? 1.0 : 20.0);
+        m_offset = center() - QPointF(m_image.width(), m_image.height()) * (m_zoom / 2);
+        changed();
+    }
     QPointF center() const { return QPointF(width()/2.0,height()/2.0); }
     void changed() { update(); if (zoomChanged) zoomChanged(m_zoom); }
     QImage m_image;
     double m_zoom = 1, m_startZoom = 1;
     QPointF m_offset, m_start, m_startOffset, m_startSource;
     Tool m_tool = Tool::Hand;
+    FitMode m_fitMode = FitMode::Fill;
     bool m_fit = true, m_dragging = false, m_pan = false;
 };
 }
