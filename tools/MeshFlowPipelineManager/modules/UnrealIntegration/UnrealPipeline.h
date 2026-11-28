@@ -1,5 +1,6 @@
 #pragma once
 #include "core/ToolTypes.h"
+#include "core/ToolTypes.h"
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
@@ -62,6 +63,11 @@ private:
 QJsonObject inspectExports(const QString& packRoot);
 // True for terminal workflow states.
 bool isFinished(const QString& status);
+// The progress of a workflow_status record: "Step 2/9 · Asset renders · LOD · 15/20 images"
+// with the task list. Plugins without a "progress" field give an empty one.
+ToolProgress workflowProgress(const QJsonObject& status);
+// What a finished workflow reports as not critical.
+QStringList workflowWarnings(const QJsonObject& status);
 
 void registerTools(ToolRegistry& registry);
 }

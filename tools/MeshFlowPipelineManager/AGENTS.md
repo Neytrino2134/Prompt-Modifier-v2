@@ -73,6 +73,12 @@ checkout. Build `MeshFlowPipelineManager` and relevant tests with the shared
 CMake build. A live workflow and output verification are required before
 claiming that the external application integration works.
 
+## Unreal progress and warnings
+
+Agent job files carry `progress`, `current` ("Step 2/9 · Asset renders · LOD · 15/20 images")
+and `tasks` while a workflow runs (plugin 0.36.0 or newer). A `done` job whose
+`data.warnings` is not empty finished with non-critical remarks: report them with the result.
+
 ## Product catalog
 
 `products.list` / `save` / `remove` keep the public store links (MeshFlow → Statistics →

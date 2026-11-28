@@ -250,7 +250,9 @@ QString RemoteService::liveText() const {
         lines<<QStringLiteral("▶ %1").arg(m_settings.details?task.title:task.title.section(QStringLiteral(" · "),0,0));
         lines<<(task.progress>=0?QStringLiteral("%1 %2 % · %3").arg(bar(task.progress)).arg(int(task.progress*100)).arg(duration(task.durationMs))
                                 :QStringLiteral("working · %1").arg(duration(task.durationMs)));
-        if(m_settings.details && !task.detail.isEmpty())lines<<withoutPaths(task.detail).left(120);
+        // Unreal's "Step 2/9 · … · 10/20 meshes" holds counts only, so it needs no consent.
+        const bool counts=task.module==QLatin1String("unreal") && task.detail.startsWith(QLatin1String("Step "));
+        if((m_settings.details || counts) && !task.detail.isEmpty())lines<<withoutPaths(task.detail).left(120);
     }
     if(m_queue && m_queue->isRunning()) {
         const int active=m_queue->activeItem();
@@ -397,14 +399,16 @@ QString RemoteService::withoutPaths(const QString& text) {
 }
 QString RemoteService::notificationText(const ActivityEntry& entry,const QString& pack,bool details) {
     const bool ok=entry.state==ActivityState::Done;
-    QStringList lines{QStringLiteral("%1 MeshFlow: %2").arg(ok?QStringLiteral("✅"):QStringLiteral("❌"),
-                                                             ok?QStringLiteral("task completed"):QStringLiteral("task failed")),
+    const bool warned=ok && entry.warnings>0;
+    QStringList lines{QStringLiteral("%1 MeshFlow: %2").arg(!ok?QStringLiteral("❌"):warned?QStringLiteral("⚠️"):QStringLiteral("✅"),
+                          !ok?QStringLiteral("task failed"):warned?QStringLiteral("finished with warnings"):QStringLiteral("task completed")),
                       // "Blender pipeline · <pack>": the name after the dot needs the owner's consent.
                       details?entry.title:entry.title.section(QStringLiteral(" · "),0,0)};
     if(details && !pack.isEmpty() && entry.module!=QLatin1String("task_queue"))lines<<QStringLiteral("Pack: %1").arg(pack);
     // "0 s" says nothing (the queue summary has no duration of its own).
     if(entry.durationMs>=1000)lines<<QStringLiteral("Duration: %1").arg(duration(entry.durationMs));
     lines<<QStringLiteral("Started by: %1").arg(entry.agent?QStringLiteral("agent"):QStringLiteral("MeshFlow"));
+    if(warned)lines<<QStringLiteral("Warnings: %1").arg(entry.warnings);
     // The queue's summary is only counts; other detail lines need the owner's consent.
     if(!entry.detail.isEmpty() && (details || entry.module==QLatin1String("task_queue")))lines<<withoutPaths(entry.detail).left(300);
     return lines.join('\n');

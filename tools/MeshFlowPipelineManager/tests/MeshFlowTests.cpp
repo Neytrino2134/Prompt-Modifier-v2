@@ -688,6 +688,36 @@ private slots:
         QVERIFY(!error.isEmpty());
     }
 
+    // Workflow progress and non-critical remarks of the Unreal plugin, up to the notification.
+    void unrealProgressAndWarnings() {
+        using namespace MeshFlow;
+        const auto status=QJsonDocument::fromJson(R"({"status":"passed","warnings":["Rock_12: LOD0 differs"],"progress":{
+            "percent":44,"step":2,"steps":3,"title":"Asset renders · LOD","done":15,"total":20,"unit":"images","phases":[
+            {"title":"Import · LOD","status":"done","done":20,"total":20,"unit":"meshes"},
+            {"title":"Asset renders · LOD","status":"running","done":15,"total":20,"unit":"images"},
+            {"title":"Package ZIP","status":"pending"}]}})").object();
+        const auto progress=Unreal::workflowProgress(status);
+        QCOMPARE(progress.overall,0.44);
+        QCOMPARE(progress.current,QStringLiteral("Step 2/3 · Asset renders · LOD · 15/20 images"));
+        QCOMPARE(progress.tasks.split('\n').size(),3);
+        QVERIFY(progress.tasks.startsWith(QStringLiteral("✓  Import · LOD  20/20 meshes")));
+        QVERIFY(Unreal::workflowProgress({{"stage","LOD • import"}}).current.isEmpty());
+        QCOMPARE(Unreal::workflowWarnings(status),QStringList{"Rock_12: LOD0 differs"});
+        QCOMPARE(Unreal::workflowWarnings({{"result",QJsonObject{{"warnings",QJsonArray{"x"}}}}}),QStringList{"x"});
+        ActivityEntry entry;
+        entry.title="Run UE Workflow";
+        entry.module="unreal";
+        entry.state=ActivityState::Done;
+        entry.warnings=2;
+        entry.detail="Rock_12: LOD0 differs";
+        const QString hidden=Remote::RemoteService::notificationText(entry,"Pack",false);
+        QVERIFY(hidden.startsWith(QStringLiteral("⚠️ MeshFlow: finished with warnings")));
+        QVERIFY(hidden.contains("Warnings: 2") && !hidden.contains("Rock_12"));
+        QVERIFY(Remote::RemoteService::notificationText(entry,"Pack",true).contains("Rock_12"));
+        entry.warnings=0;
+        QVERIFY(Remote::RemoteService::notificationText(entry,"Pack",false).contains("task completed"));
+    }
+
     // The product catalog and the related-products section of a listing.
     void productCatalogAndRelatedLinks() {
         using namespace MeshFlow::Projects;

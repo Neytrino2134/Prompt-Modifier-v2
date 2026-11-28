@@ -202,7 +202,11 @@ void TaskQueue::run(int item,int stepIndex) {
             else if(!result.ok)finishStep(StepStatus::Failed,result.error);
             else if(verify && stageState(pack,stage)!=QLatin1String("done"))
                 finishStep(StepStatus::Failed,QStringLiteral("The tool finished, but the pack does not hold the expected result."));
-            else finishStep(StepStatus::Done,{});
+            else {
+                const auto warnings=result.data.value("warnings").toArray();
+                finishStep(StepStatus::Done,warnings.isEmpty()?QString()
+                    :QStringLiteral("Finished with %1 warning(s): %2").arg(warnings.size()).arg(warnings.first().toString()));
+            }
         });
     };
     if(stage==QLatin1String("prepare")) {

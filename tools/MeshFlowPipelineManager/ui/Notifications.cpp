@@ -33,7 +33,7 @@ Toast::Toast(const ActivityEntry& entry)
     setMouseTracking(true);
     setCursor(Qt::PointingHandCursor);
     setToolTip(m_entry.detail);
-    m_lifeMs=m_remainingMs=m_entry.state==ActivityState::Failed?10000:6000;
+    m_lifeMs=m_remainingMs=m_entry.state==ActivityState::Failed || m_entry.warnings>0?10000:6000;
 
     m_fade=new QVariantAnimation(this);
     m_fade->setDuration(260);
@@ -107,7 +107,8 @@ void Toast::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const bool failed=m_entry.state==ActivityState::Failed;
-    const QColor accent=failed?Theme::error:Theme::ok;
+    const bool warned=!failed && m_entry.warnings>0;
+    const QColor accent=failed?Theme::error:warned?Theme::warning:Theme::ok;
     const QRectF card(kShadow,kShadow,kWidth,kHeight);
 
     // Soft shadow.
@@ -131,7 +132,7 @@ void Toast::paintEvent(QPaintEvent*) {
     p.setBrush(Qt::NoBrush);
     p.drawRoundedRect(card.adjusted(0.5,0.5,-0.5,-0.5),14,14);
 
-    // State icon: check mark or cross in a circle.
+    // State icon: check mark, exclamation mark or cross in a circle.
     const QPointF centre(card.left()+40,card.center().y()-1);
     p.setPen(Qt::NoPen);
     p.setBrush(withAlpha(accent,0.18));
@@ -142,6 +143,9 @@ void Toast::paintEvent(QPaintEvent*) {
     if(failed) {
         p.drawLine(centre+QPointF(-4.5,-4.5),centre+QPointF(4.5,4.5));
         p.drawLine(centre+QPointF(4.5,-4.5),centre+QPointF(-4.5,4.5));
+    } else if(warned) {
+        p.drawLine(centre+QPointF(0,-6),centre+QPointF(0,1));
+        p.drawPoint(centre+QPointF(0,5.5));
     } else {
         p.drawPolyline(QPolygonF{centre+QPointF(-6,0.5),centre+QPointF(-1.8,4.6),centre+QPointF(6.2,-4)});
     }
@@ -156,7 +160,8 @@ void Toast::paintEvent(QPaintEvent*) {
         p.setPen(color);
         p.drawText(QRect(textLeft,top,width,pixels+6),Qt::AlignLeft|Qt::AlignVCenter,QFontMetrics(font).elidedText(text,Qt::ElideRight,width));
     };
-    const QString state=failed?QStringLiteral("TASK FAILED"):QStringLiteral("TASK COMPLETED");
+    const QString state=failed?QStringLiteral("TASK FAILED")
+        :warned?QStringLiteral("DONE WITH %1 WARNING(S)").arg(m_entry.warnings):QStringLiteral("TASK COMPLETED");
     line(int(card.top())+12,textWidth-26,state+QStringLiteral("  ·  ")+(m_entry.agent?QStringLiteral("Agent"):QStringLiteral("MeshFlow")),11,QFont::Bold,accent);
     line(int(card.top())+33,textWidth,m_entry.title,15,QFont::DemiBold,QColor("#eef5ff"));
     QString detail=clockText(m_entry.durationMs);

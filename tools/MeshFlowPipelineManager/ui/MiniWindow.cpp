@@ -163,6 +163,7 @@ MiniWindow::MiniWindow(ActivityTracker& tracker,ToolDispatcher& dispatcher,QWidg
     connect(&m_tracker,&ActivityTracker::changed,this,[this]{if(isVisible())refresh();});
     connect(&m_tracker,&ActivityTracker::taskFinished,this,[this](const ActivityEntry& entry){
         m_lastFailed=entry.state==ActivityState::Failed;
+        m_lastWarned=entry.state==ActivityState::Done && entry.warnings>0;
         if(isVisible())refresh();
     });
     m_timer=new QTimer(this);
@@ -180,12 +181,14 @@ void MiniWindow::refresh() {
     const auto running=m_tracker.running();
     const int queued=m_tracker.queuedCount();
     if(!running.isEmpty()) {
-        m_lastFailed=false;
+        m_lastFailed=m_lastWarned=false;
         setChip(m_chip,QStringLiteral("Working · %1").arg(running.size()),ChipState::Busy);
     } else if(queued) {
         setChip(m_chip,QStringLiteral("Queued · %1").arg(queued),ChipState::Warning);
     } else if(m_lastFailed) {
         setChip(m_chip,QStringLiteral("Last task failed"),ChipState::Error);
+    } else if(m_lastWarned) {
+        setChip(m_chip,QStringLiteral("Finished with warnings"),ChipState::Warning);
     } else {
         setChip(m_chip,QStringLiteral("Ready"),ChipState::Ready);
     }

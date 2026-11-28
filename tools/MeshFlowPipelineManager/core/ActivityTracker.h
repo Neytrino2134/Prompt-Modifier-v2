@@ -21,6 +21,7 @@ struct ActivityEntry {
     QString detail;       // last progress or log line; the error of a failed task
     bool agent=false;
     ActivityState state=ActivityState::Queued;
+    int warnings=0;       // of a completed task: it finished, with this many remarks
     double progress=-1;   // 0..1, -1 while unknown
     qint64 durationMs=0;  // of a finished task
     QDateTime finishedAt;

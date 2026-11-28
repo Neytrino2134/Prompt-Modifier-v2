@@ -63,7 +63,8 @@ private:
     QList<Running> m_running;
     QList<Recent> m_recent;
     QTimer* m_timer=nullptr;
-    bool m_lastFailed=false; // shown on the chip until the next task starts or succeeds
+    bool m_lastFailed=false;
+    bool m_lastWarned=false; // shown on the chip until the next task starts or succeeds
     bool m_placed=false;
 };
 }

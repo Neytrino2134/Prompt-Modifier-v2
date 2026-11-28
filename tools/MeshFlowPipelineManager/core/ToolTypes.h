@@ -44,6 +44,7 @@ struct ToolProgress {
     QString current;           // e.g. current archive name
     qint64 filesDone=0, filesTotal=0;
     qint64 bytesDone=0, bytesTotal=0;
+    QString tasks;             // the job's task list, one line each; empty when it has none
 };
 
 struct ToolResult {

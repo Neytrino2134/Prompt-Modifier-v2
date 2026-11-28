@@ -97,6 +97,7 @@ private:
     QPushButton* m_cancel=nullptr;
     QProgressBar* m_progress=nullptr;
     QLabel* m_current=nullptr;
+    QLabel* m_tasks=nullptr;     // the running workflow's task list with its counters
     QPlainTextEdit* m_log=nullptr;
 };
 }

@@ -79,7 +79,9 @@ QString AgentJobs::submit(const QJsonObject& payload,QLocalSocket* reply) {
     auto* call=m_dispatcher.invokeAsync(tool,payload.value("arguments").toObject(),Caller::Agent,options);
     m_jobs[jobId].call=call;
     connect(call,&ToolCall::progress,this,[this,jobId,tool](const ToolProgress& p) {
-        publish(jobId,{{"jobId",jobId},{"tool",tool},{"state","running"},{"progress",p.overall},{"current",p.current}});
+        QJsonObject status{{"jobId",jobId},{"tool",tool},{"state","running"},{"progress",p.overall},{"current",p.current}};
+        if(!p.tasks.isEmpty())status.insert("tasks",p.tasks);
+        publish(jobId,status);
     });
     connect(call,&ToolCall::logMessage,this,[this,jobId](LogLevel level,const QString& message) {
         if(!m_jobs.contains(jobId))return;

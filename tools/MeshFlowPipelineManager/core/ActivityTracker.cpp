@@ -82,6 +82,11 @@ void ActivityTracker::track(ToolCall* call) {
         entry.durationMs=entry.timer.isValid()?entry.timer.elapsed():0;
         entry.state=result.ok?ActivityState::Done:ActivityState::Failed;
         if(!result.ok)entry.detail=result.error.section('\n',0,0).left(240);
+        else {
+            const auto warnings=result.data.value(QStringLiteral("warnings")).toArray();
+            entry.warnings=int(warnings.size());
+            if(entry.warnings)entry.detail=warnings.first().toString().section('\n',0,0).left(240);
+        }
         m_live.removeIf([call](const Live& other){return other.call==call;});
         if(started && !result.cancelled && descriptor && notable(*descriptor,entry.durationMs))report(entry);
         emit changed();
@@ -147,6 +152,7 @@ void ActivityTracker::load() {
         entry.detail=o.value("detail").toString();
         entry.agent=o.value("agent").toBool();
         entry.state=ActivityState::Done;
+        entry.warnings=o.value("warnings").toInt();
         entry.durationMs=qint64(o.value("duration_ms").toDouble());
         entry.finishedAt=QDateTime::fromString(o.value("finished_at").toString(),Qt::ISODate);
         if(entry.title.isEmpty() || !entry.finishedAt.isValid())continue;
@@ -159,7 +165,7 @@ void ActivityTracker::save() const {
     if(m_historyFile.isEmpty())return;
     QJsonArray list;
     for(const auto& e:m_recent)
-        list.append(QJsonObject{{"tool",e.toolId},{"title",e.title},{"module",e.module},{"detail",e.detail},{"agent",e.agent},
+        list.append(QJsonObject{{"tool",e.toolId},{"title",e.title},{"module",e.module},{"detail",e.detail},{"agent",e.agent},{"warnings",e.warnings},
                                 {"duration_ms",double(e.durationMs)},{"finished_at",e.finishedAt.toString(Qt::ISODate)}});
     QDir().mkpath(QFileInfo(m_historyFile).absolutePath());
     QSaveFile file(m_historyFile);

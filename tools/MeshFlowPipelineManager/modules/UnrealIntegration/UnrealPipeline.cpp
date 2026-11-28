@@ -172,6 +172,40 @@ bool isFinished(const QString& status) {
     return !status.isEmpty() && status!=QLatin1String("running") && status!=QLatin1String("queued");
 }
 
+ToolProgress workflowProgress(const QJsonObject& status) {
+    ToolProgress p;
+    const auto record=status.value("progress").toObject();
+    if(record.isEmpty())return p;
+    p.overall=qBound(0.0,record.value("percent").toDouble()/100.0,1.0);
+    const auto counted=[](const QJsonObject& o){
+        return o.value("total").toInt()>0?QStringLiteral("%1/%2 %3").arg(o.value("done").toInt()).arg(o.value("total").toInt()).arg(o.value("unit").toString()):QString();
+    };
+    if(record.contains("step")) {
+        p.current=QStringLiteral("Step %1/%2 · %3").arg(record.value("step").toInt()).arg(record.value("steps").toInt()).arg(record.value("title").toString());
+        if(const QString count=counted(record);!count.isEmpty())p.current+=QStringLiteral(" · ")+count;
+    }
+    QStringList lines;
+    for(const auto& value:record.value("phases").toArray()) {
+        const auto phase=value.toObject();
+        const QString state=phase.value("status").toString();
+        const QString mark=state=="done"?QStringLiteral("✓"):state=="warning"?QStringLiteral("⚠"):state=="running"?QStringLiteral("▶")
+                          :state=="failed"?QStringLiteral("✗"):QStringLiteral("·");
+        QString line=mark+QStringLiteral("  ")+phase.value("title").toString();
+        if(const QString count=counted(phase);!count.isEmpty())line+=QStringLiteral("  ")+count;
+        lines<<line;
+    }
+    p.tasks=lines.join('\n');
+    return p;
+}
+
+QStringList workflowWarnings(const QJsonObject& status) {
+    auto list=status.value("warnings").toArray();
+    if(list.isEmpty())list=status.value("result").toObject().value("warnings").toArray();
+    QStringList warnings;
+    for(const auto& value:std::as_const(list))if(!value.toString().isEmpty())warnings<<value.toString();
+    return warnings;
+}
+
 QJsonObject inspectExports(const QString& packRoot) {
     QJsonObject data;
     const QString pack=clean(packRoot);
@@ -340,14 +374,25 @@ ToolResult runWorkflow(McpClient& ue,const QString& startTool,const QJsonObject&
             ++stageIndex;
             context.info(QStringLiteral("Stage: %1").arg(stage));
         }
-        ToolProgress p;
-        p.current=stage;
-        p.overall=steps.isEmpty()?0:qMin(0.99,double(qMax(0,stageIndex-1))/double(steps.size()));
-        context.progress(p);
         const QString state=status.value("status").toString();
+        ToolProgress p=workflowProgress(status);
+        if(p.current.isEmpty()) {   // an older plugin names only the stage
+            p.current=stage;
+            p.overall=steps.isEmpty()?0:double(qMax(0,stageIndex-1))/double(steps.size());
+        }
+        p.overall=qMin(0.99,p.overall);
+        context.progress(p);
         if(!isFinished(state))continue;
         record.insert("job_id",jobId);
-        if(state==QLatin1String("passed"))return ToolResult::success(record);
+        if(state==QLatin1String("passed")) {
+            const QStringList warnings=workflowWarnings(status);
+            for(const auto& warning:warnings)context.warning(warning);
+            if(!warnings.isEmpty()) {
+                context.warning(QStringLiteral("Finished with %1 warning(s).").arg(warnings.size()));
+                record.insert("warnings",QJsonArray::fromStringList(warnings));
+            }
+            return ToolResult::success(record);
+        }
         if(state==QLatin1String("cancelled"))return ToolResult::cancel(record);
         QString message=status.value("error").toString();
         if(state==QLatin1String("partial"))message=QStringLiteral("Partial result: %1").arg(message.isEmpty()?QStringLiteral("some files were saved, see the report"):message);

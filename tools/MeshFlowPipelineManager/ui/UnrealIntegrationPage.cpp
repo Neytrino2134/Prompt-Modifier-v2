@@ -356,6 +356,9 @@ QWidget* UnrealIntegrationPage::createProgressBox() {
     m_current=new QLabel(box);
     m_current->setObjectName("cardText");
     layout->addWidget(m_current);
+    m_tasks=makeMutedLabel({},box);
+    m_tasks->setVisible(false);
+    layout->addWidget(m_tasks);
     m_log=new QPlainTextEdit(box);
     m_log->setObjectName("log");
     m_log->setReadOnly(true);
@@ -595,6 +598,8 @@ void UnrealIntegrationPage::runNext() {
     else if(step=="fortnite_stop") {tool="unreal.fortnite_session";title="Stopping the session";args={{"action","stop"}};}
     else {runNext();return;}
     m_progress->setRange(0,0);
+    m_tasks->clear();
+    m_tasks->setVisible(false);
     m_current->setText(title+QStringLiteral("…"));
     setChip(m_chip,title+QStringLiteral("…"),ChipState::Busy);
     appendLog(LogLevel::Info,title+QStringLiteral("…"));
@@ -604,6 +609,7 @@ void UnrealIntegrationPage::runNext() {
     connect(m_call,&ToolCall::progress,this,[this](const ToolProgress& p){
         if(p.overall>0) {m_progress->setRange(0,1000);m_progress->setValue(int(p.overall*1000));}
         if(!p.current.isEmpty())m_current->setText(p.current);
+        if(!p.tasks.isEmpty()) {m_tasks->setText(p.tasks);m_tasks->setVisible(true);}
     });
     connect(m_call,&ToolCall::finished,this,[this,step,title](const ToolResult& result){
         m_call=nullptr;
@@ -623,8 +629,14 @@ void UnrealIntegrationPage::runNext() {
             if(!m_queue.isEmpty())appendLog(LogLevel::Warning,QStringLiteral("Not run: %1").arg(m_queue.join(", ")));
             m_queue.clear();
         } else {
-            appendLog(LogLevel::Info,title+": done.");
-            if(m_queue.isEmpty() && step!="check")setChip(m_chip,"Done",ChipState::Ready);
+            const int warnings=int(result.data.value("warnings").toArray().size());
+            appendLog(warnings?LogLevel::Warning:LogLevel::Info,
+                      title+(warnings?QStringLiteral(": done with %1 warning(s).").arg(warnings):QStringLiteral(": done.")));
+            if(m_queue.isEmpty() && step!="check")
+                setChip(m_chip,warnings?"Done with warnings":"Done",warnings?ChipState::Warning:ChipState::Ready);
+            // The list's last poll came before the end: show it complete.
+            const auto progress=Unreal::workflowProgress(result.data);
+            if(!progress.tasks.isEmpty())m_tasks->setText(progress.tasks);
         }
         m_progress->setRange(0,1000);
         m_progress->setValue(result.ok?1000:0);
