@@ -502,6 +502,57 @@ QString checkEditor(const BridgeClient& client) {
         return QStringLiteral("No Fab listing editor is open (page: %1). Open the listing in Chrome (Publish → listing → Edit) first.").arg(path.isEmpty()?QStringLiteral("none checked"):path);
     return {};
 }
+// Makes the editor of a listing the active Chrome tab: the extension switches to the tab that
+// already holds it or opens one. Empty when it is shown, else why not.
+QString showListing(BridgeClient& client,const QString& id,ToolContext& context) {
+    const auto openPath=[&](QString* error) {
+        const auto read=client.execute(QStringLiteral("fab_get_page_state"),{},context.cancelFlag,error,60000);
+        return read.value("result").toObject().value("page").toObject().value("path").toString();
+    };
+    const auto shown=[&id](const QString& path) {
+        return listingId(path).compare(id,Qt::CaseInsensitive)==0 && (path.endsWith(QLatin1String("/edit")) || path.endsWith(QLatin1String("/edit/")));
+    };
+    QString error;
+    QString path=openPath(&error);
+    if(!error.isEmpty())return error;
+    // Asked even when the editor's address is already open: the tab may show a format page,
+    // which the extension brings back to the main view.
+    if(!shown(path))context.info(QStringLiteral("Opening listing %1 in Chrome (its tab, or a new one)").arg(id.left(8)));
+    const bool wasShown=shown(path);
+    const auto outcome=client.execute(QStringLiteral("fab_open_listing"),{{"listingId",id}},context.cancelFlag,&error,120000);
+    if(error.isEmpty() && outcome.value("status").toString()!=QLatin1String("completed")) {
+        error=outcome.value("error").toString();
+        if(error.isEmpty())error=outcome.value("result").toObject().value("message").toString(outcome.value("status").toString());
+    }
+    if(!error.isEmpty()) {
+        // An extension or bridge without the tool cannot do it by itself.
+        if(wasShown) {context.warning(QStringLiteral("Could not refresh the listing tab: %1").arg(error));return {};}
+        const bool old=error.contains(QLatin1String("Unknown tool"),Qt::CaseInsensitive) || error.contains(QLatin1String("Unknown panel call"),Qt::CaseInsensitive);
+        return QStringLiteral("Listing %1 could not be opened: %2%3").arg(id,error,old
+            ?QStringLiteral(" Reload the extension in chrome://extensions and restart the FAB Publisher bridge (it needs 0.6.2).")
+            :QStringLiteral(" Open https://www.fab.com/portal/listings/%1/edit in the active tab.").arg(id));
+    }
+    path=openPath(&error);
+    if(!error.isEmpty())return error;
+    return shown(path)?QString():QStringLiteral("Chrome shows %1, not the listing %2.").arg(path.isEmpty()?QStringLiteral("no Fab listing"):path,id);
+}
+// Tools that work on "the open listing" accept pack_root or listing_id and show that listing
+// first. Without either the active tab is used, as before.
+QString showRequested(BridgeClient& client,const QJsonObject& args,ToolContext& context) {
+    QString id=args.value("listing_id").toString().trimmed();
+    const QString pack=clean(args.value("pack_root").toString());
+    if(!pack.isEmpty()) {
+        const QString stored=loadUploadState(pack).value("listing_id").toString();
+        if(stored.isEmpty() && id.isEmpty())return QStringLiteral("This pack has no Fab listing yet: run Create listing first.");
+        if(!id.isEmpty() && !stored.isEmpty() && id.compare(stored,Qt::CaseInsensitive)!=0)
+            return QStringLiteral("listing_id %1 is not the pack's listing %2.").arg(id,stored);
+        if(id.isEmpty())id=stored;
+    }
+    if(id.isEmpty() || !client.panelConnected())return {};
+    static const QRegularExpression valid(QStringLiteral("^[0-9a-fA-F-]{8,}$"));
+    if(!valid.match(id).hasMatch())return QStringLiteral("Not a listing id: %1").arg(id);
+    return showListing(client,id,context);
+}
 // The bridge outcome as a tool result: the panel reports failures as {ok:false,message}.
 ToolResult outcomeResult(const QString& tool,const QJsonObject& outcome,const QString& error,ToolContext& context) {
     QJsonObject data{{"tool",tool},{"outcome",outcome}};
@@ -593,6 +644,7 @@ ToolResult fillFormatsTool(const QJsonObject& args,ToolContext& context) {
     BridgeClient client(BridgeConfig::load());
     QString error;
     if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(const auto problem=showRequested(client,args,context);!problem.isEmpty())return ToolResult::failure(problem);
     if(const auto problem=checkEditor(client);!problem.isEmpty())return ToolResult::failure(problem);
     QJsonObject arguments;
     if(args.value("formats").isArray() && !args.value("formats").toArray().isEmpty())arguments.insert("formats",args.value("formats"));
@@ -619,6 +671,7 @@ ToolResult fillListingTool(const QJsonObject& args,ToolContext& context) {
     BridgeClient client(BridgeConfig::load());
     QString error;
     if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(const auto problem=showRequested(client,args,context);!problem.isEmpty())return ToolResult::failure(problem);
     if(const auto problem=checkEditor(client);!problem.isEmpty())return ToolResult::failure(problem);
     const auto product=client.status().value("product").toObject();
     if(!product.value("valid").toBool())return ToolResult::failure(QStringLiteral("The side panel's product is not valid: %1")
@@ -642,6 +695,7 @@ ToolResult replaceFileTool(const QJsonObject& args,ToolContext& context) {
     QString error;
     if(!connectBridge(client,context,&error))return ToolResult::failure(error);
     if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    if(const auto problem=showRequested(client,args,context);!problem.isEmpty())return ToolResult::failure(problem);
     // The panel forgets its last page check whenever the tab reloads: read the open tab now.
     const auto read=client.execute(QStringLiteral("fab_get_page_state"),{},context.cancelFlag,&error,60000);
     if(!error.isEmpty())return ToolResult::failure(error);
@@ -673,6 +727,7 @@ ToolResult submitTool(const QJsonObject& args,ToolContext& context) {
     QString error;
     if(!connectBridge(client,context,&error))return ToolResult::failure(error);
     if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    if(const auto problem=showRequested(client,args,context);!problem.isEmpty())return ToolResult::failure(problem+QStringLiteral(" Nothing was submitted."));
     const auto read=client.execute(QStringLiteral("fab_get_page_state"),{},context.cancelFlag,&error,60000);
     if(!error.isEmpty())return ToolResult::failure(error);
     const QString path=read.value("result").toObject().value("page").toObject().value("path").toString();
@@ -757,18 +812,11 @@ ToolResult createListingTool(const QJsonObject& args,ToolContext& context) {
     return result;
 }
 
-// The pack's listing must be the one open in Chrome: returns an error text otherwise.
+// The pack's listing is shown in Chrome (opened when needed): returns an error text otherwise.
 QString requirePackListing(BridgeClient& client,const QJsonObject& state,ToolContext& context,QString* id) {
     *id=state.value("listing_id").toString();
     if(id->isEmpty())return QStringLiteral("This pack has no Fab listing yet: run Create listing first.");
-    QString error;
-    const auto read=client.execute(QStringLiteral("fab_get_page_state"),{},context.cancelFlag,&error,60000);
-    if(!error.isEmpty())return error;
-    const QString path=read.value("result").toObject().value("page").toObject().value("path").toString();
-    if(listingId(path)!=*id)
-        return QStringLiteral("Chrome shows %1, not the pack's listing %2. Open https://www.fab.com/portal/listings/%2/edit in the active tab.")
-            .arg(path.isEmpty()?QStringLiteral("no Fab listing"):path,*id);
-    return {};
+    return showListing(client,*id,context);
 }
 
 // Stage 2: the pack's FabListing.json → side panel → title, description and Fab settings of the pack's listing.
@@ -1006,10 +1054,22 @@ ToolResult addFormatTool(const QJsonObject& args,ToolContext& context) {
     return result;
 }
 
-ToolResult validateTool(const QJsonObject&,ToolContext& context) {
+ToolResult openListingTool(const QJsonObject& args,ToolContext& context) {
+    if(args.value("pack_root").toString().isEmpty() && args.value("listing_id").toString().isEmpty())
+        return ToolResult::failure(QStringLiteral("Give pack_root or listing_id."));
     BridgeClient client(BridgeConfig::load());
     QString error;
     if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    if(const auto problem=showRequested(client,args,context);!problem.isEmpty())return ToolResult::failure(problem);
+    return ToolResult::success({{"shown",true}});
+}
+
+ToolResult validateTool(const QJsonObject& args,ToolContext& context) {
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(const auto problem=showRequested(client,args,context);!problem.isEmpty())return ToolResult::failure(problem);
     if(const auto problem=checkEditor(client);!problem.isEmpty())return ToolResult::failure(problem);
     const auto outcome=client.execute(QStringLiteral("fab_validate_listing"),{},context.cancelFlag,&error,120000);
     auto result=outcomeResult(QStringLiteral("fab_validate_listing"),outcome,error,context);
@@ -1070,8 +1130,15 @@ void registerTools(ToolRegistry& registry) {
     formats.module="marketplace";
     formats.title="Fill Included Formats on Fab";
     formats.description="Fills the technical details of the formats already attached to the open Fab listing from the panel's data."+bridgeNote;
-    formats.inputSchema={{"type","object"},{"properties",QJsonObject{{"formats",QJsonObject{{"type","array"},{"items",QJsonObject{{"type","string"}}},
-                                                                                                 {"description","Fab format names; empty = every format with data"}}}}}};
+    const QJsonObject target{{"pack_root",stringProperty("Optional: show this pack's listing first (opened when needed)")},
+                             {"listing_id",stringProperty("Optional: show this listing first (opened when needed)")}};
+    const auto withTarget=[&target](QJsonObject properties){
+        for(auto it=target.begin();it!=target.end();++it)properties.insert(it.key(),it.value());
+        return properties;
+    };
+    formats.inputSchema={{"type","object"},{"properties",withTarget({{"formats",QJsonObject{{"type","array"},{"items",QJsonObject{{"type","string"}}},
+                                                                                           {"description","Fab format names; empty = every format with data"}}}})}};
+    formats.pathArguments={"pack_root"};
     formats.requiresConfirmation=true;
     registry.registerTool(formats,fillFormatsTool);
 
@@ -1080,7 +1147,8 @@ void registerTools(ToolRegistry& registry) {
     listing.module="marketplace";
     listing.title="Fill Listing Fields on Fab";
     listing.description="Overwrites title and description and applies category, license, prices, tags and AI disclosure of the open Fab listing from the panel's product. No media."+bridgeNote;
-    listing.inputSchema={{"type","object"},{"properties",QJsonObject{{"replace_tags",boolProperty("Remove the listing's current tags first (default: add)")}}}};
+    listing.inputSchema={{"type","object"},{"properties",withTarget({{"replace_tags",boolProperty("Remove the listing's current tags first (default: add)")}})}};
+    listing.pathArguments={"pack_root"};
     listing.requiresConfirmation=true;
     registry.registerTool(listing,fillListingTool);
 
@@ -1090,12 +1158,12 @@ void registerTools(ToolRegistry& registry) {
     replace.title="Replace Format File on Fab";
     replace.description="Uploads a local .zip in place of the file of one Included format of the open Fab listing (Fab's Replace file), "
                         "e.g. the rebuilt Unreal Engine project. Finishes when Fab lists the new file name."+bridgeNote;
-    replace.inputSchema={{"type","object"},{"properties",QJsonObject{
+    replace.inputSchema={{"type","object"},{"properties",withTarget({
         {"format",QJsonObject{{"type","string"},{"description","Fab format: Unreal Engine, UEFN Source, Blender, FBX, GLB, GLTF or ZBrush"}}},
         {"file",stringProperty("Absolute path of the .zip, usually in <pack>/Output")},
-        {"version_title",stringProperty("Unreal Engine only: Version Title of the project version, needed when the listing has several")}}},
+        {"version_title",stringProperty("Unreal Engine only: Version Title of the project version, needed when the listing has several")}})},
         {"required",QJsonArray{"format","file"}}};
-    replace.pathArguments={"file"};
+    replace.pathArguments={"file","pack_root"};
     replace.requiresConfirmation=true;
     registry.registerTool(replace,replaceFileTool);
 
@@ -1108,7 +1176,7 @@ void registerTools(ToolRegistry& registry) {
                        "FAB Publisher side panel, or has turned on auto-approval there.";
     submit.inputSchema={{"type","object"},{"properties",QJsonObject{
         {"publication",QJsonObject{{"type","string"},{"enum",QJsonArray{"automatic","manual"}},{"description","After the review (default automatic, as Fab)"}}},
-        {"listing_id",stringProperty("Optional: the listing id that must be open; anything else is refused")},
+        {"listing_id",stringProperty("Optional: the listing to submit; it is shown first, anything else is refused")},
         {"pack_root",stringProperty("Optional: the pack whose Marketplace/FabUpload.json records the submission (Upload to Fab stage 5)")}}}};
     submit.pathArguments={"pack_root"};
     submit.requiresConfirmation=true;
@@ -1142,7 +1210,7 @@ void registerTools(ToolRegistry& registry) {
     info.module="marketplace";
     info.title="Fill Main Information on Fab";
     info.description="Upload stage 2: loads <pack>/Marketplace/FabListing.json and the Output reports into the side panel, then fills title, "
-                     "description, category, prices, tags and AI disclosure of the pack's listing (it must be open in Chrome) and reads them back. No media."+bridgeNote;
+                     "description, category, prices, tags and AI disclosure of the pack's listing (its tab is found or opened) and reads them back. No media."+bridgeNote;
     info.inputSchema={{"type","object"},{"properties",packProperty},{"required",QJsonArray{"pack_root"}}};
     info.pathArguments={"pack_root"};
     info.writesFiles=true;info.requiresConfirmation=true;
@@ -1161,7 +1229,7 @@ void registerTools(ToolRegistry& registry) {
     media.description="Upload stage 3: thumbnail = <pack>/MediaGallery/FAB/01_Thumbnail*; gallery = the other numbered images there (root only, numeric order), "
                       "then one GLB as the 3D preview (Upload → 3D models); model = only that preview. Multi-view and render pages made for more assets "
                       "than the pack has (templates hold 20) are left out. "
-                      "Goes to the pack's listing, which must be open in Chrome."+bridgeNote;
+                      "Goes to the pack's listing; its tab is found or opened."+bridgeNote;
     media.inputSchema={{"type","object"},{"properties",mediaProperties},{"required",QJsonArray{"pack_root","kind"}}};
     media.pathArguments={"pack_root","file"};
     media.writesFiles=true;media.requiresConfirmation=true;
@@ -1185,9 +1253,20 @@ void registerTools(ToolRegistry& registry) {
     validate.id="market.validate_listing";
     validate.module="marketplace";
     validate.title="Validate Fab Listing";
-    validate.description="Checks title and description of the open Fab listing and reads back its settings and errors. Read-only."+bridgeNote;
-    validate.inputSchema={{"type","object"},{"properties",QJsonObject{}}};
+    validate.description="Checks title and description of the Fab listing and reads back its settings and errors. With pack_root or listing_id "
+                         "that listing is shown first. Read-only."+bridgeNote;
+    validate.inputSchema={{"type","object"},{"properties",withTarget({})}};
+    validate.pathArguments={"pack_root"};
     registry.registerTool(validate,validateTool);
+    ToolDescriptor open;
+    open.id="market.open_listing";
+    open.module="marketplace";
+    open.title="Open Fab Listing";
+    open.description="Shows a listing's editor in Chrome: switches to the tab that holds it or opens one. The other market.* tools with "
+                     "pack_root or listing_id do this by themselves. Changes nothing on Fab."+bridgeNote;
+    open.inputSchema={{"type","object"},{"properties",withTarget({})}};
+    open.pathArguments={"pack_root"};
+    registry.registerTool(open,openListingTool);
     // Listing preparation (local data only): listing.* tools of the Listing Editor.
     registerListingTools(registry);
 }

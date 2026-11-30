@@ -100,6 +100,12 @@ side panel is connected. Do not start `npm run bridge` yourself. The panel in Ch
 by itself or by the user (Agent Control); if a tool says it is not connected, tell the user
 instead of repeating the whole upload. Stop a sequence at its first failed step.
 
+The listing does not have to be open: tools that know the pack (`pack_root`) or the listing
+(`listing_id`) switch to its Chrome tab or open one themselves (`market.open_listing` does only
+that). Pass `pack_root` to `market.fill_listing`, `fill_formats`, `replace_format_file` and
+`validate_listing` too, and do not ask the user to open the page. Ask only when the tool says the
+side panel is not connected, the extension needs a reload, or Fab wants a sign-in.
+
 ## Listing preparation (Listing Editor)
 
 Before Marketplace Publishing a pack needs its listing data (preset and
