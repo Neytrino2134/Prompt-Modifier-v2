@@ -22,11 +22,22 @@ QString ImageInputService::assetPrefix(const Canvas::NodeEntity& node) {
     prefix.remove(QRegularExpression("[. ]+$"));
     return prefix.isEmpty()?QStringLiteral("Asset_Name"):prefix;
 }
-QString ImageInputService::archiveName(const Canvas::NodeEntity& node,int count) {
+QString ImageInputService::archiveName(const Canvas::NodeEntity& node, int count, const QDateTime& exportedAt) {
     const bool grid=node.getImageInputMode()==3||(node.getImageInputMode()==4&&node.getBatchSubMode()==1);
     return QString("%1_%2_%3x%4_%5.zip").arg(assetPrefix(node)).arg(count)
         .arg(grid?node.getGridCols():1).arg(grid?node.getGridRows():1)
-        .arg(QDateTime::currentDateTime().toString("yyyy-MM-dd_HH-mm-ss"));
+        .arg(exportedAt.toString("yyyy-MM-dd_HH-mm-ss"));
+}
+QString ImageInputService::manifestName(const Canvas::NodeEntity& node) {
+    QString mode;
+    switch (node.getImageInputMode()) {
+    case 1: mode = "Crop"; break;
+    case 2: mode = "Multiple_Frames"; break;
+    case 3: mode = "MultiGrid"; break;
+    case 4: mode = node.getBatchSubMode() == 1 ? "Batch_MultiGrid" : "Batch_Crop"; break;
+    default: mode = "Original"; break;
+    }
+    return QStringLiteral("%1_%2_Manifest.json").arg(assetPrefix(node), mode);
 }
 QString ImageInputService::namedFile(const Canvas::NodeEntity& node,const QString& path,const QString& root,int source,int frame,QString* error) {
     const QFileInfo info(path);
@@ -57,23 +68,42 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
         result.error = error;
         return result;
     };
-    const bool batch = node.getImageInputMode() == 4;
-    const bool collection = batch || node.getImageInputMode() == 0 || node.getImageInputMode() == 1;
-    auto files = collection ? node.getBatchFiles() : std::vector<std::string>{node.getImagePathA()};
+    const int inputMode = node.getImageInputMode();
+    const bool batch = inputMode == 4;
+    const int mode = batch ? (node.getBatchSubMode() == 0 ? 1 : 3) : inputMode;
+    const bool grouped = batch || mode == 2 || mode == 3;
+    auto files = node.getBatchFiles();
     if (files.empty() && !node.getImagePathA().empty())
         files.push_back(node.getImagePathA());
     if (files.empty())
         return fail("No input images selected.");
+    // Keep one settings copy for per-source settings in grid and batch modes.
+    auto config = node;
+    const auto prefix = assetPrefix(node);
+    const auto folderFor = [&](int source) {
+        const auto base = QStringLiteral("%1_%2").arg(prefix).arg(source, 3, 10, QChar('0'));
+        if (mode == 2)
+            return base + QStringLiteral("_Frames");
+        return base + QStringLiteral("_%1x%2")
+            .arg(mode == 3 ? config.getGridCols() : 1).arg(mode == 3 ? config.getGridRows() : 1);
+    };
+    const auto archivePath = [&](const QString& folder, const QString& path) {
+        const auto name = QFileInfo(path).fileName();
+        return grouped ? folder + "/" + name : name;
+    };
     // Inclusion changes select existing assets; they do not invalidate crop/grid results.
     const auto cachedGroups=QJsonDocument::fromJson(QByteArray::fromStdString(node.getProperty("input_result_groups","[]"))).array();
     const auto& cachedPaths=node.getGeneratedSlicePaths();
-    bool reusable=!cachedPaths.empty()&&!cachedGroups.isEmpty()&&
+    bool reusable=!cachedPaths.empty()&&cachedGroups.size()==qsizetype(files.size())&&
         node.getProperty("input_prepared_revision","")==node.getProperty("input_revision","0")&&
         node.getProperty("input_prepared_mode",std::to_string(node.getImageInputMode()))==std::to_string(node.getImageInputMode());
     int covered=0;
+    int sourceIndex=0;
     for(const auto& value:cachedGroups) {
         const auto group=value.toObject();const int start=group["start"].toInt(-1),count=group["count"].toInt(-1);
-        if(start!=covered||count<0||start+count>int(cachedPaths.size()))reusable=false;
+        config.setSelectedBatchIndex(sourceIndex++);
+        if(group["source"].toInt()!=sourceIndex||group["name"].toString()!=folderFor(sourceIndex)||
+            start!=covered||count<0||start+count>int(cachedPaths.size()))reusable=false;
         covered+=std::max(0,count);
     }
     reusable=reusable&&covered==int(cachedPaths.size());
@@ -84,13 +114,10 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
             const int source=group["source"].toInt();const auto folder=group["name"].toString();
             const int nextStart=result.frames.size();
             auto append=[&](const QString& path) {
-                const auto name=QFileInfo(path).fileName();
-                result.frames.push_back({sequence++,path,batch?folder+"/"+name:name});
+                result.frames.push_back({sequence++,path,archivePath(folder,path)});
             };
-            if(node.isIncludeOriginal()&&node.getImageInputMode()!=0) {
-                const int index=collection?source-1:0;
-                if(index<0||index>=int(files.size()))return fail("Missing input source.");
-                const auto original=namedFile(node,QString::fromStdString(files[index]),assetRoot,source,0,&result.error);
+            if(node.isIncludeOriginal()&&mode!=0) {
+                const auto original=namedFile(node,QString::fromStdString(files[source-1]),assetRoot,source,0,&result.error);
                 if(original.isEmpty())return fail(result.error);
                 append(original);
             }
@@ -103,8 +130,6 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
         }
         return result;
     }
-    // One frozen settings copy per run, not one copy of the entire batch per source.
-    auto config = node;
     for (size_t fileIndex = 0; fileIndex < files.size(); ++fileIndex) {
         const auto path = QString::fromStdString(files[fileIndex]);
         QImageReader reader(path);
@@ -113,16 +138,14 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
         if (!reader.canRead() || !reader.size().isValid())
             return fail("Cannot decode input image: " + path);
         config.setSelectedBatchIndex(int(fileIndex));
-        const int sourceIndex=collection?int(fileIndex)+1:node.getSelectedBatchIndex()+1;
-        const int mode = batch ? (node.getBatchSubMode() == 0 ? 1 : 3) : node.getImageInputMode();
+        const int sourceIndex=int(fileIndex)+1;
         const int start=result.frames.size();
         int frameIndex=0;
-        const auto folder=QString("%1_%2_%3x%4").arg(assetPrefix(node)).arg(sourceIndex,3,10,QChar('0'))
-            .arg(mode==3?config.getGridCols():1).arg(mode==3?config.getGridRows():1);
+        const auto folder=folderFor(sourceIndex);
         auto append=[&](const QString& source,int ordinal) {
             const auto named=namedFile(node,source,assetRoot,sourceIndex,ordinal,&result.error);
             if(named.isEmpty())return false;
-            result.frames.push_back({sequence++,named,batch?folder+"/"+QFileInfo(named).fileName():QFileInfo(named).fileName()});
+            result.frames.push_back({sequence++,named,archivePath(folder,named)});
             return true;
         };
         auto group=[&] {result.groups.append(QJsonObject{{"source",sourceIndex},{"start",start},{"count",int(result.frames.size())-start},{"name",folder}});};

@@ -194,7 +194,7 @@ struct ImageInputLayout {
         if (!sourceCount && !node.getImagePathA().empty())
             sourceCount = 1;
         resultCount = int(node.getGeneratedSlicePaths().size());
-        if(mode==4 && resultCount>0) {
+        if(mode>=2 && resultCount>0) {
             const auto groups=QJsonDocument::fromJson(QByteArray::fromStdString(node.getProperty("input_result_groups","[]"))).array();
             for(const auto& value:groups) {
                 const auto group=value.toObject();

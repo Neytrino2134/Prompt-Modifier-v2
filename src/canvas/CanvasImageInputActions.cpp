@@ -155,14 +155,16 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
     QThreadPool::globalInstance()->start([guard, config, root, weak, document, id, revision, token, preparedMode,
                                           action] {
         auto result = Services::ImageInputService::prepare(*config, root);
+        const auto exportedAt = QDateTime::currentDateTime();
         const auto zip=action==1?Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip,
-            Services::ImageInputService::archiveName(*config,int(result.frames.size()))):QString();
+            Services::ImageInputService::archiveName(*config,int(result.frames.size()),exportedAt)):QString();
         // Export remains on the worker; GUI receives only local path references.
         if (action == 1 && result.error.isEmpty()) {
             if (zip.isEmpty())
                 result.error = "Cannot create ZIP output path.";
             else
-                result.error = Services::exportFramesZip(result.frames, zip,QString::fromStdString(config->getAssetName())).error;
+                result.error = Services::exportFramesZip(result.frames, zip, QString::fromStdString(config->getAssetName()),
+                    Services::ImageInputService::manifestName(*config)).error;
         }
         if (!guard)
             return;
@@ -243,7 +245,7 @@ bool CanvasWidget::navigateImageInput(const std::shared_ptr<Canvas::NodeEntity> 
     node->setImagePathA(paths[index]);
     const Canvas::ImageInputLayout layout(*node);
     node->setProperty("input_page",std::to_string(index/layout.columns()*layout.columns()));
-    if(node->getImageInputMode()>=1&&node->getImageInputMode()<=3){
+    if(node->getImageInputMode()==1){
         node->setGeneratedSlicePaths({});
         node->setProperty("input_revision",std::to_string(QString::fromStdString(node->getProperty("input_revision","0")).toULongLong()+1));
     }
@@ -393,12 +395,8 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         if (i >= 0 && i < int(paths.size())) {
             n->setSelectedBatchIndex(i);
             n->setImagePathA(paths[i]);
-            if (n->getImageInputMode() == 2 || n->getImageInputMode() == 3)
-                change();
-            else {
-                n->markDirty();
-                update();
-            }
+            n->markDirty();
+            update();
             n->setProperty("input_drag_path", paths[i]);
             n->setProperty("input_drag_bank","source");
             m_dragImageCandidateNodeId = n->getId();

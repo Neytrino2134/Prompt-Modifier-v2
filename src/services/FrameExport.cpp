@@ -27,7 +27,8 @@ ExportResult exportFramesFolder(const QVector<ExportFrame>& frames,const QString
     for(const auto& f:frames){auto target=QDir(directory).filePath(name(f));int suffix=1;while(QFile::exists(target))target=QDir(directory).filePath(QFileInfo(name(f)).completeBaseName()+QString("_%1.").arg(suffix++)+QFileInfo(f.path).suffix());
         if(!QFile::copy(f.path,target))return {count,"Could not export "+target};++count;} Notifications::fileSaved(directory,"Изображения успешно скачаны"); return {count,{}};
 }
-ExportResult exportFramesZip(const QVector<ExportFrame>& frames,const QString& destination,const QString& prefix) {
+ExportResult exportFramesZip(const QVector<ExportFrame>& frames,const QString& destination,const QString& prefix,
+                             const QString& manifestName) {
     auto error=validate(frames);if(!error.isEmpty())return {0,error};if(frames.size()>65534)return {0,"Too many ZIP entries."};
     QSaveFile file(destination);if(!file.open(QIODevice::WriteOnly))return {0,file.errorString()};QDataStream stream(&file);stream.setByteOrder(QDataStream::LittleEndian);
     struct Entry {QByteArray name;quint32 offset,crc,size;};QVector<Entry> entries;QJsonArray manifest;
@@ -46,7 +47,7 @@ ExportResult exportFramesZip(const QVector<ExportFrame>& frames,const QString& d
     };
     for(const auto& frame:frames){QFile source(frame.path);const auto filename=entryName(frame);if(!source.open(QIODevice::ReadOnly) || !append(filename.toUtf8(),source))return {0,"Cannot read output or ZIP exceeds 4 GiB: "+frame.path};manifest.append(QJsonObject{{"frame",frame.frame},{"file",filename}});}
     QByteArray bytes=QJsonDocument(QJsonObject{{"format","PromptModifier2.Frames"},{"version",1},{"frames",manifest}}).toJson();
-    QBuffer buffer(&bytes);buffer.open(QIODevice::ReadOnly);if(!append("manifest.json",buffer))return {0,"Cannot write ZIP manifest."};
+    QBuffer buffer(&bytes);buffer.open(QIODevice::ReadOnly);if(!append(manifestName.toUtf8(),buffer))return {0,"Cannot write ZIP manifest."};
     const auto start=file.pos();for(const auto& e:entries){stream<<quint32(0x02014b50)<<quint16(20)<<quint16(20)<<quint16(0x808)<<quint16(0)<<quint16(0)<<quint16(0x21)<<e.crc<<e.size<<e.size<<quint16(e.name.size())<<quint16(0)<<quint16(0)<<quint16(0)<<quint16(0)<<quint32(0)<<e.offset;file.write(e.name);}
     if(file.pos()>std::numeric_limits<quint32>::max())return {0,"ZIP exceeds 4 GiB."};const auto centralSize=file.pos()-start;
     stream<<quint32(0x06054b50)<<quint16(0)<<quint16(0)<<quint16(entries.size())<<quint16(entries.size())<<quint32(centralSize)<<quint32(start)<<quint16(0);
