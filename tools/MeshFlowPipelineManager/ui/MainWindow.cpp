@@ -23,6 +23,7 @@
 #include "modules/Queue/TaskQueue.h"
 #include "ListingEditorPage.h"
 #include "TaskPanel.h"
+#include "NewPackDialog.h"
 #include "modules/EmergencyStop/EmergencyStop.h"
 #include <QThread>
 #include "modules/UnrealIntegration/UnrealPipeline.h"
@@ -216,6 +217,16 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
         applyPackSource(m_appliedPack);
     }
     connect(m_packBar,&PackSourceBar::rootChanged,this,&MainWindow::onPackSourceChanged);
+    connect(m_packBar,&PackSourceBar::newPackRequested,this,[this]{
+        NewPackDialog dialog(m_dispatcher,this);
+        dialog.exec();
+        // The new pack becomes the Source of the whole pipeline.
+        const QString root=dialog.createdRoot();
+        if(root.isEmpty())return;
+        m_packBar->reloadPacks();
+        m_packBar->setRootSilently(root);
+        onPackSourceChanged(root);
+    });
     // Marketplace follows the listing open in Chrome to its pack.
     connect(m_marketplace,&MarketplacePage::packSourceRequested,this,[this](const QString& root){
         m_packBar->setRootSilently(root);

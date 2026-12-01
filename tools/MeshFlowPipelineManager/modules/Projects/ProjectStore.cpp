@@ -106,6 +106,7 @@ QJsonObject ProjectStore::setState(const QString& packRoot,const QJsonObject& ch
     project.insert("publication",publication);
     if(changes.contains("notes"))project.insert("notes",changes.value("notes"));
     if(changes.contains("excluded"))project.insert("excluded",changes.value("excluded").toBool());
+    if(changes.contains("category"))project.insert("category",changes.value("category").toString().simplified());
     if(!saveProjectFile(root,project,error))return {};
     const auto record=inspectPack(root);
     auto data=read();
@@ -254,14 +255,14 @@ void registerTools(ToolRegistry& registry,const QString& storeFile) {
     set.id="projects.set_state";
     set.module="projects";
     set.title="Set Project State";
-    set.description="Sets a pack's publication state (auto, none, draft, in_review, published, rejected), dates, notes or exclusion from "
+    set.description="Sets a pack's publication state (auto, none, draft, in_review, published, rejected), dates, notes, category or exclusion from "
                     "statistics in <pack>/meshflow.project.json. Change the publication state only on the user's word.";
     set.inputSchema={{"type","object"},{"properties",QJsonObject{
         {"pack_root",stringProperty("The asset pack folder")},
         {"status",stringProperty("auto, none, draft, in_review, published or rejected")},
         {"submitted_at",stringProperty("yyyy-MM-dd, empty clears")},{"published_at",stringProperty("yyyy-MM-dd, empty clears")},
         {"stamp",QJsonObject{{"type","boolean"},{"description","published without published_at: use today (default true)"}}},
-        {"notes",stringProperty("Free text")},{"excluded",QJsonObject{{"type","boolean"},{"description","Do not count in statistics"}}}}},
+        {"notes",stringProperty("Free text")},{"category",stringProperty("Series of the pack, e.g. Desert Environment")},{"excluded",QJsonObject{{"type","boolean"},{"description","Do not count in statistics"}}}}},
         {"required",QJsonArray{"pack_root"}}};
     set.pathArguments={"pack_root"};
     set.writesFiles=true;

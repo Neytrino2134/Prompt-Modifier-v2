@@ -22,6 +22,7 @@ namespace MeshFlow {class ToolCall;class ToolDispatcher;}
 
 namespace MeshFlow::Ui {
 class ReferencePreview;
+class SourceAssetPreview;
 // Blender Processing: starts Blender with AI Retopo Toolkit for a pack folder, runs
 // Phase 1 + Phase 2 through the toolkit's local agent API and follows the job until
 // Blender reports completed or failed. The job is stored, so monitoring resumes after
@@ -49,6 +50,7 @@ private:
     QWidget* createWorkerBox();
     QWidget* createCleanupBox();
     ReferencePreview* m_reference=nullptr;
+    SourceAssetPreview* m_sourceAssets=nullptr;
     void updateCleanup(bool busy);
     QCheckBox* m_deleteBakes=nullptr;
     void previewCleanup(const QString& mode);

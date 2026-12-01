@@ -23,6 +23,7 @@ protected:
     bool eventFilter(QObject* watched,QEvent* event) override;
 signals:
     void rootChanged(const QString& root); // the user typed, browsed or cleared the folder
+    void newPackRequested();               // "New pack": create one from a source ZIP
 private:
     void commit(const QString& text);
     // Outside a search the field is read-only and a click on it opens the pack list.

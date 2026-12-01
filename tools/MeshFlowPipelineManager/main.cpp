@@ -11,6 +11,7 @@
 #include "modules/PackageBuilder/PackageBuilderTools.h"
 #include "modules/Projects/ProjectStore.h"
 #include "modules/Projects/ProductCatalog.h"
+#include "modules/Projects/PackCreator.h"
 #include "modules/Queue/QueueTools.h"
 #include "ui/MainWindow.h"
 #include "ui/MeshFlowTheme.h"
@@ -104,6 +105,8 @@ int main(int argc,char** argv) {
         MeshFlow::Unreal::registerTools(registry);
         MeshFlow::Projects::registerTools(registry);
         MeshFlow::Projects::registerProductTools(registry);
+    MeshFlow::Projects::registerPackTools(registry);
+        MeshFlow::Projects::registerPackTools(registry);
         MeshFlow::Cleanup::registerTools(registry);
         MeshFlow::Market::setBridgeLauncher([](const MeshFlow::Market::BridgeConfig& c,QString* e){return MeshFlow::Market::startBridgeProcess(c,true,e);});
         MeshFlow::PathPolicy policy;
@@ -143,6 +146,7 @@ int main(int argc,char** argv) {
     MeshFlow::Unreal::registerTools(registry);
     MeshFlow::Projects::registerTools(registry);
     MeshFlow::Projects::registerProductTools(registry);
+    MeshFlow::Projects::registerPackTools(registry);
     MeshFlow::Cleanup::registerTools(registry);
     MeshFlow::registerPlannedTools(registry);
     MeshFlow::PathPolicy policy;

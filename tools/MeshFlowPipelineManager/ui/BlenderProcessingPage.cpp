@@ -1,6 +1,8 @@
 #include "BlenderProcessingPage.h"
 #include "MeshFlowTheme.h"
 #include "ReferencePreview.h"
+#include "SourceAssetPreview.h"
+#include <QTabWidget>
 #include "Widgets.h"
 #include "app/UiDesign.h"
 #include "core/ToolDispatcher.h"
@@ -121,7 +123,11 @@ BlenderProcessingPage::BlenderProcessingPage(ToolDispatcher& dispatcher,QWidget*
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setWidget(body);
-    layout->addWidget(scroll,1);
+    auto* sections=new QTabWidget(this);
+    sections->addTab(scroll,tr("Processing"));
+    m_sourceAssets=new SourceAssetPreview(sections);
+    sections->addTab(m_sourceAssets,tr("Source assets"));
+    layout->addWidget(sections,1);
 
     // Calls of blender.pipeline_start (from this page or the AI agent) own the job record
     // until Blender has taken the request; the monitor only reads it meanwhile.
@@ -706,6 +712,7 @@ void BlenderProcessingPage::clearSource() {
     QSettings().remove("blender/last_source");
 }
 void BlenderProcessingPage::sourceChanged() {
+    if(m_sourceAssets)m_sourceAssets->setPackRoot(m_source->text().trimmed());
     if(!m_assetEdited)m_asset->setText(defaultAssetName(m_source->text().trimmed()));
     applyPackIndex();
     if(m_cleanupText)m_cleanupText->clear();

@@ -51,6 +51,7 @@ private:
     QTableWidget* m_table=nullptr;
     QLabel* m_selected=nullptr;
     QComboBox* m_status=nullptr;
+    QComboBox* m_category=nullptr;
     QLineEdit* m_submitted=nullptr;
     QLineEdit* m_published=nullptr;
     QCheckBox* m_excluded=nullptr;

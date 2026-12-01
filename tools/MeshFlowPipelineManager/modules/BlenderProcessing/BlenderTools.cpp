@@ -1,5 +1,6 @@
 #include "BlenderTools.h"
 #include "JobReport.h"
+#include "SourceAssetNaming.h"
 #include "modules/Projects/PackInspector.h"
 #include <QDir>
 #include <QElapsedTimer>
@@ -164,7 +165,17 @@ ToolResult preparePack(const QJsonObject& args,ToolContext& context) {
         if(state==QLatin1String("completed") || state==QLatin1String("failed")) {
             terminateProcess(launch.pid);
             if(state==QLatin1String("failed"))return ToolResult::failure(status.value("error").toString(),status);
-            return ToolResult::success({{"job_id",id},{"session_dir",directory},{"layout",status.value("result")}});
+            const auto naming = normalizeSourceAssets(source.absoluteFilePath());
+            QJsonObject result{{"job_id",id},{"session_dir",directory},{"layout",status.value("result")},
+                               {"naming",naming.data}};
+            if (!naming.error.isEmpty())
+                return ToolResult::failure("Blender prepared the pack, but source asset naming failed. " + naming.error, result);
+            QFile layout(QDir(source.absoluteFilePath()).filePath("pack.layout.json"));
+            if (layout.open(QIODevice::ReadOnly)) {
+                const auto document = QJsonDocument::fromJson(layout.readAll());
+                if (document.isObject()) result["layout"] = document.object();
+            }
+            return ToolResult::success(result);
         }
         if(!processAlive(launch.pid))return ToolResult::failure(QStringLiteral("Blender closed during pack preparation."),status);
         if(context.isCancelled())return ToolResult::cancel({{"job_id",id},{"session_dir",directory}});
@@ -421,6 +432,22 @@ void registerTools(ToolRegistry& registry,const QString& storeDir) {
         d.writesFiles=true;
         d.requiresConfirmation=true;
         registry.registerTool(d,[](const QJsonObject& a,ToolContext& c){return preparePack(a,c);});
+    }
+    {
+        ToolDescriptor d;
+        d.id="blender.normalize_source_assets";
+        d.module="blender";
+        d.title="Normalize Source Asset Names";
+        d.description="Rename prepared asset folders and GLBs in !SourceFiles and update their manifest references.";
+        d.inputSchema=schema({{"source_dir",stringProperty("Prepared pack folder")},
+                              {"dry_run",QJsonObject{{"type","boolean"},{"default",false}}}},{"source_dir"});
+        d.pathArguments={"source_dir"};
+        d.writesFiles=true;
+        d.requiresConfirmation=true;
+        registry.registerTool(d,[](const QJsonObject& args,ToolContext&) {
+            const auto result = normalizeSourceAssets(args.value("source_dir").toString(), args.value("dry_run").toBool());
+            return result.error.isEmpty() ? ToolResult::success(result.data) : ToolResult::failure(result.error, result.data);
+        });
     }
     {
         ToolDescriptor d;

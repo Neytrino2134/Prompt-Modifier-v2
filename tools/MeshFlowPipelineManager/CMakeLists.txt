@@ -95,6 +95,7 @@ add_library(MeshFlowCore STATIC
     modules/BlenderProcessing/JobReport.h
     modules/BlenderProcessing/JobReport.cpp
     modules/BlenderProcessing/BlenderTools.cpp
+    modules/BlenderProcessing/SourceAssetNaming.cpp
     modules/MediaGallery/MediaGallery.h
     modules/MediaGallery/MediaGallery.cpp
     modules/Marketplace/FabPublisher.h
@@ -115,6 +116,8 @@ add_library(MeshFlowCore STATIC
     modules/Cleanup/PackBackup.cpp
     modules/Cleanup/CleanupTools.h
     modules/Cleanup/CleanupTools.cpp
+    modules/Projects/PackCreator.h
+    modules/Projects/PackCreator.cpp
     modules/Projects/ProductCatalog.h
     modules/Projects/ProductCatalog.cpp
     modules/EmergencyStop/EmergencyStop.h
@@ -145,6 +148,8 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/NavigationPanel.cpp
     ui/PackSourceBar.h
     ui/PackSourceBar.cpp
+    ui/NewPackDialog.h
+    ui/NewPackDialog.cpp
     ui/ProductsPanel.h
     ui/ProductsPanel.cpp
     ui/PackBackupPanel.h
@@ -152,6 +157,7 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/ServicePage.h
     ui/ServicePage.cpp
     ui/ReferencePreview.h
+    ui/SourceAssetPreview.cpp
     ui/ReferencePreview.cpp
     ui/DashboardPage.h
     ui/DashboardPage.cpp
@@ -200,7 +206,7 @@ add_executable(MeshFlowPipelineManager WIN32
     MeshFlow.qrc
     MeshFlow.rc
 )
-target_link_libraries(MeshFlowPipelineManager PRIVATE MeshFlowCore ShortcutSystem Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
+target_link_libraries(MeshFlowPipelineManager PRIVATE MeshFlowCore ShortcutSystem GlbViewer Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 if(WIN32)
     # Rounded corners and border colour of the frameless window (DwmSetWindowAttribute).
     target_link_libraries(MeshFlowPipelineManager PRIVATE dwmapi)
@@ -218,7 +224,7 @@ endforeach()
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_executable(MeshFlowTests tests/MeshFlowTests.cpp)
-    target_link_libraries(MeshFlowTests PRIVATE MeshFlowCore Qt6::Test)
+    target_link_libraries(MeshFlowTests PRIVATE MeshFlowCore MINIZIP::minizip-ng Qt6::Test)
     set_target_properties(MeshFlowTests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
     if(MSVC)
         target_compile_options(MeshFlowTests PRIVATE /utf-8)

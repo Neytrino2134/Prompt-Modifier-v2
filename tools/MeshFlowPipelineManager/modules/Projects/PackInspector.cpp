@@ -530,6 +530,7 @@ QJsonObject inspectPack(const QString& packRoot) {
     pack.insert("title",readJson(Market::listingDataPath(root)).value("product").toObject().value("title").toString());
     pack.insert("excluded",project.value("excluded").toBool());
     pack.insert("notes",project.value("notes").toString());
+    pack.insert("category",project.value("category").toString());
     return pack;
 }
 }

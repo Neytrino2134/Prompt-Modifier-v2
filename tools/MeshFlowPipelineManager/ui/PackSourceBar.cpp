@@ -111,6 +111,9 @@ PackSourceBar::PackSourceBar(QWidget* parent):QWidget(parent) {
         row->addWidget(b);
         return b;
     };
+    auto* create=button("New pack…","box","Create a new asset pack from a source ZIP");
+    create->setObjectName("packNew");
+    connect(create,&QPushButton::clicked,this,&PackSourceBar::newPackRequested);
     connect(button({},"reload","Refresh the pack list"),&QPushButton::clicked,this,&PackSourceBar::reloadPacks);
     m_open=button("Open folder",{},"Show the selected pack in Explorer");
     connect(static_cast<QPushButton*>(m_open),&QPushButton::clicked,this,&PackSourceBar::openFolder);

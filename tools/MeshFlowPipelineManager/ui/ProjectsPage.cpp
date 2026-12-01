@@ -2,6 +2,7 @@
 #include "MeshFlowTheme.h"
 #include "Widgets.h"
 #include "core/ToolDispatcher.h"
+#include "modules/Projects/PackCreator.h"
 #include "modules/Projects/PackInspector.h"
 #include "modules/Projects/ProductCatalog.h"
 #include "modules/Projects/ProjectStore.h"
@@ -81,7 +82,7 @@ ProjectsPage::ProjectsPage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(p
     column->addWidget(m_summary);
 
     const QStringList stages=Projects::stageIds();
-    QStringList headers{"Pack","Assets"};
+    QStringList headers{"Pack","Category","Assets"};
     for(const auto& id:stages)headers<<Projects::stageTitle(id);
     headers<<"Publication"<<"Published"<<"Preview"<<"Time";
     m_table=new QTableWidget(0,int(headers.size()),body);
@@ -115,6 +116,10 @@ ProjectsPage::ProjectsPage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(p
     m_status->addItem("Automatic (from the upload record)","auto");
     for(const auto& state:Projects::publicationStates())m_status->addItem(Projects::publicationTitle(state),state);
     form->addRow("Publication",m_status);
+    m_category=new QComboBox(box);
+    m_category->setEditable(true);
+    m_category->addItems(Projects::categoryPresets());
+    form->addRow("Category",m_category);
     m_submitted=new QLineEdit(box);
     m_submitted->setPlaceholderText("yyyy-MM-dd");
     form->addRow("Submitted",m_submitted);
@@ -165,7 +170,7 @@ ProjectsPage::ProjectsPage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(p
     connect(m_enqueue,&QPushButton::clicked,this,[this]{if(!selectedRoots().isEmpty())emit queueRequested(selectedRoots());});
     // Agent calls and the other pages change the same database.
     connect(&m_dispatcher,&ToolDispatcher::callFinished,this,[this](const QString& tool,const ToolResult&){
-        if(tool==QLatin1String("projects.scan") || tool==QLatin1String("projects.set_state") || tool==QLatin1String("service.delete_pack") || tool==QLatin1String("service.restore_pack")
+        if(tool==QLatin1String("projects.scan") || tool==QLatin1String("projects.set_state") || tool==QLatin1String("projects.create_pack") || tool==QLatin1String("service.delete_pack") || tool==QLatin1String("service.restore_pack")
            || tool==QLatin1String("products.save") || tool==QLatin1String("products.remove"))reload();
     });
     reload();
@@ -231,6 +236,8 @@ void ProjectsPage::reload() {
         if(finished)about<<QStringLiteral("Finished · Завершен");
         about.removeAll(QString());
         cell(name,about.join('\n'),finished?Theme::ok:QColor())->setData(Qt::UserRole,pack.value("root").toString());
+        const QString category=pack.value("category").toString();
+        cell(category.isEmpty()?QStringLiteral("—"):category,category);
         const int assets=pack.value("assets").toInt();
         cell(assets?QString::number(assets):QStringLiteral("—"),pack.value("assets_source").toString(),{},true);
         const auto states=pack.value("stages").toObject();
@@ -344,7 +351,7 @@ void ProjectsPage::showSelected() {
     for(auto* b:{m_open,m_use,m_enqueue})b->setEnabled(!roots.isEmpty());
     const auto pack=one?record(roots.first()):QJsonObject();
     const bool editable=one && !pack.value("missing").toBool();
-    for(QWidget* w:std::initializer_list<QWidget*>{m_status,m_submitted,m_published,m_excluded,m_notes,m_save})w->setEnabled(editable);
+    for(QWidget* w:std::initializer_list<QWidget*>{m_status,m_category,m_submitted,m_published,m_excluded,m_notes,m_save})w->setEnabled(editable);
     if(one && roots.first()==m_editing)return;
     m_editing=one?roots.first():QString();
     m_selected->setText(one?pack.value("pack").toString():roots.isEmpty()?QStringLiteral("Select a pack"):QStringLiteral("%1 packs selected").arg(roots.size()));
@@ -355,6 +362,7 @@ void ProjectsPage::showSelected() {
     m_published->setText(publication.value("published_at").toString().left(10));
     m_excluded->setChecked(pack.value("excluded").toBool());
     m_notes->setPlainText(pack.value("notes").toString());
+    m_category->setEditText(pack.value("category").toString());
     QStringList lines;
     if(one) {
         lines<<QDir::toNativeSeparators(pack.value("root").toString());
@@ -377,7 +385,7 @@ void ProjectsPage::saveSelected() {
     if(m_editing.isEmpty())return;
     const auto publication=record(m_editing).value("publication").toObject();
     QJsonObject args{{"pack_root",m_editing},{"status",m_status->currentData().toString()},{"excluded",m_excluded->isChecked()},
-                     {"notes",m_notes->toPlainText().trimmed()},{"stamp",false}};
+                     {"notes",m_notes->toPlainText().trimmed()},{"category",m_category->currentText().trimmed()},{"stamp",false}};
     // An automatic submit date stays automatic unless it was edited.
     if(m_submitted->text().trimmed()!=publication.value("submitted_at").toString().left(10))args.insert("submitted_at",m_submitted->text().trimmed());
     args.insert("published_at",m_published->text().trimmed());

@@ -140,6 +140,14 @@ only on the user's word. Details: [docs/Statistics_and_TaskQueue.md](docs/Statis
 The Task Queue tab runs stages for several packs (`queue.*` tools). While it works,
 do not start Blender, Unreal or Fab jobs of your own.
 
+## New asset pack
+
+`projects.new_pack_defaults` gives the catalog, the first free pack number (gaps are used) and
+the categories. `projects.create_pack` (`library`, `name`, optionally `number`, `folder_name`,
+`category`, `zip`) creates the folder and unpacks the source ZIP into it; then run
+`blender.prepare_pack` on the returned root for `!SourceFiles` and the working blend. The
+category (`<pack>/meshflow.project.json`) is changed with `projects.set_state`.
+
 ## Blender packs: status, start options and cleanup
 
 A pack is finished when Blender's Phase 2 is complete (`blender_phases.finished` in

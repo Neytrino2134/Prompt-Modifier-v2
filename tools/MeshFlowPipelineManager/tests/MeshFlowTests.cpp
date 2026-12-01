@@ -13,6 +13,13 @@
 #include "modules/Cleanup/CleanupCore.h"
 #include "modules/Cleanup/CleanupTools.h"
 #include "modules/Cleanup/PackBackup.h"
+#include "modules/Projects/PackCreator.h"
+#include "modules/BlenderProcessing/SourceAssetNaming.h"
+#include "mz.h"
+#include "mz_os.h"
+#include "mz_strm.h"
+#include "mz_zip.h"
+#include "mz_zip_rw.h"
 #include "modules/EmergencyStop/EmergencyStop.h"
 #include "modules/Projects/ProductCatalog.h"
 #include "modules/MediaGallery/MediaGallery.h"
@@ -687,6 +694,94 @@ private slots:
         error.clear();
         unconnected.execute("fab_get_status",{},&cancel,&error);
         QVERIFY(!error.isEmpty());
+    }
+
+    // A new pack from a source ZIP: the free number, safe unpacking, the category.
+    void newAssetPackFromZip() {
+        using namespace MeshFlow::Projects;
+        QTemporaryDir temp;
+        const QString library=temp.path()+"/library";
+        for(const auto* name:{"01_A","02_B","03_C","04_D","05_E","06b_F","07_G","11_H","!Other"})QVERIFY(QDir().mkpath(library+"/"+name));
+        QCOMPARE(freePackNumber(library),8);
+        QCOMPARE(packFolderName(8,"meteorite  rocks!"),QStringLiteral("08_Meteorite_Rocks"));
+        QVERIFY(packFolderName(8,"Камни").isEmpty());
+        QCOMPARE(nameFromArchive("D:/x/Fantasy_meteorite_rocks_110_2x2_2026-12-01_12-53-50.zip"),QStringLiteral("Fantasy meteorite rocks"));
+        QCOMPARE(nameFromArchive("Batch_Grid_2x2_20_images_2026-09-01_03-52-26.zip").isEmpty(),false);
+
+        const auto zip=[&temp](const QString& name,const QList<QPair<QString,QByteArray>>& entries) {
+            const QString path=temp.path()+"/"+name;
+            void* writer=mz_zip_writer_create();
+            mz_zip_writer_open_file(writer,path.toUtf8().constData(),0,0);
+            for(const auto& entry:entries) {
+                const QByteArray file=entry.first.toUtf8();
+                mz_zip_file info={};
+                info.filename=file.constData();
+                info.version_madeby=MZ_VERSION_MADEBY;
+                info.compression_method=MZ_COMPRESS_METHOD_DEFLATE;
+                info.flag=MZ_ZIP_FLAG_UTF8;
+                mz_zip_writer_add_buffer(writer,const_cast<char*>(entry.second.constData()),int32_t(entry.second.size()),&info);
+            }
+            mz_zip_writer_close(writer);
+            mz_zip_writer_delete(&writer);
+            return path;
+        };
+        const QString good=zip("Rocks_4_2x2_2026-12-01_10-00-00.zip",{
+            {"wrap/Rocks_001_2x2/Rocks_001_000.png","a"},{"wrap/Rocks_002_2x2/Rocks_002_000.png","b"},
+            {"wrap/Rocks_Batch_MultiGrid_Manifest.json","{}"},{"__MACOSX/x","junk"}});
+        QString error;
+        NewPack pack;
+        pack.library=library;pack.name="Meteorite Rocks";pack.category="Space  Environment";pack.zip=good;
+        const auto created=createPack(pack,&error);
+        QVERIFY2(!created.isEmpty(),qPrintable(error));
+        const QString root=library+"/08_Meteorite_Rocks";
+        QCOMPARE(created.value("root").toString(),root);
+        QCOMPARE(created.value("folders").toInt(),2);
+        QCOMPARE(created.value("images").toInt(),2);
+        QVERIFY(QFileInfo(root+"/Rocks_001_2x2/Rocks_001_000.png").isFile());   // the wrapping folder is gone
+        QVERIFY(QFileInfo(root+"/Rocks_Batch_MultiGrid_Manifest.json").isFile());
+        QVERIFY(QFileInfo(root+"/Rocks_4_2x2_2026-12-01_10-00-00.zip").isFile());
+        QVERIFY(!QFileInfo::exists(root+"/__MACOSX") && !QFileInfo::exists(root+"/!SourceFiles"));
+        QCOMPARE(inspectPack(root).value("category").toString(),QStringLiteral("Space Environment"));
+        QCOMPARE(freePackNumber(library),9);
+
+        // Taken numbers, foreign folder names and paths leaving the pack are refused; nothing stays.
+        pack.number=7;
+        QVERIFY(createPack(pack,&error).isEmpty() && error.contains("07_G"));
+        pack.number=9;pack.folderName="12_Wrong";
+        QVERIFY(createPack(pack,&error).isEmpty() && error.contains("start with"));
+        pack.folderName="09_..\\x";
+        QVERIFY(createPack(pack,&error).isEmpty());
+        pack.folderName.clear();
+        pack.zip=zip("evil.zip",{{"ok/a.png","a"},{"../escape.png","b"}});
+        QVERIFY(createPack(pack,&error).isEmpty() && error.contains("Unsafe"));
+        QVERIFY(!QFileInfo::exists(temp.path()+"/escape.png"));
+        pack.zip=temp.path()+"/missing.zip";
+        QVERIFY(createPack(pack,&error).isEmpty());
+        QCOMPARE(QDir(library).entryList(QDir::Dirs|QDir::Hidden|QDir::NoDotAndDotDot).size(),10);   // 9 before + the new pack
+
+        // The category can be changed later without touching the publication state.
+        ProjectStore store(temp.path()+"/projects.json");
+        const auto record=store.setState(root,{{"category","Fantasy Environment"}},&error);
+        QCOMPARE(record.value("category").toString(),QStringLiteral("Fantasy Environment"));
+    }
+
+    // Preparation renames the asset folders: the frame manifest moves along, stamped or not.
+    void sourceNamingTakesTheUnstampedManifest() {
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/08_Meteorite_Rocks";
+        writeFile(pack+"/!SourceFiles/Fantasy_rocks_001_2x2/Fantasy_rocks_001_000.png","a");
+        writeFile(pack+"/Fantasy_rocks_Batch_MultiGrid_Manifest.json",
+                  R"({"format":"PromptModifier2.Frames","frames":[{"file":"Fantasy_rocks_001_2x2/Fantasy_rocks_001_000.png","frame":1}]})");
+        writeFile(pack+"/08_Meteorite_Rocks_import_manifest.json",R"({"files":[]})");
+        const auto result=MeshFlow::Blender::normalizeSourceAssets(pack);
+        QVERIFY2(result.error.isEmpty(),qPrintable(result.error));
+        QCOMPARE(result.data.value("manifest_renames").toInt(),1);
+        QFile moved(pack+"/!SourceFiles/Fantasy_rocks_Batch_MultiGrid_Manifest.json");
+        QVERIFY(moved.open(QIODevice::ReadOnly));
+        const QString file=QJsonDocument::fromJson(moved.readAll()).object().value("frames").toArray().first().toObject().value("file").toString();
+        QCOMPARE(file,QStringLiteral("Meteorite_Rocks_001_2x2/Fantasy_rocks_001_000.png"));
+        QVERIFY(QFileInfo(pack+"/!SourceFiles/"+file).isFile());
+        QVERIFY(QFileInfo(pack+"/08_Meteorite_Rocks_import_manifest.json").isFile());
     }
 
     // The pack's maps as the Unreal importer finds them; ORM and emission are optional.
