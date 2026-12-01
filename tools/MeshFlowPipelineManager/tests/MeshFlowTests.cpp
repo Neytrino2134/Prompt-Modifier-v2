@@ -14,6 +14,8 @@
 #include "modules/Cleanup/CleanupTools.h"
 #include "modules/Cleanup/PackBackup.h"
 #include "modules/Projects/PackCreator.h"
+#include "modules/Tripo/TripoPack.h"
+#include "modules/Tripo/TripoTools.h"
 #include "modules/BlenderProcessing/SourceAssetNaming.h"
 #include "mz.h"
 #include "mz_os.h"
@@ -467,7 +469,7 @@ private slots:
         QVERIFY(dispatcher->checkCall("package.build_archives",{{"project_root",root}},Caller::Agent,approved).isEmpty());
         policy.allow(root);
         // Planned tools are listed but never executable.
-        const auto planned=dispatcher->invokeSync("generation.queue_concepts",{},Caller::Ui);
+        const auto planned=dispatcher->invokeSync("library.index_assets",{},Caller::Ui);
         QVERIFY(!planned.ok);
         QVERIFY(planned.error.contains("not available"));
         policy.revokeAll();
@@ -476,7 +478,7 @@ private slots:
     void registryAndMcp() {
         for(const auto* id:{"package.scan_project","package.build_archives","package.validate_archives"})
             QVERIFY(registry.descriptor(id)->available);
-        for(const auto* id:{"generation.queue_concepts","generation.collect_results","generation.provider_status"})
+        for(const auto* id:{"library.index_assets"})
             QVERIFY2(registry.contains(id) && !registry.descriptor(id)->available,id);
         RegistryMcpAdapter mcp(*dispatcher);
         const auto tools=mcp.listTools().value("tools").toArray();
@@ -782,6 +784,70 @@ private slots:
         QCOMPARE(file,QStringLiteral("Meteorite_Rocks_001_2x2/Fantasy_rocks_001_000.png"));
         QVERIFY(QFileInfo(pack+"/!SourceFiles/"+file).isFile());
         QVERIFY(QFileInfo(pack+"/08_Meteorite_Rocks_import_manifest.json").isFile());
+    }
+
+    // The Tripo preset of a pack: built from the asset folders, edited like the panel's slots,
+    // jobs taken over and downloads moved next to their asset.
+    void tripoPreset() {
+        namespace Tripo=MeshFlow::Tripo;
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/25_Meteorite_Rocks";
+        for(const QString asset:{"Meteorite_Rocks_001_2x2","Meteorite_Rocks_002_2x2"})
+            for(int i=0;i<5;++i)writeFile(QStringLiteral("%1/!SourceFiles/%2/rock_00%3.png").arg(pack,asset).arg(i),"png"+QByteArray::number(i));
+        QString error;
+        bool exists=true;
+        auto preset=Tripo::loadPreset(pack,&error,&exists);
+        QVERIFY2(!preset.isEmpty(),qPrintable(error));
+        QVERIFY(!exists);
+        QCOMPARE(preset.value("folder").toString(),QStringLiteral("25_Meteorite_Rocks"));
+        const auto first=[&preset]{return preset.value("assets").toArray().first().toObject();};
+        QCOMPARE(preset.value("assets").toArray().size(),2);
+        QCOMPARE(first().value("files").toObject().value("front").toString(),QStringLiteral("rock_001.png"));
+        QCOMPARE(first().value("files").toObject().value("back").toString(),QStringLiteral("rock_002.png"));
+        QCOMPARE(first().value("files").toObject().value("right").toString(),QStringLiteral("rock_004.png"));
+
+        const QString name="Meteorite_Rocks_001";
+        QVERIFY2(Tripo::editPreset(pack,preset,{{"assets",QJsonArray{name}},{"swap",QJsonArray{"left","right"}}},&error),qPrintable(error));
+        QCOMPARE(first().value("files").toObject().value("left").toString(),QStringLiteral("rock_004.png"));
+        QVERIFY(Tripo::editPreset(pack,preset,{{"assets",QJsonArray{name}},{"view","right"},{"enabled",false}},&error));
+        QCOMPARE(first().value("disabled").toArray(),QJsonArray{"right"});
+        // A file assigned to another slot trades places with it.
+        QVERIFY(Tripo::editPreset(pack,preset,{{"assets",QJsonArray{name}},{"view","front"},{"file","rock_002.png"}},&error));
+        QCOMPARE(first().value("files").toObject().value("back").toString(),QStringLiteral("rock_001.png"));
+        writeFile(temp.path()+"/outside.png","other");
+        QVERIFY(Tripo::editPreset(pack,preset,{{"assets",QJsonArray{name}},{"view","left"},{"import_file",temp.path()+"/outside.png"}},&error));
+        QVERIFY(QFileInfo(pack+"/!SourceFiles/Meteorite_Rocks_001_2x2/outside.png").isFile());
+        QVERIFY(!Tripo::editPreset(pack,preset,{{"view","left"},{"file",""}},&error));
+        QVERIFY(Tripo::savePreset(pack,preset,&error));
+        QVERIFY(Tripo::presetPath(pack).endsWith("/25_Meteorite_Rocks-tripo-preset.json"));
+        QCOMPARE(Tripo::loadPreset(pack,&error,&exists),preset);
+        QVERIFY(exists);
+
+        const QString id="418b7382-2cbc-42f5-8015-723b3e1c9ba2",folder="!SourceFiles/Meteorite_Rocks_001_2x2";
+        const auto queued=[&](const QJsonObject& job){return QJsonArray{QJsonObject{{"folder",folder},{"job",job}}};};
+        QCOMPARE(Tripo::mergeJobs(preset,queued({{"status","submitting"}})),1);
+        QCOMPARE(Tripo::mergeJobs(preset,queued({{"status","submitted"},{"modelId",id}})),1);
+        QCOMPARE(Tripo::mergeJobs(preset,queued({{"status","submitting"}})),0);
+        const QString download=temp.path()+"/Downloads/Meteorite_Rocks_001_2x2.glb";
+        writeFile(download,"glb");
+        QCOMPARE(Tripo::mergeJobs(preset,queued({{"status","exported"},{"modelId",id},{"file",download}})),1);
+        const auto imported=Tripo::importDownloads(pack,preset);
+        const QString model=pack+"/"+folder+"/Meteorite_Rocks_001.glb";
+        QCOMPARE(imported,QStringList{model});
+        QVERIFY(QFileInfo(model).isFile() && !QFileInfo::exists(download));
+        // The panel keeps reporting the download path: the imported file stays recorded.
+        QCOMPARE(Tripo::mergeJobs(preset,queued({{"status","exported"},{"modelId",id},{"file",download}})),0);
+        QCOMPARE(Tripo::importDownloads(pack,preset),QStringList());
+        const auto view=Tripo::describePreset(pack,preset,true).value("assets").toArray();
+        QCOMPARE(view.first().toObject().value("status").toString(),QStringLiteral("exported"));
+        QCOMPARE(view.first().toObject().value("model").toString(),model);
+        QCOMPARE(view.last().toObject().value("status").toString(),QStringLiteral("ready"));
+
+        ToolRegistry tools;
+        Tripo::registerTools(tools);
+        // Paid generation always needs the user's approval.
+        QVERIFY(tools.descriptor("tripo.queue_generate")->alwaysAsk && tools.descriptor("tripo.single_generate")->alwaysAsk);
+        QVERIFY(!tools.descriptor("tripo.queue_stop")->writesFiles && !tools.descriptor("tripo.queue_stop")->requiresConfirmation);
     }
 
     // The pack's maps as the Unreal importer finds them; ORM and emission are optional.

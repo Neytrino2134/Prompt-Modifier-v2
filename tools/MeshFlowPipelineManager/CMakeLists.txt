@@ -120,6 +120,10 @@ add_library(MeshFlowCore STATIC
     modules/Projects/PackCreator.cpp
     modules/Projects/ProductCatalog.h
     modules/Projects/ProductCatalog.cpp
+    modules/Tripo/TripoPack.h
+    modules/Tripo/TripoPack.cpp
+    modules/Tripo/TripoTools.h
+    modules/Tripo/TripoTools.cpp
     modules/EmergencyStop/EmergencyStop.h
     modules/EmergencyStop/EmergencyStop.cpp
     modules/Queue/TaskQueue.h

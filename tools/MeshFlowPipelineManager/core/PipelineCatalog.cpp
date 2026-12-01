@@ -19,9 +19,10 @@ const QList<ModuleInfo>& modules() {
         {"prompt_modifier","Prompt Modifier","","sparkle",ModuleStatus::NotConnected,
          "Prompt Modifier 2 — concept art and reference canvas. Source of concepts for the 3D pipeline.",
          {"Receive concept image paths and prompt metadata over the local MeshFlow channel","Open the matching PM2 project from MeshFlow","Report pipeline progress back to the PM2 canvas"},{}},
-        {"ai_3d_generation","AI 3D Generation","Pipeline","cube",ModuleStatus::NotConnected,
-         "Image-to-3D generation from approved concepts.",
-         {"Queue concepts for image-to-3D providers","Collect generated meshes into the project's FBX / GLB folders","Keep the source concept and settings with each result"},"generation"},
+        {"ai_3d_generation","AI 3D Generation","Pipeline","cube",ModuleStatus::Ready,
+         "Image-to-3D in Tripo Studio through the FAB Publisher Assistant extension: the pack's preset and views, single and queued "
+         "generation, models saved into their asset folders. Agents use the tripo.* tools.",
+         {},"ai_3d_generation"},
         {"blender","Blender Processing","Pipeline","stack",ModuleStatus::Ready,
          "AI Retopo Toolkit in Blender: import, Quad remesh, UV, LODs, rename, export and render of a whole pack (Phase 1 + Phase 2).",
          {},"blender"},

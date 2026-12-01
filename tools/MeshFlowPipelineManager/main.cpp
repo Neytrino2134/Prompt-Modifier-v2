@@ -7,6 +7,7 @@
 #include "modules/Cleanup/CleanupTools.h"
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/Marketplace/FabPublisher.h"
+#include "modules/Tripo/TripoTools.h"
 #include "modules/UnrealIntegration/UnrealPipeline.h"
 #include "modules/PackageBuilder/PackageBuilderTools.h"
 #include "modules/Projects/ProjectStore.h"
@@ -105,9 +106,9 @@ int main(int argc,char** argv) {
         MeshFlow::Unreal::registerTools(registry);
         MeshFlow::Projects::registerTools(registry);
         MeshFlow::Projects::registerProductTools(registry);
-    MeshFlow::Projects::registerPackTools(registry);
         MeshFlow::Projects::registerPackTools(registry);
         MeshFlow::Cleanup::registerTools(registry);
+        MeshFlow::Tripo::registerTools(registry);
         MeshFlow::Market::setBridgeLauncher([](const MeshFlow::Market::BridgeConfig& c,QString* e){return MeshFlow::Market::startBridgeProcess(c,true,e);});
         MeshFlow::PathPolicy policy;
         MeshFlow::ToolDispatcher dispatcher(registry,policy);
@@ -148,6 +149,7 @@ int main(int argc,char** argv) {
     MeshFlow::Projects::registerProductTools(registry);
     MeshFlow::Projects::registerPackTools(registry);
     MeshFlow::Cleanup::registerTools(registry);
+    MeshFlow::Tripo::registerTools(registry);
     MeshFlow::registerPlannedTools(registry);
     MeshFlow::PathPolicy policy;
     MeshFlow::ToolDispatcher dispatcher(registry,policy);
