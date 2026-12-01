@@ -138,7 +138,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                 p.drawRoundedRect(slotRect, 4.0, 4.0);
 
                 if (hasImg) {
-                    QImage simg = Services::PreviewImageCache::instance().getAsync(QString::fromStdString(sPath),256);
+                    QImage simg = Services::PreviewImageCache::instance().getAsync(QString::fromStdString(sPath), 256, node.getId());
                     if (!simg.isNull()) {
                         p.save();
                         QPainterPath sc;

@@ -1,4 +1,5 @@
 ﻿#include "GraphExecutionEngine.h"
+#include "DataReaderPayload.h"
 #include "canvas/ImageInputOutputSelection.h"
 #include "ModelCatalog.h"
 #include "GeminiClient.h"
@@ -99,13 +100,30 @@ void GraphExecutionEngine::executeImageEditor(NodeExecutionContext &context) {
     auto &scene = context.scene;
     auto &title = context.title;
 
+    const auto publishOutputs = [this, nodeId](const Canvas::NodeEntity& editor) {
+        auto image = DataReaderPayload::editorOutput(editor, "out_image");
+        auto sequence = editor.isSequenceMode() ? image : DataReaderPayload::editorOutput(editor, "out_sequence");
+        m_nodeOutputs[nodeId] = image;
+        m_portOutputs[{nodeId, "out_image"}] = std::move(image);
+        m_portOutputs[{nodeId, "out_sequence"}] = std::move(sequence);
+        m_portOutputs[{nodeId, "out_history"}] = DataReaderPayload::editorOutput(editor, "out_history");
+    };
     if (config->isBatchApiMode()) {
-        m_isRunning = false;
-        m_completion = {};
-        if (onComplete)
-            onComplete(
-                false,
-                "Run deferred editor generation from the node; graph Batch dependencies require migration.");
+        const auto output = DataReaderPayload::editorOutput(*config, "out_image");
+        if (config->isGenerating() || output.imagePaths().isEmpty()) {
+            const auto error = config->isGenerating()
+                ? QString("Batch images are still processing in %1.").arg(title)
+                : QString("Generate Batch images from %1 first.").arg(title);
+            m_isRunning = false;
+            m_completion = {};
+            emit stepCompleted(title, false);
+            emit pipelineFinished(false, error);
+            if (onComplete) onComplete(false, error);
+            return;
+        }
+        publishOutputs(*config);
+        emit stepCompleted(title, true);
+        processNextNode(scene, index + 1, onComplete);
         return;
     }
     const auto plan = ImageEditorPlan::build(*config, std::move(editorInputs), m_documentId);
@@ -156,7 +174,7 @@ void GraphExecutionEngine::executeImageEditor(NodeExecutionContext &context) {
             }
         },
         [this, &scene, index, nodeId, title, onComplete, weak = std::weak_ptr<Canvas::NodeEntity>(node), run,
-         lifetime, error, generationToken](const FrameRunSummary &summary) {
+         lifetime, error, generationToken, publishOutputs](const FrameRunSummary &summary) {
             if (run != m_runVersion)
                 return;
             auto n = weak.lock();
@@ -182,16 +200,7 @@ void GraphExecutionEngine::executeImageEditor(NodeExecutionContext &context) {
                     onComplete(false, *error);
                 return;
             }
-            QStringList paths;
-            for (const auto &output : n->getEditorOutputImages())
-                paths << QString::fromStdString(output);
-            m_nodeOutputs[nodeId] = PortValue::images(paths);
-            {
-                QStringList history;
-                for (const auto &item : n->getEditorHistory())
-                    history << QString::fromStdString(item);
-                m_portOutputs[{nodeId, "out_history"}] = PortValue::images(history);
-            }
+            publishOutputs(*n);
             emit stepCompleted(title, true);
             processNextNode(scene, index + 1, onComplete);
         });

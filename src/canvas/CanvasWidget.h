@@ -702,11 +702,11 @@ class CanvasWidget : public QWidget {
     std::unique_ptr<Commands::ICommand> takeGroupGestureCommand(bool moved);
     void resetGroupGesture();
     void addGroupVisuals(Rendering::HostedNodeFrame &frame);
-    // Hover action bar of plain image entities (CanvasImageEntityBar.cpp): close, embed, copy, download, 100 %.
+    // Hover action bar of plain image entities (CanvasImageEntityBar.cpp): close, embed in Viewer or Input, copy, download, 100 %.
     struct ImageBar {
         Canvas::EntityId id{0};
         Canvas::Rect pill;
-        Canvas::Rect buttons[5];
+        Canvas::Rect buttons[6];
     };
     // Font controls at the bottom right of a text frame: A-, A+, bold, italic, left, centre, right, colour.
     struct TextStyleBar {
@@ -716,7 +716,7 @@ class CanvasWidget : public QWidget {
     std::optional<TextStyleBar> textStyleBar() const;
     std::shared_ptr<Canvas::ImageEntity> hoveredImageEntity() const;
     std::optional<ImageBar> imageEntityBar() const;
-    int imageBarHit(QPointF pos) const; // -1 none, 0..4 button, 5 background
+    int imageBarHit(QPointF pos) const; // -1 none, 0..5 button, 6 background
     bool imageBarPointerHover(QMouseEvent *event, const Canvas::Point2D &worldPos);
     bool imageBarPress(QMouseEvent *event);
     void addImageBarVisuals(Rendering::HostedNodeFrame &frame);

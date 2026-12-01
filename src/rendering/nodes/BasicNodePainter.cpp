@@ -113,7 +113,7 @@ void paintNote(const NodePaintContext& context) {
             p.fillRect(l.order(i).adjusted(2,2,-2,-2),UI::Theme::button(hovered==1000+i*10+3?QColor(29,77,101):QColor(24,36,52)));
             p.setFont(makeNodeFont(8));p.setPen(UI::Theme::color(193,219,238));p.drawText(l.order(i),Qt::AlignCenter,QString::number(i+1));
             const auto path=QString::fromStdString(item.image);
-            const auto image=Services::PreviewImageCache::instance().getAsync(path,256);
+            const auto image=Services::PreviewImageCache::instance().getAsync(path, 256, node.getId());
             auto ir=l.image(i);
             if(!image.isNull()){const auto sz=QSizeF(image.size()).scaled(ir.size(),Qt::KeepAspectRatio);p.drawImage(QRectF(ir.center()-QPointF(sz.width()/2,sz.height()/2),sz),image);}
             else {icon(ir,UI::IconType::Image,UI::Theme::color(78,112,139));}

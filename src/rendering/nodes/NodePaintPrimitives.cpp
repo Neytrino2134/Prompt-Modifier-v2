@@ -139,7 +139,7 @@ void filledHeaderIcon(QPainter& p,int id,const QColor& color) {
     case 2: silhouette.addEllipse(QPointF(-2.8,2.8),2,2);silhouette.addEllipse(QPointF(2.8,2.8),2,2);cutouts.addEllipse(QPointF(-2.8,2.8),0.85,0.85);cutouts.addEllipse(QPointF(2.8,2.8),0.85,0.85);line(-1.6,1.6,3.8,-4);line(1.6,1.6,-3.8,-4);break;
     case 3: box(silhouette,-3.8,-3.8,7.6,7.6);break;
     case 4: box(silhouette,-4,-4,8,8);cutouts.moveTo(-0.65,-2.4);cutouts.lineTo(0.65,-2.4);cutouts.lineTo(0.65,-0.65);cutouts.lineTo(2.4,-0.65);cutouts.lineTo(2.4,0.65);cutouts.lineTo(0.65,0.65);cutouts.lineTo(0.65,2.4);cutouts.lineTo(-0.65,2.4);cutouts.lineTo(-0.65,0.65);cutouts.lineTo(-2.4,0.65);cutouts.lineTo(-2.4,-0.65);cutouts.lineTo(-0.65,-0.65);cutouts.closeSubpath();break;
-    case 5: box(silhouette,-4.4,-2.4,6.2,6.8);box(cutouts,-3.2,-1.2,3.8,4.4);box(silhouette,-1.5,-4.3,6,6.7);break;
+    case kHeaderCopyIcon: box(silhouette,-4.4,-2.4,6.2,6.8);box(cutouts,-3.2,-1.2,3.8,4.4);box(silhouette,-1.5,-4.3,6,6.7);break;
     case 6: box(silhouette,-3.8,-2.7,7.6,7.2);box(silhouette,-1.8,-4.3,3.6,2.5);box(cutouts,-0.9,-3.6,1.8,0.8,0.3);break;
     case 7: box(silhouette,-3,-2.3,6,6.6);box(cutouts,-1.65,-0.8,0.8,3.6,0.3);box(cutouts,0.85,-0.8,0.8,3.6,0.3);box(silhouette,-4.3,-3.3,8.6,1.2,0.4);box(silhouette,-1.6,-4.5,3.2,1.2,0.4);break;
     case 8: silhouette.moveTo(-4.4,4.4);silhouette.lineTo(-3.4,1.1);silhouette.lineTo(2.3,-4.4);silhouette.lineTo(4.4,-2.3);silhouette.lineTo(-1.1,3.4);silhouette.closeSubpath();cutouts.moveTo(1.3,-3.4);cutouts.lineTo(3.4,-1.3);cutouts.lineTo(2.8,-0.7);cutouts.lineTo(0.7,-2.8);cutouts.closeSubpath();break;
@@ -164,7 +164,7 @@ void filledHeaderIcon(QPainter& p,int id,const QColor& color) {
 }
 void drawHeaderIcon(QPainter& p,float cx,float cy,int iconIdx,const QColor& color) {
     p.save();p.translate(cx,cy);p.setRenderHint(QPainter::Antialiasing,true);
-    const auto ink=UI::Theme::icon(color,iconIdx==5 || iconIdx==6 || iconIdx==4);
+    const auto ink=UI::Theme::icon(color,iconIdx==kHeaderCopyIcon || iconIdx==6 || iconIdx==4);
     if(NodeAppearance::filledIcons && iconIdx!=14) {filledHeaderIcon(p,iconIdx,ink);p.restore();return;}
     p.setPen(QPen(ink,1.1,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
     auto line=[&](double x,double y,double xx,double yy){p.drawLine(QPointF(x,y),QPointF(xx,yy));};
@@ -181,7 +181,7 @@ void drawHeaderIcon(QPainter& p,float cx,float cy,int iconIdx,const QColor& colo
     case 2: p.drawEllipse(QPointF(-2.8,2.8),1.6,1.6);p.drawEllipse(QPointF(2.8,2.8),1.6,1.6);line(-1.6,1.6,3.8,-4);line(1.6,1.6,-3.8,-4);break;
     case 3: p.drawRoundedRect(QRectF(-3.6,-3.6,7.2,7.2),0.8,0.8);break;
     case 4: p.drawRoundedRect(QRectF(-3.7,-3.7,7.4,7.4),0.8,0.8);line(-2,0,2,0);line(0,-2,0,2);break;
-    case 5: {
+    case kHeaderCopyIcon: {
         QPainterPath back;back.moveTo(-2,-2);back.lineTo(-3.3,-2);back.quadTo(-4,-2,-4,-1.3);back.lineTo(-4,3.3);back.quadTo(-4,4,-3.3,4);back.lineTo(1.3,4);back.quadTo(2,4,2,3.3);back.lineTo(2,2);p.drawPath(back);
         p.drawRoundedRect(QRectF(-1.4,-4,5.4,6),0.7,0.7);break;
     }
@@ -206,6 +206,19 @@ void drawHeaderIcon(QPainter& p,float cx,float cy,int iconIdx,const QColor& colo
     p.restore();
 }
 
+void drawImageActionPill(QPainter& p, const QRectF& rect) {
+    p.setPen(QPen(UI::Theme::color(51, 65, 85, 200), 1.0));
+    p.setBrush(UI::Theme::color(15, 23, 42, 235));
+    p.drawRoundedRect(rect, 6.0, 6.0);
+}
+
+void drawEmbedInImageInputIcon(QPainter& p, const QPointF& center) {
+    p.drawLine(center + QPointF(0, -4.5), center + QPointF(0, 1.5));
+    p.drawLine(center + QPointF(-2.5, -1), center + QPointF(0, 1.5));
+    p.drawLine(center + QPointF(2.5, -1), center + QPointF(0, 1.5));
+    p.drawRoundedRect(QRectF(center + QPointF(-4.5, 2.5), QSizeF(9, 2.5)), 1, 1);
+}
+
 void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn, bool withDetach) {
     const int pillButtons = withDetach ? 5 : 3; // viewer: save, copy, detach, open in Image Input, clear
     float pillW = 76.0f + (pillButtons - 3) * 23.0f;
@@ -217,10 +230,7 @@ void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn,
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    // Dark slate background with subtle border matching the UI screenshot
-    p.setPen(QPen(UI::Theme::color(51, 65, 85, 200), 1.0));
-    p.setBrush(UI::Theme::color(15, 23, 42, 235));
-    p.drawRoundedRect(pillRect, 6.0, 6.0);
+    drawImageActionPill(p, pillRect);
 
     // 3 Buttons inside the pill:
     // Btn 0: Download (x: pillX + 4)
@@ -261,9 +271,7 @@ void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn,
             p.drawLine(QPointF(cx - 4.0, cy + 4.5), QPointF(cx + 4.0, cy + 4.5));
             p.drawLine(QPointF(cx + 4.0, cy + 4.5), QPointF(cx + 4.0, cy + 2.0));
         } else if (i == 1) {
-            // Copy: two overlapping rounded rectangles
-            p.drawRoundedRect(QRectF(cx - 3.8, cy - 2.0, 5.2, 5.6), 1.0, 1.0);
-            p.drawRoundedRect(QRectF(cx - 1.4, cy - 4.0, 5.2, 5.6), 1.0, 1.0);
+            drawHeaderIcon(p, cx, cy, kHeaderCopyIcon, iconCol);
         } else if (detachSlot) {
             // Detach to canvas: square with an arrow leaving its corner
             p.drawLine(QPointF(cx - 4.0, cy - 1.0), QPointF(cx - 4.0, cy + 4.0));
@@ -272,11 +280,7 @@ void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn,
             p.drawLine(QPointF(cx + 0.5, cy - 4.0), QPointF(cx + 4.0, cy - 4.0));
             p.drawLine(QPointF(cx + 4.0, cy - 4.0), QPointF(cx + 4.0, cy - 0.5));
         } else if (inputSlot) {
-            // Open in Image Input: a tray receiving a down arrow
-            p.drawLine(QPointF(cx, cy - 4.5), QPointF(cx, cy + 1.5));
-            p.drawLine(QPointF(cx - 2.5, cy - 1.0), QPointF(cx, cy + 1.5));
-            p.drawLine(QPointF(cx + 2.5, cy - 1.0), QPointF(cx, cy + 1.5));
-            p.drawRoundedRect(QRectF(cx - 4.5, cy + 2.5, 9.0, 2.5), 1.0, 1.0);
+            drawEmbedInImageInputIcon(p, btnRect.center());
         } else if (clearSlot) {
             // Close / Clear: cross ✕
             p.drawLine(QPointF(cx - 2.8, cy - 2.8), QPointF(cx + 2.8, cy + 2.8));

@@ -21,6 +21,7 @@ set(QT_ADDITIONAL_PACKAGES_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/.deps/qt-mul
 find_package(Qt6Multimedia REQUIRED PATHS "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/lib/cmake/Qt6Multimedia")
 find_package(Qt6MultimediaWidgets REQUIRED PATHS "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/lib/cmake/Qt6MultimediaWidgets")
 include(cmake/NativeSourceGroups.cmake)
+include(cmake/GlbViewer.cmake)
 
 add_library(ShortcutSystem STATIC src/app/ShortcutRegistry.cpp src/app/ShortcutRegistry.h ${VECTOR_ICON_SOURCES})
 target_sources(ShortcutSystem PRIVATE src/app/Localization.cpp src/app/Localization.h)
@@ -56,8 +57,15 @@ target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasPanelCropProfile.cpp)
 target_sources(${PROJECT_NAME} PRIVATE src/app/ExternalImageBridge.cpp src/app/ExternalImageBridge.h src/imageviewer/ViewerBridgeProtocol.h
     src/screenshot/ScreenshotSettings.h src/screenshot/ScreenshotSettingsPanel.h src/screenshot/ScreenshotSettingsPanel.cpp
     src/clipboardhub/PasteAsFileMenu.h src/clipboardhub/PasteAsFileMenu.cpp)
+target_sources(${PROJECT_NAME} PRIVATE src/app/DownloadSorterPage.cpp
+    src/clipboardhub/DownloadSorter.h src/clipboardhub/DownloadSorter.cpp
+    src/clipboardhub/ExplorerMoveHotkey.cpp)
+if(WIN32)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ole32 oleaut32 uuid)
+endif()
+target_link_libraries(${PROJECT_NAME} PRIVATE ClipboardDownloadSortStore)
 target_sources(${PROJECT_NAME} PRIVATE src/app/MeshFlowLauncher.cpp src/app/MeshFlowLauncher.h src/meshflow/MeshFlowIpc.h src/services/BatchMode.h)
-target_link_libraries(${PROJECT_NAME} PRIVATE PixFlowEditor)
+target_link_libraries(${PROJECT_NAME} PRIVATE PixFlowEditor GlbViewer)
 add_executable(VectorClipboardTests tests/VectorClipboardTests.cpp src/services/VectorClipboard.cpp)
 target_include_directories(VectorClipboardTests PRIVATE src)
 target_link_libraries(VectorClipboardTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg)

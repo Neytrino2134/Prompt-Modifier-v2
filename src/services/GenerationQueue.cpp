@@ -65,6 +65,23 @@ QString GenerationQueue::enqueue(GenerationTask t, Work work, Done consumer,bool
     Notifications::post("Отправлено на генерацию: " + m_tasks.last().node, "info");
     persist(); emit changed(); pump(); return id;
 }
+void GenerationQueue::recordCompleted(QVector<GenerationTask> tasks) {
+    if (tasks.isEmpty()) return;
+    const auto now = QDateTime::currentDateTimeUtc();
+    for (auto& task : tasks) {
+        task.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        task.state = TaskState::Completed;
+        task.created = task.started = task.finished = now;
+        if (!task.output.isEmpty()) {
+            if (task.outputs.isEmpty()) task.outputs << task.output;
+            m_history.push_back(task);
+        }
+        m_tasks.push_back(std::move(task));
+    }
+    if (m_history.size() > 2000) m_history.remove(0, m_history.size() - 2000);
+    persist();
+    emit changed();
+}
 void GenerationQueue::setConcurrency(int n) { m_limit=std::clamp(n,1,8); persist(); emit changed(); pump(); }
 void GenerationQueue::setResourceConcurrency(const QString& group,int limit) {
     if(group.isEmpty())return;

@@ -2,7 +2,7 @@
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
-#include "services/GlbModelLoader.h"
+#include "modelviewer/GlbPreviewSession.h"
 #include <QPainterPath>
 #include <QFile>
 #include <QFileInfo>
@@ -106,7 +106,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
     p.setBrush(QColor(QString::fromStdString(bgHex)));
     p.drawRoundedRect(vpRect, 6.0, 6.0);
 
-    // Render 3D Model with GlbModelLoader!
+    // The viewer keeps the last frame while the next camera state renders.
     Services::GlbRenderOptions opt;
     opt.width = static_cast<int>(contentW);
     opt.height = static_cast<int>(vpH);
@@ -118,15 +118,20 @@ void paintThreeDViewer(const NodePaintContext &context) {
     opt.exposure = exposure;
     opt.meshColor = UI::Theme::color(0, 210, 255);
 
-    auto mesh = Services::GlbModelLoader::instance().loadModel(QString::fromStdString(modelUrl));
-    if (mesh && !mesh->vertices.empty()) {
-        QImage renderImg = Services::GlbModelLoader::renderMesh(*mesh, opt);
+    auto& previews = ModelViewer::CanvasPreviews::instance();
+    auto& viewport = previews.session(node.getId());
+    viewport.setSource(QString::fromStdString(modelUrl));
+    opt.yaw += previews.turntableYaw(node.getId(), autoRotate && !viewport.frame().isNull());
+    if (vpH > 0 && contentW > 0) viewport.request(opt);
+    if (!viewport.frame().isNull()) {
+        const auto& renderImg = viewport.frame();
         if (!renderImg.isNull()) {
             p.save();
             QPainterPath clip;
             clip.addRoundedRect(vpRect.adjusted(1, 1, -1, -1), 5.0, 5.0);
             p.setClipPath(clip);
-            p.drawImage(vpRect, renderImg);
+            const QSizeF fitted = QSizeF(renderImg.size()).scaled(vpRect.size(), Qt::KeepAspectRatio);
+            p.drawImage(QRectF(vpRect.center()-QPointF(fitted.width()/2,fitted.height()/2),fitted),renderImg);
 
             // Overlay camera interaction hint
             p.setFont(makeNodeFont(6.5f));
@@ -137,8 +142,8 @@ void paintThreeDViewer(const NodePaintContext &context) {
     } else {
         p.setFont(makeNodeFont(8.0f));
         p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(vpRect, Qt::AlignCenter, UI::I18n::text("📦 3D GLB Viewport\nDrop .GLB file or connect from 3D Generator\nClick [📂 Open GLB] or "
-                   "[📦 Samples]"));
+        p.drawText(vpRect, Qt::AlignCenter, !viewport.error().isEmpty() ? viewport.error() : modelUrl.empty()
+            ? UI::I18n::text("Drop a GLB file or connect a 3D Generator") : UI::I18n::text("Loading GLB…"));
     }
 
     // 3. Bottom Bar: Color Swatches & Wireframe Toggle & Inspector

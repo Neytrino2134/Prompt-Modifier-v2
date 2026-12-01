@@ -86,23 +86,27 @@ namespace App {
 
 void MainWindow::applyImageResult(const QString &document, quint64 id, int frame, const QString &path,
                                   const QString &token) {
-    if (frame < 0 || frame > 1024 || path.isEmpty())
-        return;
-    if (!m_tabStates.contains(document))
-        return;
+    applyImageResults(document, id, token, {{frame, path}});
+}
+
+void MainWindow::applyImageResults(const QString& document, quint64 id, const QString& token,
+                                   const QList<QPair<int, QString>>& frames) {
+    if (frames.isEmpty() || !m_tabStates.contains(document)) return;
+    const auto valid = [](int frame, const QString& path) { return frame >= 0 && frame <= 1024 && !path.isEmpty(); };
     if (document == m_activeTabId) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_canvasWidget->getScene().getEntity(id));
-        if (!node || node->getProperty("generation_token", "") != token.toStdString())
-            return;
+        if (!node || node->getProperty("generation_token", "") != token.toStdString()) return;
         auto outputs = node->getEditorOutputImages();
-        if (frame >= int(outputs.size()))
-            outputs.resize(frame + 1);
-        outputs[frame] = path.toStdString();
-        node->setEditorOutputImages(outputs);
-        node->setOutputImagePath(path.toStdString());
-        if (node->getKind() == Canvas::NodeKind::ImageOutput)
-            node->setImagePathA(path.toStdString());
-        node->markDirty();
+        std::string last;
+        for (const auto& [frame, path] : frames) {
+            if (!valid(frame, path)) continue;
+            if (frame >= int(outputs.size())) outputs.resize(frame + 1);
+            last = outputs[frame] = path.toStdString();
+        }
+        if (last.empty()) return;
+        if (outputs != node->getEditorOutputImages()) node->setEditorOutputImages(outputs);
+        node->setOutputImagePath(last);
+        if (node->getKind() == Canvas::NodeKind::ImageOutput) node->setImagePathA(last);
         m_canvasWidget->update();
         requestRealtimeSave();
         return;
@@ -112,19 +116,29 @@ void MainWindow::applyImageResult(const QString &document, quint64 id, int frame
     auto entities = root["entities"].toArray();
     for (int i = 0; i < entities.size(); ++i) {
         auto entity = entities[i].toObject();
-        if (quint64(entity["id"].toInteger()) != id)
-            continue;
+        if (quint64(entity["id"].toInteger()) != id) continue;
         auto props = entity["properties"].toObject();
-        if (props["generation_token"].toString() != token)
-            return;
+        if (props["generation_token"].toString() != token) return;
         auto outputs = entity["editorOutputImages"].toArray();
-        while (outputs.size() <= frame)
-            outputs.append("");
-        outputs[frame] = path;
+        const bool editor = entity["kind"].toInt() == int(Canvas::NodeKind::ImageEditor);
+        auto history = props["editor_history"].toString().split('\n', Qt::SkipEmptyParts);
+        const auto removed = props["editor_history_removed"].toString().split('\n', Qt::SkipEmptyParts);
+        QString last;
+        for (const auto& [frame, path] : frames) {
+            if (!valid(frame, path)) continue;
+            while (outputs.size() <= frame) outputs.append("");
+            outputs[frame] = last = path;
+            if (editor && !history.contains(path) && !removed.contains(path)) history.append(path);
+        }
+        if (last.isEmpty()) return;
+        if (editor && !history.isEmpty()) {
+            props["editor_history"] = history.join('\n') + '\n';
+            entity["properties"] = props;
+        }
         entity["editorOutputImages"] = outputs;
-        entity["outputImagePath"] = path;
-        if (entity["kind"].toInt() == int(Canvas::NodeKind::ImageOutput))
-            entity["imagePathA"] = path;
+        entity["outputImagePath"] = last;
+        if (entity["kind"].toInt() == int(Canvas::NodeKind::ImageOutput)) entity["imagePathA"] = last;
+        if (entity == entities[i].toObject()) return;
         entities[i] = entity;
         root["entities"] = entities;
         state.data = QJsonDocument(root).toJson(QJsonDocument::Compact);
@@ -135,54 +149,64 @@ void MainWindow::applyImageResult(const QString &document, quint64 id, int frame
 }
 
 void MainWindow::restoreBatchResults() {
-    for (const auto &job : Services::BatchImageService::instance().jobs())
-        for (const auto &item : job.items)
-            if (!item.output.isEmpty())
-                applyImageResult(job.document, job.nodeId, item.frame, item.output, job.originToken);
+    for (const auto& job : Services::BatchImageService::instance().jobs()) {
+        QList<QPair<int, QString>> frames;
+        for (const auto& item : job.items)
+            if (!item.output.isEmpty()) frames.append({item.frame, item.output});
+        applyImageResults(job.document, job.nodeId, job.originToken, frames);
+    }
 }
 
 void MainWindow::restoreActiveGenerationState() {
+    QHash<QString, QList<const Services::GenerationTask*>> tasksByOwner;
+    for (const auto& task : Services::GenerationQueue::instance().tasks())
+        if (!task.owner.isEmpty()) tasksByOwner[task.owner].append(&task);
+    QHash<quint64, QList<const Services::BatchImageJob*>> batchesByNode;
+    for (const auto& job : Services::BatchImageService::instance().jobs())
+        if (job.document == m_activeTabId) batchesByNode[job.nodeId].append(&job);
     for (const auto &[id, entity] : m_canvasWidget->getScene().getAllEntities()) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
         if (!node)
             continue;
         const auto owner = m_activeTabId + ":" + QString::number(id);
         QStringList tasks;
-        for (const auto &task : Services::GenerationQueue::instance().tasks())
-            if (task.owner == owner) {
-                if (!Services::GenerationQueue::terminal(task.state))
-                    tasks << task.id;
-                if (node->getKind() == Canvas::NodeKind::ImageEditor &&
-                    task.generationToken ==
-                        QString::fromStdString(node->getProperty("generation_token", "")) &&
-                    task.frame >= 0 && task.frame < 64) {
-                    const auto state = task.state == Services::TaskState::Completed
-                                           ? QString("done")
-                                           : Services::GenerationQueue::stateName(task.state).toLower();
-                    node->setProperty("frame_status_" + std::to_string(task.frame), state.toStdString());
-                    node->setProperty("frame_error_" + std::to_string(task.frame), task.error.toStdString());
-                }
+        for (const auto* entry : tasksByOwner.value(owner)) {
+            const auto& task = *entry;
+            if (!Services::GenerationQueue::terminal(task.state))
+                tasks << task.id;
+            if (node->getKind() == Canvas::NodeKind::ImageEditor &&
+                task.generationToken ==
+                    QString::fromStdString(node->getProperty("generation_token", "")) &&
+                task.frame >= 0 && task.frame < 64) {
+                const auto state = task.state == Services::TaskState::Completed
+                                       ? QString("done")
+                                       : Services::GenerationQueue::stateName(task.state).toLower();
+                node->setProperty("frame_status_" + std::to_string(task.frame), state.toStdString());
+                node->setProperty("frame_error_" + std::to_string(task.frame), task.error.toStdString());
             }
+        }
         QString batch;
-        for (const auto &job : Services::BatchImageService::instance().jobs())
-            if (job.document == m_activeTabId && job.nodeId == id) {
-                if (!Services::BatchImageService::terminal(job.state))
-                    batch = job.id;
-                if (job.originToken == QString::fromStdString(node->getProperty("generation_token", "")))
-                    for (const auto &item : job.items) {
-                        const bool terminal = Services::BatchImageService::terminal(job.state);
-                        const std::string state =
-                            !item.output.isEmpty()
-                                ? "done"
-                                : (!terminal ? "queued"
-                                             : (job.state.contains("CANCEL") ? "cancelled" : "failed"));
-                        node->setProperty("frame_status_" + std::to_string(item.frame), state);
-                        node->setProperty("frame_error_" + std::to_string(item.frame),
-                                          item.error.toStdString());
-                    }
-            }
-        node->setProperty("active_task_ids", tasks.join(';').toStdString());
-        node->setProperty("active_batch_id", batch.toStdString());
+        for (const auto* entry : batchesByNode.value(id)) {
+            const auto& job = *entry;
+            if (!Services::BatchImageService::terminal(job.state))
+                batch = job.id;
+            if (job.originToken == QString::fromStdString(node->getProperty("generation_token", "")))
+                for (const auto &item : job.items) {
+                    const bool terminal = Services::BatchImageService::terminal(job.state);
+                    const std::string state =
+                        !item.output.isEmpty()
+                            ? "done"
+                            : (!terminal ? "queued"
+                                         : (job.state.contains("CANCEL") ? "cancelled" : "failed"));
+                    node->setProperty("frame_status_" + std::to_string(item.frame), state);
+                    node->setProperty("frame_error_" + std::to_string(item.frame),
+                                      item.error.toStdString());
+                }
+        }
+        if (!tasks.isEmpty() || !node->getProperty("active_task_ids").empty())
+            node->setProperty("active_task_ids", tasks.join(';').toStdString());
+        if (!batch.isEmpty() || !node->getProperty("active_batch_id").empty())
+            node->setProperty("active_batch_id", batch.toStdString());
         node->setGenerating(!tasks.isEmpty() || !batch.isEmpty());
     }
 }

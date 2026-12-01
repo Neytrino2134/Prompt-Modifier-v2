@@ -245,7 +245,10 @@ void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity> &node, 
         } else {
         const Canvas::ImageEditorLayout layout(*node);
         for(int slot=0;slot<layout.galleryColumns(true)*layout.galleryRows(true);++slot) {
-            if(Canvas::EditorCanvasPaging::index(*node,true,slot)>=Canvas::EditorCanvasPaging::outputCount(*node))break;
+            const int frame = Canvas::EditorCanvasPaging::index(*node, true, slot);
+            if (frame >= Canvas::EditorCanvasPaging::outputCount(*node)) break;
+            const auto state = node->getProperty("frame_status_" + std::to_string(frame), "");
+            if (state == "done" || state == "failed" || state == "cancelled") continue;
             const auto card=layout.outputCard(slot);
             const float radius=float(std::min(18.,std::min(card.width(),card.height())*.15));
             const float size=radius*2*80/72;

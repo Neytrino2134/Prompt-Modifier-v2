@@ -89,6 +89,29 @@ inline std::vector<std::shared_ptr<Canvas::ConnectionEntity>> inputs(const Canva
               [](const auto &a, const auto &b) { return a->getId() < b->getId(); });
     return links;
 }
+inline PortValue editorOutput(const Canvas::NodeEntity& node, const std::string& port) {
+    QStringList paths;
+    if (port == "out_history") {
+        for (const auto& path : node.getEditorHistory()) {
+            const auto file = QString::fromStdString(path);
+            if (QFileInfo(file).isFile()) paths << file;
+        }
+        return PortValue::images(paths);
+    }
+
+    const auto& outputs = node.getEditorOutputImages();
+    // A wire from the single-image port may remain connected after switching to sequence mode.
+    if (port == "out_image" && !node.isSequenceMode()) {
+        const auto& path = !outputs.empty() && !outputs.front().empty() ? outputs.front() : node.getOutputImagePath();
+        if (!path.empty()) paths << QString::fromStdString(path);
+    } else {
+        for (const auto& path : outputs)
+            if (!path.empty()) paths << QString::fromStdString(path);
+        if (outputs.empty() && !node.getOutputImagePath().empty())
+            paths << QString::fromStdString(node.getOutputImagePath());
+    }
+    return PortValue::images(paths);
+}
 // Passive projection reads existing outputs only. It never runs AI/providers or materializes crops.
 inline PortValue snapshot(const Canvas::CanvasScene &scene, Canvas::EntityId id, const std::string &port,
                           std::set<Canvas::EntityId> visited = {}) {
@@ -126,16 +149,9 @@ inline PortValue snapshot(const Canvas::CanvasScene &scene, Canvas::EntityId id,
         return PortValue(QString::fromStdString(node->getProperty("prompt","")));
     }
     const auto *socket = node->findPort(port);
-    if(node->getKind()==Canvas::NodeKind::ImageEditor&&port=="out_history"){
-        QStringList paths;
-        for(const auto& path:node->getEditorHistory())if(QFileInfo(QString::fromStdString(path)).isFile())paths<<QString::fromStdString(path);
-        return PortValue::images(paths);
-    }
-    if(node->getKind()==Canvas::NodeKind::ImageEditor&&port=="out_image"&&!node->isSequenceMode()){
-        const auto& outputs=node->getEditorOutputImages();
-        const auto path=!outputs.empty()&&!outputs.front().empty()?outputs.front():node->getOutputImagePath();
-        return PortValue::images(path.empty()?QStringList{}:QStringList{QString::fromStdString(path)});
-    }
+    if (node->getKind() == Canvas::NodeKind::ImageEditor &&
+        (port == "out_image" || port == "out_sequence" || port == "out_history"))
+        return editorOutput(*node, port);
     if (port == "out_image" && node->findPort("out_images")) {
         const auto &path =
             node->getOutputImagePath().empty() ? node->getImagePathA() : node->getOutputImagePath();

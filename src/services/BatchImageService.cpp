@@ -53,6 +53,7 @@ BatchImageService::BatchImageService() : BatchImageService(defaults()) {
 
 BatchImageService::BatchImageService(BatchServiceOptions options, QObject *parent)
     : QObject(parent), m_options(std::move(options)), m_path(m_options.storagePath) {
+    m_resultPool.setMaxThreadCount(1);
     load();
     connect(&m_timer, &QTimer::timeout, this, &BatchImageService::refresh);
     m_timer.setObjectName("Batch.remotePolling");
@@ -70,6 +71,8 @@ void BatchImageService::updatePollingTimer() {
 
 BatchImageService::~BatchImageService() {
     m_timer.stop();
+    m_resultPool.clear();
+    m_resultPool.waitForDone();
     for (const auto &reply : m_replies)
         if (reply) {
             reply->disconnect(this);

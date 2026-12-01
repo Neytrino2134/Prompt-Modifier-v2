@@ -13,6 +13,8 @@
 #include <QPixmap>
 #include <QImage>
 
+namespace ModelViewer { class GlbViewport; }
+
 namespace UI {
 
 class ThreeDViewerModal : public QDialog {
@@ -38,13 +40,12 @@ private slots:
 
 private:
     void setupUi();
-    void updatePreview();
 
     QString m_modelPath;
     QString m_previewPath;
     QString m_currentBg{"#1e293b"};
 
-    QLabel* m_imageLabel{nullptr};
+    ModelViewer::GlbViewport* m_viewport{nullptr};
     QLabel* m_infoLabel{nullptr};
     QLabel* m_sizeLabel{nullptr};
     QPushButton* m_openSystemBtn{nullptr};

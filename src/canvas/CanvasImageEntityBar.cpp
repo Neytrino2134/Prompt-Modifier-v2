@@ -1,8 +1,12 @@
 #include "CanvasWidgetSupport.h"
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
+#include "canvas/ImageInputSources.h"
+#include "rendering/NodeAppearance.h"
+#include "rendering/nodes/NodePaintPrimitives.h"
 #include "services/StoragePaths.h"
 #include <QClipboard>
+#include <QFileInfo>
 #include <QImageReader>
 #include <QPlainTextEdit>
 #include <QKeyEvent>
@@ -16,11 +20,18 @@
 
 namespace UI {
 namespace {
-// close, embed into an Image Viewer node, copy, download, scale to 100 %
-constexpr int kButtons = 5;
+constexpr int kButtons = 6;
+constexpr int kEmbedInput = 5;
 constexpr float kButton = 26.f, kGap = 2.f, kPad = 3.f;
 const char *const kTitles[kButtons] = {"Close Image", "Embed in Image Viewer", "Copy Image", "Download Image",
-                                       "Scale 100%"};
+                                       "Scale 100%", "Embed in Image Input"};
+
+float pillWidth(int count) { return count * kButton + (count - 1) * kGap + 2 * kPad; }
+float buttonLeft(int button, int count) {
+    constexpr int imageColumns[]{5, 4, 2, 1, 0, 3};
+    const int column = count == kButtons ? imageColumns[button] : count - 1 - button;
+    return kPad + column * (kButton + kGap);
+}
 
 // A text frame has no file: close, embed into a Text node, embed into a Note node and copy.
 int buttonCount(const std::shared_ptr<Canvas::ImageEntity> &entity) {
@@ -293,13 +304,15 @@ std::optional<CanvasWidget::ImageBar> CanvasWidget::imageEntityBar() const {
     ImageBar bar;
     bar.id = entity->getId();
     const int count = buttonCount(entity);
-    const float barW = count * kButton + (count - 1) * kGap + kPad * 2.f, barH = kButton + kPad * 2.f;
-    const float inset = 6.f * std::clamp(m_camera.getZoom(), 1.f, 5.f); // margin grows as the canvas zooms in
+    const float fit = std::min(1.f, (bottomRight.x - topLeft.x - 12.f) / pillWidth(count));
+    const float barW = pillWidth(count) * fit, barH = (kButton + 2 * kPad) * fit;
+    const float inset = std::min(6.f * std::clamp(m_camera.getZoom(), 1.f, 5.f),
+                                 (bottomRight.x - topLeft.x - barW) / 2.f);
     const float x = std::clamp(bottomRight.x - inset - barW, topLeft.x + inset, std::max(topLeft.x + inset, w - 8.f - barW));
     const float y = std::clamp(topLeft.y + inset, 8.f, std::max(8.f, bottomRight.y - inset - barH));
     bar.pill = {x, y, barW, barH};
     for (int i = 0; i < count; ++i)
-        bar.buttons[i] = {x + kPad + (count - 1 - i) * (kButton + kGap), y + kPad, kButton, kButton}; // 1:1 on the left, close on the right
+        bar.buttons[i] = {x + buttonLeft(i, count) * fit, y + kPad * fit, kButton * fit, kButton * fit};
     return bar;
 }
 
@@ -347,7 +360,10 @@ bool CanvasWidget::imageBarPointerHover(QMouseEvent *event, const Canvas::Point2
             const auto &r = bar->buttons[button];
             static const char *const kTextTitles[4] = {"Close Text Frame", "Embed in Text node", "Embed in Note", "Copy Text"};
             const auto owner = hoveredImageEntity();
-            StyledTooltip::showTooltip(I18n::text(owner && owner->isTextFrame() ? kTextTitles[button] : kTitles[button]),
+            const auto title = button == kEmbedInput && I18n::Controller::instance().language() == "RU"
+                ? QString::fromUtf8("Вложить в ноду Image Input")
+                : I18n::text(owner && owner->isTextFrame() ? kTextTitles[button] : kTitles[button]);
+            StyledTooltip::showTooltip(title,
                                        mapToGlobal(QPoint(qRound(r.x + r.width * .5f), qRound(r.y))),
                                        TooltipPlacement::Top);
         }
@@ -451,10 +467,20 @@ bool CanvasWidget::imageBarPress(QMouseEvent *event) {
         emit statusMessageChanged("Image removed");
         break;
     }
-    case 1: { // embed into a new Image Viewer node in place of the image
-        auto node = Canvas::NodeFactory::createImageViewerNode(m_scene.generateId(), bounds.x, bounds.y, path.toStdString());
+    case 1:
+    case kEmbedInput: {
+        const bool input = hit == kEmbedInput;
+        if (input && !QFileInfo(path).isFile()) {
+            emit statusMessageChanged("Source image is missing");
+            break;
+        }
+        auto node = input
+            ? Canvas::NodeFactory::createImageInputNode(m_scene.generateId(), bounds.x, bounds.y, path.toStdString())
+            : Canvas::NodeFactory::createImageViewerNode(m_scene.generateId(), bounds.x, bounds.y, path.toStdString());
+        if (input) Canvas::ImageInputSources::setManual(*node, {path.toStdString()});
         node->setSelected(true);
-        auto batch = std::make_unique<Commands::CompositeCommand>("Embed image in Image Viewer");
+        auto batch = std::make_unique<Commands::CompositeCommand>(
+            input ? "Embed image in Image Input" : "Embed image in Image Viewer");
         batch->add(std::make_unique<Commands::DeleteEntitiesCommand>(
             &m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{entity}));
         batch->add(std::make_unique<Commands::AddEntitiesCommand>(
@@ -463,7 +489,7 @@ bool CanvasWidget::imageBarPress(QMouseEvent *event) {
         m_imageBarButton = -1;
         m_scene.clearSelection();
         m_commandHistory.executeCommand(std::move(batch));
-        emit statusMessageChanged("Image embedded in an Image Viewer node");
+        emit statusMessageChanged(input ? "Image embedded in an Image Input node" : "Image embedded in an Image Viewer node");
         break;
     }
     case 2: { // copy
@@ -513,10 +539,11 @@ void CanvasWidget::addImageBarVisuals(Rendering::HostedNodeFrame &frame) {
     const int hover = m_imageBarButton;
     const int count = buttonCount(hoveredImageEntity());
     const auto key = "node_tex_imgbar_" + std::to_string(hover) + "_" + std::to_string(count) + "_" + std::to_string(dpr) + "_" +
-                     std::to_string(accent.rgba());
+                     std::to_string(accent.rgba()) + "_" +
+                     std::to_string(Rendering::NodeAppearance::filledIcons);
     ensureTexture(textures, key, [&] {
-        const auto r = bar->pill;
-        QImage image((QSizeF(r.width, r.height) * dpr).toSize().expandedTo({1, 1}), QImage::Format_ARGB32_Premultiplied);
+        const QSizeF size(pillWidth(count), kButton + 2 * kPad);
+        QImage image((size * dpr).toSize().expandedTo({1, 1}), QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
         QPainter p(&image);
         p.setRenderHint(QPainter::Antialiasing);
@@ -524,9 +551,9 @@ void CanvasWidget::addImageBarVisuals(Rendering::HostedNodeFrame &frame) {
         p.scale(dpr, dpr);
         p.setPen(QPen(UI::Theme::color(51, 65, 85, 200), 1.0));
         p.setBrush(UI::Theme::color(15, 23, 42, 235));
-        p.drawRoundedRect(QRectF(.5, .5, r.width - 1, r.height - 1), 7, 7);
+        p.drawRoundedRect(QRectF(.5, .5, pillWidth(count) - 1, kButton + 2 * kPad - 1), 7, 7);
         for (int i = 0; i < count; ++i) {
-            const QRectF box(kPad + (count - 1 - i) * (kButton + kGap), kPad, kButton, kButton);
+            const QRectF box(buttonLeft(i, count), kPad, kButton, kButton);
             const bool active = hover == i;
             const bool textFrame = count == 4;
             const int glyph = textFrame ? kTextGlyph[i] : i;
@@ -558,8 +585,7 @@ void CanvasWidget::addImageBarVisuals(Rendering::HostedNodeFrame &frame) {
                 p.drawLine(QPointF(cx - 0.5, cy + 0.5), QPointF(cx - 0.5, cy - 3.5));
                 p.drawLine(QPointF(cx - 0.5, cy + 0.5), QPointF(cx + 3.5, cy + 0.5));
             } else if (glyph == 2) { // copy
-                p.drawRoundedRect(QRectF(cx - 5, cy - 2, 7, 8), 1.4, 1.4);
-                p.drawRoundedRect(QRectF(cx - 2, cy - 6, 7, 8), 1.4, 1.4);
+                Rendering::Nodes::drawHeaderIcon(p, cx, cy, Rendering::Nodes::kHeaderCopyIcon, ink);
             } else if (glyph == 3) { // download
                 p.drawLine(QPointF(cx, cy - 5.5), QPointF(cx, cy + 2));
                 p.drawLine(QPointF(cx - 3.2, cy - 1.2), QPointF(cx, cy + 2));
@@ -567,6 +593,8 @@ void CanvasWidget::addImageBarVisuals(Rendering::HostedNodeFrame &frame) {
                 p.drawLine(QPointF(cx - 5, cy + 3), QPointF(cx - 5, cy + 6));
                 p.drawLine(QPointF(cx - 5, cy + 6), QPointF(cx + 5, cy + 6));
                 p.drawLine(QPointF(cx + 5, cy + 6), QPointF(cx + 5, cy + 3));
+            } else if (glyph == kEmbedInput) {
+                Rendering::Nodes::drawEmbedInImageInputIcon(p, box.center());
             } else { // 1:1
                 QFont font("Segoe UI");
                 font.setPixelSize(10);

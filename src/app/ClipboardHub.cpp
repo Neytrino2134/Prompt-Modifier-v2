@@ -1,4 +1,7 @@
 #include "ClipboardHub.h"
+#include "DownloadSorterPage.h"
+#include <QStackedWidget>
+#include <QTabBar>
 #include "WindowPin.h"
 #include "../services/ClipboardHistory.h"
 #include "../services/PromptLibrary.h"
@@ -102,7 +105,8 @@ QIcon thumbnailInBox(const QPixmap& thumb,const QSize& box){
     return QIcon(canvas);
 }
 }
-ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr),m_history(history) {
+ClipboardHub::ClipboardHub(Services::ClipboardHistory* history, ClipboardHubTool::DownloadSorter* sorter)
+    :QDialog(nullptr),m_history(history) {
     setObjectName("ClipboardHub");setWindowTitle("Clipboard HUB • Alt + Shift + V");setWindowIcon(QIcon(":/icons/clipboard-hub.ico"));setWindowFlags(Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);setAttribute(Qt::WA_QuitOnClose,false);setModal(false);qApp->installEventFilter(this);setMouseTracking(true);resize(1000,720);setMinimumSize(720,480);
     auto* root=new QVBoxLayout(this);root->setContentsMargins(1,1,1,1);auto* titleBar=new DialogTitleBar(this);root->addWidget(titleBar);titleBar->setProperty("tooltipPlacement","Top");
     m_compactToggle=new QPushButton(titleBar);m_compactToggle->setObjectName("clipboardCompactToggle");m_compactToggle->setProperty("designIconOnly",true);m_compactToggle->setCheckable(false);
@@ -125,7 +129,29 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
         const auto bars=titleBar->findChildren<QPushButton*>();
         if(bars.size()>=3){bars[0]->setIcon(grey(IconType::WinMinimize));bars[1]->setIcon(grey(IconType::WinMaximize));bars[2]->setIcon(grey(IconType::WinClose));}
     }
-    auto* content=new QWidget(this);auto* body=new QVBoxLayout(content);body->setContentsMargins(10,4,10,10);root->addWidget(content,1);
+    auto* content=new QWidget(this);auto* body=new QVBoxLayout(content);body->setContentsMargins(10,4,10,10);
+    if(sorter) {
+        m_modes = new QTabBar(this);
+        m_modes->setObjectName("clipboardHubModes");
+        m_modes->setExpanding(false);
+        m_modes->addTab("Буфер обмена");
+        m_modes->addTab("Сортировщик загрузок");
+        root->addWidget(m_modes);
+        m_pages = new QStackedWidget(this);
+        m_pages->addWidget(content);
+        auto* sorterPage = new DownloadSorterPage(sorter, m_pages);
+        auto* sorterLayout = new QVBoxLayout;
+        sorterLayout->setContentsMargins(10, 0, 10, 10);
+        auto* wrapper = new QWidget(m_pages);
+        wrapper->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+        wrapper->setLayout(sorterLayout);
+        sorterLayout->addWidget(sorterPage);
+        m_pages->addWidget(wrapper);
+        root->addWidget(m_pages, 1);
+        connect(m_modes, &QTabBar::currentChanged, this, [this](int page) { setSorterMode(page == 1); });
+    } else {
+        root->addWidget(content,1);
+    }
     m_search=new QLineEdit(this);m_search->setObjectName("clipboardSearch");m_search->setPlaceholderText("Поиск в истории текста и изображений…");m_search->setClearButtonEnabled(true);
     // The combo boxes keep the filter/sort state; the toggle buttons below drive them.
     m_type=new QComboBox(this);m_type->setObjectName("clipboardType");m_type->addItem("Все типы","");m_type->addItem("Текст","text");m_type->addItem("Изображения","image");m_type->hide();
@@ -152,10 +178,10 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     retentionLayout->addLayout(retentionRow);auto* retentionNote=new QLabel("Старые записи удаляются автоматически. Закреплённые сохраняются, даже если превышен лимит.",m_retentionPanel);retentionNote->setWordWrap(true);retentionLayout->addWidget(retentionNote);
     // Explorer folder menu verb, handled by the small launcher exe next to PromptModifier2.exe.
     const auto pasteLauncher=QDir(QCoreApplication::applicationDirPath()).filePath(ClipboardHubTool::PasteAsFileMenu::LauncherName);
-    auto* explorerMenu=new QCheckBox("Пункт «Вставить как файл» в меню папки Проводника",m_retentionPanel);explorerMenu->setObjectName("clipboardExplorerPasteMenu");
-    explorerMenu->setToolTip("Сохраняет буфер обмена в папку готовым файлом: картинка — PNG, текст — TXT, ссылка — URL.\nВ Windows 11 пункт ставится пакетом и прячется, когда буфер пуст.");
+    auto* explorerMenu=new QCheckBox("Команды Clipboard HUB в меню папки Проводника",m_retentionPanel);explorerMenu->setObjectName("clipboardExplorerPasteMenu");
+    explorerMenu->setToolTip("Добавляет «Вставить как файл» и «Переместить сюда последний файл». Отметьте снова, чтобы обновить меню старой версии.");
     explorerMenu->setEnabled(QFileInfo::exists(pasteLauncher));
-    explorerMenu->setChecked(ClipboardHubTool::PasteAsFileMenu::isRegistered(pasteLauncher)||ClipboardHubTool::PasteAsFileMenu::isPackageInstalled());
+    explorerMenu->setChecked(ClipboardHubTool::PasteAsFileMenu::isRegistered(pasteLauncher)||ClipboardHubTool::PasteAsFileMenu::isCurrentPackageInstalled());
     retentionLayout->addWidget(explorerMenu);
     connect(explorerMenu,&QCheckBox::toggled,this,[this,explorerMenu,pasteLauncher](bool on) {
         namespace Menu=ClipboardHubTool::PasteAsFileMenu;
@@ -176,9 +202,9 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
         if(!on) {
             QString error;
             if(!Menu::unregisterMenu(&error))m_status->setText(error);
-            if(!Menu::isPackageInstalled()){showToast("Пункт «Вставить как файл» убран из меню Проводника");return;}
+            if(!Menu::isPackageInstalled()){showToast("Команды Clipboard HUB убраны из меню Проводника");return;}
             runPowerShell(Menu::removePackageArguments(),[this](bool ok,const QString& error) {
-                if(ok)showToast("Пункт «Вставить как файл» убран из меню Проводника");
+                if(ok)showToast("Команды Clipboard HUB убраны из меню Проводника");
                 else m_status->setText("Не удалось удалить пакет меню Windows 11: "+error);
             });
             return;
@@ -186,14 +212,14 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
         QString error;
         if(!QFileInfo::exists(msix)) {
             if(!Menu::registerMenu(pasteLauncher,&error)){const QSignalBlocker block(explorerMenu);explorerMenu->setChecked(false);m_status->setText(error);return;}
-            showToast("Пункт «Вставить как файл» добавлен в классическое меню Проводника");
+            showToast("Команды Clipboard HUB добавлены в классическое меню Проводника");
             return;
         }
         runPowerShell(Menu::installPackageArguments(msix,appDir),[this,explorerMenu,pasteLauncher,appDir](bool ok,const QString& installError) {
             QString error;
             if(ok) {
                 Menu::unregisterMenu(&error);
-                showToast("Пункт «Вставить как файл» добавлен в меню Проводника Windows 11");
+                showToast("Команды Clipboard HUB добавлены в меню Проводника Windows 11");
                 return;
             }
             // Usually the signing certificate is not trusted yet: keep the classic item meanwhile.
@@ -263,6 +289,11 @@ void ClipboardHub::setCompactMode(bool compact,bool persist) {
     setProperty("compactClipboardHub",compact);m_compactToggle->setChecked(compact);m_compactToggle->setText(compact?QString():"Mini");m_compactToggle->setIcon(compact?VectorIcons::get(IconType::FullscreenBox,20,"#b4bdca","#b4bdca","#b4bdca"):QIcon());m_compactToggle->setFixedWidth(compact?HeaderAppearance::size():54);m_compactToggle->setToolTip(compact?"Полное окно HUB":"Мини HUB — компактный список");
     setWindowTitle(compact?"Clipboard HUB":"Clipboard HUB • Alt + Shift + V");
     m_search->setVisible(!compact);m_filterBar->setVisible(!compact);m_detail->setVisible(!compact);m_actions->setVisible(!compact);m_status->setVisible(!compact);m_retentionPanel->setVisible(!compact && m_settingsOpen);m_settingsToggle->setVisible(!compact);
+    if (m_modes) {
+        m_modes->setVisible(!compact);
+        if (compact) m_modes->setCurrentIndex(0);
+        setSorterMode(m_modes->currentIndex() == 1);
+    }
     m_list->setHeaderHidden(compact);m_list->setColumnHidden(1,compact);m_list->setColumnHidden(2,compact);m_list->setRootIsDecorated(!compact);m_list->setIconSize(compact?QSize(52,40):QSize(76,60));
     m_list->setSelectionMode(compact?QAbstractItemView::SingleSelection:QAbstractItemView::ExtendedSelection);
     m_list->setCursor(Qt::PointingHandCursor);m_type->setCursor(Qt::PointingHandCursor);
@@ -275,6 +306,11 @@ void ClipboardHub::setCompactMode(bool compact,bool persist) {
     else {setMinimumSize(720,480);if(changed){setGeometry(m_fullGeometry);if(m_fullMaximized)showMaximized();}}
     if(persist)QSettings("PromptModifier2","PromptModifierApp").setValue("clipboard/compact_mode",compact);
     refresh();
+}
+void ClipboardHub::setSorterMode(bool sorter) {
+    m_pages->setCurrentIndex(sorter ? 1 : 0);
+    m_settingsToggle->setVisible(!m_compact && !sorter);
+    m_retentionPanel->setVisible(!m_compact && !sorter && m_settingsOpen);
 }
 void ClipboardHub::activateEntry(QTreeWidgetItem* item) {
     if(!item)return;const auto id=item->data(0,Qt::UserRole).toString();if(id.isEmpty())return;

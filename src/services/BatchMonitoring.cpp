@@ -118,75 +118,90 @@ void BatchImageService::poll(const QString &id) {
         return;
     auto *reply = m_network.get(request(j->remoteName));
     track(id, reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, id] {
-        QJsonParseError parse;
-        const auto obj = QJsonDocument::fromJson(reply->readAll(), &parse).object();
-        if (!release(id, reply))
-            return;
-        auto *job = find(id);
-        if (!job || !canManage(*job) || terminal(job->state))
-            return;
-        if (reply->error() != QNetworkReply::NoError) {
-            if (transient(reply))
-                retry(id, message(reply, obj));
-            else
-                finish(id, "BATCH_STATE_FAILED", message(reply, obj));
-            return;
-        }
-        if (parse.error != QJsonParseError::NoError || obj.isEmpty()) {
-            retry(id, "Invalid Batch status response.");
-            return;
-        }
-        job->failures = 0;
-        job->nextAttempt = {};
-        const auto meta = obj["metadata"].toObject();
-        QString state = canonical(meta["state"].toString(obj["state"].toString()));
-        if (obj["done"].toBool() && obj.contains("error"))
-            state =
-                obj["error"].toObject()["code"].toInt() == 1 ? "BATCH_STATE_CANCELLED" : "BATCH_STATE_FAILED";
-        if (obj["done"].toBool() && !obj.contains("error"))
-            state = "BATCH_STATE_SUCCEEDED";
-        if (state.isEmpty())
-            state = "BATCH_STATE_PENDING";
-        job->state = state;
-        job->error = obj["error"].toObject()["message"].toString();
-        if (state == "BATCH_STATE_SUCCEEDED" && !job->remoteOnly) {
-            auto response = obj["response"].toObject();
-            if (response.isEmpty())
-                response = obj["output"].toObject();
-            if (response.isEmpty())
-                response = obj["dest"].toObject();
-            if (response.contains("output"))
-                response = response["output"].toObject();
-            const auto fields = response;
-            const QString file = fields["responsesFile"].toString(
-                fields["fileName"].toString(fields["responses_file"].toString()));
-            if (!file.isEmpty()) {
-                job->resultFile = file;
-                job->state = "Retrieving results";
+    const auto buffer = bufferResponse(reply);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, id, buffer] {
+        buffer->read(reply, m_options.fileLimit);
+        const QPointer<QNetworkReply> pendingReply(reply);
+        m_resultPool.start([this, id, pendingReply, buffer] {
+            QJsonParseError parse;
+            const bool oversized = buffer->oversized;
+            auto obj = oversized ? QJsonObject{} : QJsonDocument::fromJson(buffer->takeBytes(), &parse).object();
+            QMetaObject::invokeMethod(this, [this, id, pendingReply, oversized, parse, obj = std::move(obj)] {
+                if (!pendingReply || !release(id, pendingReply))
+                    return;
+                auto *reply = pendingReply.data();
+                auto *job = find(id);
+                if (!job || !canManage(*job) || terminal(job->state))
+                    return;
+                if (oversized) {
+                    finish(id, "BATCH_STATE_FAILED", "Batch status response exceeds native size limit.");
+                    return;
+                }
+                if (reply->error() != QNetworkReply::NoError) {
+                    if (transient(reply))
+                        retry(id, message(reply, obj));
+                    else
+                        finish(id, "BATCH_STATE_FAILED", message(reply, obj));
+                    return;
+                }
+                if (parse.error != QJsonParseError::NoError || obj.isEmpty()) {
+                    retry(id, "Invalid Batch status response.");
+                    return;
+                }
+                job->failures = 0;
+                job->nextAttempt = {};
+                const auto meta = obj["metadata"].toObject();
+                QString state = canonical(meta["state"].toString(obj["state"].toString()));
+                if (obj["done"].toBool() && obj.contains("error"))
+                    state =
+                        obj["error"].toObject()["code"].toInt() == 1 ? "BATCH_STATE_CANCELLED" : "BATCH_STATE_FAILED";
+                if (obj["done"].toBool() && !obj.contains("error"))
+                    state = "BATCH_STATE_SUCCEEDED";
+                if (state.isEmpty())
+                    state = "BATCH_STATE_PENDING";
+                job->state = state;
+                job->error = obj["error"].toObject()["message"].toString();
+                if (state == "BATCH_STATE_SUCCEEDED" && !job->remoteOnly) {
+                    auto response = obj["response"].toObject();
+                    if (response.isEmpty())
+                        response = obj["output"].toObject();
+                    if (response.isEmpty())
+                        response = obj["dest"].toObject();
+                    if (response.contains("output"))
+                        response = response["output"].toObject();
+                    const auto fields = response;
+                    const QString file = fields["responsesFile"].toString(
+                        fields["fileName"].toString(fields["responses_file"].toString()));
+                    if (!file.isEmpty()) {
+                        job->resultFile = file;
+                        job->state = "Retrieving results";
+                        persist();
+                        emit changed();
+                        downloadResults(id, file);
+                        return;
+                    }
+                    job->state = "Processing results";
+                    consume(id, std::move(response));
+                    return;
+                }
+                if (terminal(state)) {
+                    const auto error = job->error;
+                    finish(id, state, error);
+                    return;
+                }
+                if (job->cancelRequested)
+                    job->state = "Cancel requested";
                 persist();
                 emit changed();
-                downloadResults(id, file);
-                return;
-            }
-            consume(id, response);
-            return;
-        }
-        if (terminal(state)) {
-            const auto error = job->error;
-            finish(id, state, error);
-            return;
-        }
-        if (job->cancelRequested)
-            job->state = "Cancel requested";
-        persist();
-        emit changed();
+            }, Qt::QueuedConnection);
+        });
     });
 }
 
 void BatchImageService::cancel(const QString &id) {
     auto *job = find(id);
-    if (!job || !canManage(*job) || terminal(job->state) || job->cancelRequested)
+    if (!job || !canManage(*job) || terminal(job->state) || job->cancelRequested ||
+        job->state == "Processing results" || job->state == "Retrieving results")
         return;
     job->cancelRequested = true;
     const bool creating = job->state == "Submitting";

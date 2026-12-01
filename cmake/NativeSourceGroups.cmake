@@ -1,11 +1,4 @@
 # Native source families. Define once before any target consumes them.
-set(GLB_MODEL_SOURCES
-    src/services/GlbModelLoader.cpp
-    src/services/GlbMeshPrimitives.cpp
-    src/services/GlbMeshParser.cpp
-    src/services/GlbMeshPreview.cpp
-)
-
 set(VECTOR_ICON_SOURCES
     src/app/VectorIcons.cpp
     src/app/VectorIconTemplates.cpp
@@ -397,7 +390,6 @@ set(SOURCES
     src/services/TripoClient.h
     src/services/TripoClient.cpp
     src/services/GlbModelLoader.h
-    ${GLB_MODEL_SOURCES}
     src/app/ImageEditorSettingsDialog.h
     src/app/ImageEditorSettingsDialog.cpp
     ${IMAGE_EDITOR_MODAL_SOURCES}

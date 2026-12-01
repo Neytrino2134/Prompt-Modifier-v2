@@ -82,9 +82,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDViewerNode(EntityId id, flo
     auto node =
         std::make_shared<NodeEntity>(id, NodeKind::ThreeDViewer, "3D Viewer", Rect{x, y, 420.0f, 480.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDViewer));
-    node->setContentText("Inspect and render 3D GLB/glTF models in interactive viewport");
+    node->setContentText("Inspect 3D GLB models in an interactive viewport");
     node->setProperty("threed_bg", "#1e293b");
-    node->setProperty("threed_auto_rotate", "true");
+    node->setProperty("threed_auto_rotate", "false");
     node->setProperty("threed_wireframe", "false");
     node->setProperty("threed_rotation_speed", "30");
     node->setProperty("threed_exposure", "1.0");

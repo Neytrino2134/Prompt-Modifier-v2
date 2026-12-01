@@ -43,7 +43,7 @@ if(BUILD_TESTING)
     add_executable(NodeRenderingTests tests/NodeRenderingTests.cpp
         tests/NodeFingerprintTests.cpp
         ${NODE_UI_RENDERING_SOURCES} src/rendering/TextureManager.cpp
-        src/services/PreviewImageCache.cpp ${GLB_MODEL_SOURCES}
+        src/services/PreviewImageCache.cpp
         ${NODE_LAYOUT_REFACTOR_SOURCES} src/canvas/CanvasTextDocument.cpp
         ${CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES} src/canvas/CanvasTextController.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
@@ -51,6 +51,7 @@ if(BUILD_TESTING)
         src/canvas/SpatialIndex.cpp
         src/core/chat/ChatNodeState.cpp ${TEXT_NODE_STATES_REFACTOR_SOURCES}
         src/core/sequence/SequenceNodeStates.cpp src/core/batch/BatchPrepareNodeState.cpp)
+    target_link_libraries(NodeRenderingTests PRIVATE GlbViewer)
     target_include_directories(NodeRenderingTests PRIVATE src)
     target_compile_definitions(NodeRenderingTests PRIVATE PM_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(NodeRenderingTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg d3d11)
@@ -121,7 +122,7 @@ if(BUILD_TESTING)
         src/services/Batch3DExecutionService.h src/services/Batch3DExecutionService.cpp
         src/services/GeminiChatService.h src/services/GeminiChatService.cpp
         src/services/TripoClient.cpp src/services/TripoClient.h
-        ${GLB_MODEL_SOURCES} src/services/GlbModelLoader.h
+
         ${GRAPH_EXECUTION_ENGINE_REFACTOR_SOURCES} src/services/GraphExecutionEngine.h
         src/services/AudioService.cpp src/services/AudioService.h
         ${GEMINI_CLIENT_REFACTOR_SOURCES} src/services/GeminiClient.h
@@ -133,6 +134,7 @@ if(BUILD_TESTING)
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
         ${NODE_FACTORY_REFACTOR_SOURCES} src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/canvas/SpatialIndex.cpp ${SCENE_SERIALIZER_REFACTOR_SOURCES})
+    target_link_libraries(ImageContractTests PRIVATE GlbViewer)
     target_include_directories(ImageContractTests PRIVATE src)
     target_link_libraries(ImageContractTests PRIVATE PixFlowEditor Qt6::Svg Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network winmm)
     if(MSVC)
@@ -169,7 +171,7 @@ if(BUILD_TESTING)
         src/services/ImageProcessing.cpp src/services/ImageProcessing.h
         src/services/LogService.cpp src/services/LogService.h)
     target_include_directories(BatchProtocolTests PRIVATE src)
-    target_link_libraries(BatchProtocolTests PRIVATE Qt6::Core Qt6::Gui Qt6::Network)
+    target_link_libraries(BatchProtocolTests PRIVATE Qt6::Core Qt6::Gui Qt6::Network Qt6::Svg)
     if(MSVC)
         target_compile_options(BatchProtocolTests PRIVATE /utf-8)
         target_compile_definitions(BatchProtocolTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
@@ -198,7 +200,8 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME in_node_text_editor COMMAND InNodeTextEditorTests)
     set_tests_properties(in_node_text_editor PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
-    add_executable(TripoProtocolTests tests/TripoProtocolTests.cpp src/services/TripoClient.cpp src/services/TripoClient.h ${GLB_MODEL_SOURCES} src/services/GlbModelLoader.h)
+    add_executable(TripoProtocolTests tests/TripoProtocolTests.cpp src/services/TripoClient.cpp src/services/TripoClient.h)
+    target_link_libraries(TripoProtocolTests PRIVATE GlbViewer)
     target_include_directories(TripoProtocolTests PRIVATE src)
     target_link_libraries(TripoProtocolTests PRIVATE Qt6::Core Qt6::Gui Qt6::Network)
     if(MSVC)
@@ -275,7 +278,14 @@ if(BUILD_TESTING)
     add_test(NAME native_text_input_ui COMMAND PromptModifier2 --smoke-test --text-input-only)
     set_tests_properties(native_text_input_ui PROPERTIES TIMEOUT 30)
     add_test(NAME native_workspace_smoke COMMAND PromptModifier2 --smoke-test)
-    set_tests_properties(native_workspace_smoke PROPERTIES TIMEOUT 30)
+    add_test(NAME generation_panels_smoke COMMAND PromptModifier2 --smoke-test --generation-panels-only)
+    add_test(NAME editor_batch_routing_smoke COMMAND PromptModifier2 --smoke-test --editor-batch-routing-only)
+    add_test(NAME image_toolbar_smoke COMMAND PromptModifier2 --smoke-test --image-toolbar-only)
+    add_test(NAME image_input_manifest_smoke COMMAND PromptModifier2 --smoke-test --image-manifest-only)
+    add_test(NAME clipboard_download_sorter_ui COMMAND PromptModifier2 --smoke-test --download-sorter-only)
+    set_tests_properties(clipboard_download_sorter_ui PROPERTIES TIMEOUT 30)
+    add_test(NAME glb_node_smoke COMMAND PromptModifier2 --smoke-test --glb-node-only)
+    set_tests_properties(native_workspace_smoke generation_panels_smoke editor_batch_routing_smoke image_toolbar_smoke glb_node_smoke PROPERTIES TIMEOUT 30)
     set_tests_properties(generation_queue_lifecycle PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
 endif()
 

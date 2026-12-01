@@ -2,7 +2,7 @@
 #include "NotificationEvents.h"
 #include <QThreadPool>
 #include <QJsonArray>
-#include <memory>
+#include <QByteArrayView>
 
 namespace Services {
 
@@ -33,18 +33,12 @@ void BatchImageService::downloadResults(const QString &id, const QString &file) 
     req.setUrl(m_options.endpoint.resolved(QUrl("download/v1beta/" + file + ":download?alt=media")));
     auto *reply = m_network.get(req);
     track(id, reply);
-    reply->setReadBufferSize(m_options.fileLimit + 1);
-    connect(reply, &QNetworkReply::downloadProgress, this, [this, reply](qint64 received, qint64 total) {
-        if (received > m_options.fileLimit || total > m_options.fileLimit) {
-            reply->setProperty("oversized", true);
-            reply->abort();
-        }
-    });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, id] {
-        const auto bytes = reply->readAll();
+    const auto buffer = bufferResponse(reply);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, id, buffer] {
         if (!release(id, reply))
             return;
-        if (reply->property("oversized").toBool() || bytes.size() > m_options.fileLimit) {
+        buffer->read(reply, m_options.fileLimit);
+        if (buffer->oversized) {
             finish(id, "BATCH_STATE_FAILED", "Batch result file exceeds native size limit.");
             return;
         }
@@ -55,44 +49,29 @@ void BatchImageService::downloadResults(const QString &id, const QString &file) 
                 finish(id, "BATCH_STATE_FAILED", message(reply));
             return;
         }
-        // A result file can hold hundreds of megabytes of base64: parse it off the GUI thread.
-        m_busy.insert(id);
-        const QPointer<BatchImageService> self(this);
-        QThreadPool::globalInstance()->start([self, id, bytes] {
-            auto results = std::make_shared<QJsonArray>();
-            bool valid = true;
-            for (const auto &line : bytes.split('\n')) {
-                if (line.trimmed().isEmpty())
-                    continue;
-                const auto doc = QJsonDocument::fromJson(line);
-                if (!doc.isObject()) {
-                    valid = false;
-                    break;
-                }
-                results->append(doc.object());
-            }
-            if (!self)
-                return;
-            QMetaObject::invokeMethod(self.data(), [self, id, results, valid] {
-                if (!self)
-                    return;
-                self->m_busy.remove(id);
-                if (!valid)
-                    self->finish(id, "BATCH_STATE_FAILED", "Invalid JSONL result.");
-                else
-                    self->consume(id, {{"inlinedResponses", *results}});
-            }, Qt::QueuedConnection);
-        });
+        consume(id, {}, buffer);
     });
+}
+
+std::shared_ptr<BatchImageService::ResponseBuffer> BatchImageService::bufferResponse(QNetworkReply* reply) {
+    auto buffer = std::make_shared<ResponseBuffer>();
+    reply->setReadBufferSize(qMin(m_options.fileLimit + 1, qint64(2 * 1024 * 1024)));
+    connect(reply, &QNetworkReply::readyRead, this, [this, reply, buffer] {
+        buffer->read(reply, m_options.fileLimit);
+    });
+    connect(reply, &QNetworkReply::downloadProgress, this, [this, reply, buffer](qint64, qint64 total) {
+        if (total > m_options.fileLimit && !buffer->oversized) {
+            buffer->oversized = true;
+            reply->abort();
+        }
+    });
+    return buffer;
 }
 
 namespace {
 // Heavy part of a finished batch: decoding every returned image and writing it to disk. Runs on a worker thread.
 struct ProcessedBatch {QVector<BatchImageItem> items;QVector<int> delivered;};
-ProcessedBatch processResults(const QJsonObject &response, QVector<BatchImageItem> items, const QString &outputDirectory) {
-    QJsonArray results = response["inlinedResponses"].toArray();
-    if (response["inlinedResponses"].isObject())
-        results = response["inlinedResponses"].toObject()["inlinedResponses"].toArray();
+ProcessedBatch processResults(const QJsonArray& results, QVector<BatchImageItem> items, const QString& outputDirectory) {
     QHash<QString, QJsonObject> keyed;
     QSet<QString> duplicates;
     bool hasKeys = false;
@@ -122,21 +101,27 @@ ProcessedBatch processResults(const QJsonObject &response, QVector<BatchImageIte
         auto output = result["response"].toObject();
         if (output.isEmpty() && result.contains("candidates"))
             output = result;
-        if (item.error.isEmpty())
-            for (const auto &candidate : output["candidates"].toArray())
+        if (item.error.isEmpty()) {
+            for (const auto &candidate : output["candidates"].toArray()) {
                 for (const auto &p : candidate.toObject()["content"].toObject()["parts"].toArray()) {
                     const auto part = p.toObject();
                     const auto data = part.contains("inlineData") ? part["inlineData"].toObject()
                                                                   : part["inline_data"].toObject();
-                    QImage image =
-                        QImage::fromData(QByteArray::fromBase64(data["data"].toString().toLatin1()));
-                    if (image.isNull() || !item.output.isEmpty())
-                        continue;
+                    const auto encoded = data["data"].toString();
+                    if (encoded.isEmpty()) continue;
+                    const QImage image = QImage::fromData(QByteArray::fromBase64(encoded.toLatin1()));
+                    if (image.isNull()) continue;
                     const QString path = outputDirectory + "/batch_" +
                                          QUuid::createUuid().toString(QUuid::WithoutBraces) + ".png";
-                    if (ImageProcessing::saveResult(image, item.request, path, &item.error))
+                    if (ImageProcessing::saveResult(image, item.request, path, &item.error)) {
                         item.output = path;
+                        item.error.clear();
+                        break;
+                    }
                 }
+                if (!item.output.isEmpty()) break;
+            }
+        }
         if (item.output.isEmpty() && item.error.isEmpty())
             item.error = "Batch response has no image for key " + item.key;
         out.delivered.push_back(i);
@@ -146,24 +131,45 @@ ProcessedBatch processResults(const QJsonObject &response, QVector<BatchImageIte
 }
 } // namespace
 
-void BatchImageService::consume(const QString &id, const QJsonObject &response) {
+void BatchImageService::consume(const QString &id, QJsonObject response, std::shared_ptr<ResponseBuffer> jsonl) {
     auto *job = find(id);
     if (!job)
         return;
-    // The job stays "busy" while the worker decodes and saves, so polling cannot consume it twice.
     m_busy.insert(id);
-    const QPointer<BatchImageService> self(this);
+    job->state = "Processing results";
     const auto items = job->items;
     const auto directory = m_options.outputDirectory;
-    QThreadPool::globalInstance()->start([self, id, response, items, directory] {
-        auto processed = std::make_shared<ProcessedBatch>(processResults(response, items, directory));
-        if (!self)
-            return;
-        QMetaObject::invokeMethod(self.data(), [self, id, processed] {
-            if (!self)
-                return;
-            self->m_busy.remove(id);
-            self->applyResults(id, processed->items, processed->delivered);
+    emit changed();
+    m_resultPool.start([this, id, response = std::move(response), jsonl = std::move(jsonl), items, directory]() mutable {
+        QJsonArray results;
+        bool valid = true;
+        if (!jsonl) {
+            auto inlineResponses = response.take("inlinedResponses");
+            if (inlineResponses.isObject()) inlineResponses = inlineResponses.toObject()["inlinedResponses"];
+            results = inlineResponses.toArray();
+        } else {
+            const auto bytes = jsonl->takeBytes();
+            QByteArrayView remaining(bytes);
+            while (!remaining.empty()) {
+                const auto end = remaining.indexOf('\n');
+                const auto line = (end < 0 ? remaining : remaining.first(end)).trimmed();
+                remaining = end < 0 ? QByteArrayView{} : remaining.sliced(end + 1);
+                if (line.empty()) continue;
+                const auto doc = QJsonDocument::fromJson(QByteArray::fromRawData(line.data(), line.size()));
+                if (!doc.isObject()) {
+                    valid = false;
+                    break;
+                }
+                results.append(doc.object());
+            }
+        }
+        auto processed = valid ? processResults(results, items, directory) : ProcessedBatch{};
+        QMetaObject::invokeMethod(this, [this, id, valid, processed = std::move(processed)] {
+            m_busy.remove(id);
+            if (valid)
+                applyResults(id, processed.items, processed.delivered);
+            else
+                finish(id, "BATCH_STATE_FAILED", "Invalid JSONL result.");
         }, Qt::QueuedConnection);
     });
 }
@@ -190,7 +196,7 @@ void BatchImageService::applyResults(const QString &id, const QVector<BatchImage
                               .arg(job->items.size())
                         : QString{};
     persist();
-    emit changed();
+    QVector<GenerationTask> history;
     for (const auto &item : delivering) {
         if (!item.output.isEmpty() && m_options.historyQueue) {
             GenerationTask t;
@@ -203,14 +209,13 @@ void BatchImageService::applyResults(const QString &id, const QVector<BatchImage
             t.owner = owner;
             t.frame = item.frame;
             t.generationToken = token;
-            const auto path = item.output;
-            m_options.historyQueue->enqueue(t, [path](auto done) {
-                done(true, path, {});
-                return GenerationQueue::Cancel{};
-            });
+            t.output = item.output;
+            history.push_back(std::move(t));
         }
-        emit itemFinished(id, item.frame, item.output, item.error);
     }
+    emit changed();
+    if (m_options.historyQueue) m_options.historyQueue->recordCompleted(std::move(history));
+    for (const auto &item : delivering) emit itemFinished(id, item.frame, item.output, item.error);
     Notifications::post(QString("Batch API завершён: %1 · ошибок: %2").arg(title).arg(failed),failed?"warning":"success",{},true);
     emit jobFinished(id, failed == 0);
 }

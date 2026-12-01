@@ -1,3 +1,4 @@
+#include "modelviewer/GlbPreviewSession.h"
 #include "CanvasWidgetSupport.h"
 
 namespace UI {
@@ -351,7 +352,7 @@ void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::No
 
     if (openBtn.contains(localX, localY)) {
         QString file =
-            QFileDialog::getOpenFileName(this, "Open 3D Model File", Services::StoragePaths::directory(Services::StoragePaths::Category::Models), "3D Models (*.glb *.gltf)");
+            QFileDialog::getOpenFileName(this, "Open 3D Model File", Services::StoragePaths::directory(Services::StoragePaths::Category::Models), "GLB models (*.glb)");
         if (!file.isEmpty()) {
             node->setProperty("threed_model_url", file.toStdString());
             node->setProperty("threed_file_name", QFileInfo(file).fileName().toStdString());
@@ -444,6 +445,7 @@ void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::No
 
     if (vpRect.contains(localX, localY)) {
         m_isOrbiting3D = true;
+        node->setProperty("threed_auto_rotate", "false");
         m_orbitingNodeId = node->getId();
         m_orbitStartMousePos = event->pos();
         m_orbitInitialYaw = static_cast<float>(std::atof(node->getProperty("threed_yaw", "30").c_str()));
@@ -492,9 +494,8 @@ void CanvasWidget::triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::Nod
     if (!node)
         return;
 
-    std::string modelUrl = node->getProperty("threed_model_url", "");
-    auto mesh = Services::GlbModelLoader::instance().loadModel(QString::fromStdString(modelUrl));
-    if (!mesh || mesh->vertices.empty()) {
+    const auto model = QString::fromStdString(node->getProperty("threed_model_url", ""));
+    if (model.isEmpty()) {
         emit statusMessageChanged("No 3D model loaded to take snapshot");
         return;
     }
@@ -510,25 +511,32 @@ void CanvasWidget::triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::Nod
     opt.wireframe = (node->getProperty("threed_wireframe", "false") == "true");
     opt.meshColor = QColor(0, 210, 255);
 
-    QImage snapshot = Services::GlbModelLoader::renderMesh(*mesh, opt);
-    if (snapshot.isNull())
-        return;
-
-    // Copy to clipboard
-    QGuiApplication::clipboard()->setImage(snapshot);
-
-    // Save to temp image file
-    QString folder = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/snapshots";
-    QDir().mkpath(folder);
-    QString filePath =
-        folder + QString("/3d_snap_%1.png").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
-    snapshot.save(filePath, "PNG");
-
-    node->setOutputImagePath(filePath.toStdString());
-    node->markDirty();
-    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-    update();
-    emit statusMessageChanged(QString("3D Snapshot captured and copied to clipboard: %1").arg(filePath));
+    auto* capture = new ModelViewer::GlbPreviewSession(this);
+    connect(capture, &ModelViewer::GlbPreviewSession::changed, this,
+            [this, capture, origin = std::weak_ptr<Canvas::NodeEntity>(node), document = m_documentId, model] {
+        capture->deleteLater();
+        const auto node = origin.lock();
+        if (!node || document != m_documentId || m_scene.getEntity(node->getId()) != node ||
+            QString::fromStdString(node->getProperty("threed_model_url", "")) != model) return;
+        if (capture->frame().isNull()) {
+            emit statusMessageChanged(capture->error().isEmpty() ? "Cannot render snapshot" : capture->error());
+            return;
+        }
+        const auto folder = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/snapshots";
+        QDir().mkpath(folder);
+        const auto path = folder + "/3d_snap_" + QUuid::createUuid().toString(QUuid::WithoutBraces) + ".png";
+        if (!capture->frame().save(path,"PNG")) {
+            emit statusMessageChanged("Cannot save 3D snapshot.");
+            return;
+        }
+        QGuiApplication::clipboard()->setImage(capture->frame());
+        node->setOutputImagePath(path.toStdString());
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        emit statusMessageChanged(QString("3D snapshot saved and copied: %1").arg(path));
+    });
+    capture->setSource(model);
+    capture->request(opt);
 }
 
 } // namespace UI

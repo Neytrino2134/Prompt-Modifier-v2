@@ -10,6 +10,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QElapsedTimer>
+#include <QRandomGenerator>
 #include <QThread>
 #include <QBuffer>
 #include <QImage>
@@ -45,7 +46,26 @@ public:
     int count(const QByteArray& path)const{int n=0;for(const auto& r:received)if(r.path==path)++n;return n;}
 };
 static QVector<BatchImageItem> items(){QVector<BatchImageItem> list;for(int i=0;i<2;++i){BatchImageItem a;a.key=QString("key-%1").arg(i);a.frame=i*4+3;a.request.prompt="Fixture prompt";a.request.crop169=true;a.request.frame=a.frame;list<<a;}return list;}
-static QJsonObject imageResponse(){QImage image(16,12,QImage::Format_RGB32);image.fill(Qt::blue);QByteArray bytes;QBuffer b(&bytes);b.open(QIODevice::WriteOnly);image.save(&b,"PNG");return {{"candidates",QJsonArray{QJsonObject{{"content",QJsonObject{{"parts",QJsonArray{QJsonObject{{"inlineData",QJsonObject{{"mimeType","image/png"},{"data",QString::fromLatin1(bytes.toBase64())}}}}}}}}}}}};}
+static QJsonObject imageResponse(QSize size = {16, 12}, bool noisy = false) {
+    QImage image(size, QImage::Format_RGB32);
+    if (noisy) {
+        QRandomGenerator random(1234);
+        for (int y = 0; y < image.height(); ++y) {
+            auto* row = reinterpret_cast<QRgb*>(image.scanLine(y));
+            for (int x = 0; x < image.width(); ++x) row[x] = random.generate() | 0xff000000u;
+        }
+    } else {
+        image.fill(Qt::blue);
+    }
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    check(image.save(&buffer, "PNG"), "fixture PNG encoding failed");
+    const QJsonObject part{{"inlineData", QJsonObject{{"mimeType", "image/png"},
+                                                     {"data", QString::fromLatin1(bytes.toBase64())}}}};
+    const QJsonObject candidate{{"content", QJsonObject{{"parts", QJsonArray{part}}}}};
+    return {{"candidates", QJsonArray{candidate}}};
+}
 static QJsonObject result(const QString& key){return {{"key",key},{"response",imageResponse()}};}
 static BatchServiceOptions options(Fixture& f,const QString& path){BatchServiceOptions o;o.endpoint=f.endpoint();o.storagePath=path+"/journal.json";o.outputDirectory=path+"/outputs";o.apiKey=[]{return QString("fixture-key");};o.pollIntervalMs=10;o.timeoutMs=300;return o;}
 static BatchImageJob job(BatchImageService& service,const QString& id){for(const auto& j:service.jobs())if(j.id==id)return j;throw std::runtime_error("job missing");}
@@ -59,12 +79,71 @@ int main(int argc,char** argv){QCoreApplication app(argc,argv);QStandardPaths::s
             return json({{"metadata",QJsonObject{{"state","BATCH_STATE_SUCCEEDED"}}},{"response",QJsonObject{{"inlinedResponses",QJsonObject{{"inlinedResponses",QJsonArray{result("key-1"),result("key-0")}}}}}}});};
         BatchImageService service(o);int delivered=0;QObject::connect(&service,&BatchImageService::itemFinished,[&](auto,int,auto,auto){++delivered;});
         const auto id=service.submit(items(),"Inline","canvas-1",42,"origin");awaitDone(service,id);auto j=job(service,id);
+        if (j.state != "BATCH_STATE_SUCCEEDED" || delivered != 2) {
+            std::cerr << j.state.toStdString() << ": " << j.error.toStdString() << " (delivered " << delivered << ")\n";
+            for (const auto& item : j.items) std::cerr << item.key.toStdString() << ": " << item.error.toStdString() << '\n';
+        }
         check(j.state=="BATCH_STATE_SUCCEEDED" && delivered==2,"current state or nested inline result not recognized");
         check(QImage(j.items[1].output).text("frame")=="8" && QImage(j.items[0].output).size()==QSize(16,9),"key mapping, frame metadata or crop lost");
         check(waitFor([&]{return history.history().size()==2;}),"Batch history not recorded");check(history.history().first().owner=="canvas-1:42","history provenance lost");
-        const auto payload=QJsonDocument::fromJson(f.received.first().body).object()["batch"].toObject();check(payload["displayName"]=="Inline" && payload.contains("inputConfig"),"REST payload does not use canonical fields");
+        const auto payload=QJsonDocument::fromJson(f.received.first().body).object()["batch"].toObject();check(payload["displayName"].toString().endsWith(" Inline") && payload.contains("inputConfig"),"REST payload does not use canonical fields");
         check(f.received.first().headers.value("x-goog-api-key")=="fixture-key","authentication header missing");
         service.refresh();check(delivered==2 && f.count("/v1beta/batches/inline")==1,"terminal Batch fetched twice");
+    }
+    {
+        QTemporaryDir dir;
+        Fixture fixture;
+        GenerationQueue history(dir.filePath("history.json"));
+        history.setConcurrency(1);
+        const auto running = history.enqueue({}, [](auto) { return GenerationQueue::Cancel{}; });
+        check(waitFor([&] { return history.tasks().first().state == TaskState::Running; }), "queue fixture did not start");
+        auto options = ::options(fixture, dir.path());
+        options.historyQueue = &history;
+        options.timeoutMs = 5000;
+        auto pending = storedJob("BATCH_STATE_PENDING", "batches/twenty");
+        QJsonArray requests, replies;
+        const auto image = imageResponse({512, 512}, true);
+        for (int frame = 0; frame < 20; ++frame) {
+            const auto key = QString("frame-%1").arg(frame);
+            requests.append(QJsonObject{{"key", key}, {"frame", frame}, {"prompt", "Fixture"}});
+            replies.prepend(QJsonObject{{"key", key}, {"response", image}});
+        }
+        pending["items"] = requests;
+        writeJournal(options.storagePath, pending);
+        const auto response = json({{"done", true}, {"response", QJsonObject{{"inlinedResponses", replies}}}});
+        fixture.handle = [response](const Request&) { return response; };
+        BatchImageService service(options);
+        int changes = 0, ticksWhileProcessing = 0, delivered = 0;
+        QObject::connect(&history, &GenerationQueue::changed, [&] { ++changes; });
+        QObject::connect(&service, &BatchImageService::itemFinished, [&](auto, int, auto, auto) { ++delivered; });
+        QTimer heartbeat;
+        QObject::connect(&heartbeat, &QTimer::timeout, [&] {
+            if (job(service, "saved").state == "Processing results") ++ticksWhileProcessing;
+        });
+        heartbeat.start(1);
+        check(waitFor([&] { return BatchImageService::terminal(job(service, "saved").state); }, 12000),
+              "twenty-frame Batch did not finish");
+        check(ticksWhileProcessing > 0, "event loop did not tick while saving twenty images");
+        std::cout << "20 images, " << response.body.size() << " response bytes, "
+                  << ticksWhileProcessing << " event loop ticks while processing\n";
+        check(delivered == 20 && changes == 1 && history.history().size() == 20,
+              "twenty Batch results did not reach history in one update");
+        const auto completed = job(service, "saved");
+        check(completed.state == "BATCH_STATE_SUCCEEDED" && history.tasks().first().id == running &&
+              history.tasks().first().state == TaskState::Running, "Batch history used the generation queue slot");
+        for (const auto& item : completed.items)
+            check(QImage(item.output).text("frame").toInt() == item.frame + 1, "out-of-order Batch result was mapped incorrectly");
+    }
+    {
+        QTemporaryDir dir;
+        Fixture fixture;
+        auto opts = options(fixture, dir.path());
+        BatchImageService service(opts);
+        const auto id = service.submit(items(), "Cancel preparation");
+        service.cancel(id);
+        awaitDone(service, id);
+        check(job(service, id).state == "BATCH_STATE_CANCELLED" && fixture.received.isEmpty(),
+              "cancelled preparation submitted remote work");
     }
     {
         QTemporaryDir dir;Fixture f;auto o=options(f,dir.path());o.inlineLimit=1;
@@ -104,7 +183,9 @@ int main(int argc,char** argv){QCoreApplication app(argc,argv);QStandardPaths::s
     {
         QTemporaryDir dir;Fixture f;auto o=options(f,dir.path());
         f.handle=[](const Request& r){if(r.path.contains("batchGenerateContent")){auto response=json({{"name","batches/cancelling"}});response.delay=40;return response;}if(r.path.endsWith(":cancel"))return json({});return json({{"done",true},{"error",QJsonObject{{"code",1},{"message","Cancelled"}}}});};
-        BatchImageService service(o);const auto id=service.submit(items(),"Cancel creation");service.cancel(id);check(!BatchImageService::terminal(job(service,id).state),"creation cancel prematurely assumed remote cancelled");awaitDone(service,id);
+        BatchImageService service(o);const auto id=service.submit(items(),"Cancel creation");
+        check(waitFor([&]{return !f.received.isEmpty();}), "creation request never started");
+        service.cancel(id);check(!BatchImageService::terminal(job(service,id).state),"creation cancel prematurely assumed remote cancelled");awaitDone(service,id);
         check(job(service,id).state=="BATCH_STATE_CANCELLED" && f.count("/v1beta/batches/cancelling:cancel")==1,"creation acknowledgement/cancel/status not followed");
     }
     {

@@ -13,6 +13,7 @@ struct SortOrder {
 
 // Extensions offered to Explorer and accepted when browsing a folder.
 QStringList associatedExtensions();
+bool isModelFile(const QString& path);
 bool isSupportedImage(const QString& path);
 // Explorer order: case-insensitive, digits compared by value ("img2" < "img10").
 int compareNatural(const QString& left,const QString& right);

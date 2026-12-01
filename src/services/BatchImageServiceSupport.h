@@ -15,6 +15,34 @@
 #include <algorithm>
 
 namespace Services {
+struct BatchImageService::ResponseBuffer {
+    QList<QByteArray> chunks;
+    qint64 size{0};
+    bool oversized{false};
+
+    void read(QNetworkReply* reply, qint64 limit) {
+        if (oversized || !reply->bytesAvailable()) return;
+        auto chunk = reply->readAll();
+        size += chunk.size();
+        if (size > limit) {
+            oversized = true;
+            reply->abort();
+            return;
+        }
+        chunks.append(std::move(chunk));
+    }
+
+    QByteArray takeBytes() {
+        if (chunks.size() == 1) return chunks.takeFirst();
+        QByteArray bytes;
+        bytes.reserve(size);
+        for (auto& chunk : chunks) {
+            bytes.append(chunk);
+            chunk.clear();
+        }
+        return bytes;
+    }
+};
 namespace {
 QString batchAccount(const QString& key) {
     return QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha256).toHex());

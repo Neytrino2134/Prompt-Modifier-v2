@@ -27,6 +27,7 @@
 
 #include "GraphExecutionContext.h"
 #include "ImageOutputInputs.h"
+#include "canvas/ImageInputSources.h"
 
 namespace Services {
 
@@ -58,6 +59,8 @@ void GraphExecutionEngine::resolveNodeInputs(NodeExecutionContext &context) {
         if (connection->getToNodeId() == nodeId)
             upstream.push_back(connection);
     QStringList outputPrompts;
+    std::vector<std::string> linkedImageInputs;
+    bool hasLinkedImageInputs = false;
     if(config->getKind()==Canvas::NodeKind::ImageOutput) {
         incomingText=QString::fromStdString(config->getProperty("output_live_prompt","0")=="1"?config->getProperty("output_local_prompt",""):config->getContentText());
         if(!incomingText.isEmpty())outputPrompts<<incomingText;
@@ -115,6 +118,12 @@ void GraphExecutionEngine::resolveNodeInputs(NodeExecutionContext &context) {
             } else if (conn->getDataType() == Canvas::PortDataType::Image || conn->getDataType() == Canvas::PortDataType::Svg ||
                        (conn->getDataType() == Canvas::PortDataType::Any && value.isImages())) {
                 const auto allImgs = value.imagePaths();
+                if (config->getKind() == Canvas::NodeKind::ImageInput && conn->getToPortId() == "in_image") {
+                    hasLinkedImageInputs = true;
+                    for (const auto& path : allImgs)
+                        if (!path.isEmpty()) linkedImageInputs.push_back(path.toStdString());
+                    continue;
+                }
                 if(config->getKind()==Canvas::NodeKind::ImageOutput){incomingImages<<allImgs;continue;}
                 if (config->getKind() == Canvas::NodeKind::ComfyWorkflow) {
                     if (conn->getToPortId() == "in_mask")
@@ -160,6 +169,12 @@ void GraphExecutionEngine::resolveNodeInputs(NodeExecutionContext &context) {
                 }
             }
         }
+    }
+
+    if (hasLinkedImageInputs) {
+        Canvas::ImageInputSources::setLinked(*config, linkedImageInputs);
+        Canvas::ImageInputSources::setLinked(*node, linkedImageInputs);
+        incomingImage = QString::fromStdString(config->getImagePathA());
     }
 
     context.incomingText = std::move(incomingText);

@@ -42,9 +42,9 @@ bool CanvasWidget::updateMediaDragGesture(QMouseEvent *event, const Canvas::Poin
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_orbitingNodeId));
         if (node) {
             QPoint diff = event->pos() - m_orbitStartMousePos;
-            float newYaw = m_orbitInitialYaw + static_cast<float>(diff.x()) * 0.75f;
+            float newYaw = m_orbitInitialYaw - static_cast<float>(diff.x()) * 0.75f;
             float newPitch =
-                std::clamp(m_orbitInitialPitch + static_cast<float>(diff.y()) * 0.75f, -85.0f, 85.0f);
+                std::clamp(m_orbitInitialPitch - static_cast<float>(diff.y()) * 0.75f, -85.0f, 85.0f);
             node->setProperty("threed_yaw", std::to_string(newYaw));
             node->setProperty("threed_pitch", std::to_string(newPitch));
             node->markDirty();

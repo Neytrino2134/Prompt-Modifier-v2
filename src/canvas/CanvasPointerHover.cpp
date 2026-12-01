@@ -390,7 +390,10 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             float nh = node->getBounds().height;
             float hdrH = node->getHeaderHeight();
 
-            if (localY > hdrH) {
+            if (node->getKind() == Canvas::NodeKind::ImageInput) {
+                if (Canvas::ImageInputLayout(*node).previewActionsHovered({localX, localY}))
+                    hitImageNodeId = node->getId();
+            } else if (localY > hdrH) {
                 std::string imgPath =
                     !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
                 if(node->getKind()==Canvas::NodeKind::ImageEditor)imgPath=Canvas::ImageEditorLayout::resultPath(*node);
@@ -672,14 +675,20 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 const auto rect=Canvas::ImageInputLayout(*textHover).sourceAction(i);const auto b=textHover->getBounds();
                 StyledTooltip::showTooltip(I18n::text(tips[i]),globalAnchor(b.x+float(rect.center().x()),b.y+float(rect.top())),TooltipPlacement::Top);
             }
+            if (control == Canvas::ImageInputLayout::PreviewCopy) {
+                const auto rect = Canvas::ImageInputLayout(*textHover).previewActionButton(control);
+                const auto bounds = textHover->getBounds();
+                StyledTooltip::showTooltip(I18n::text("Copy Image"),
+                    globalAnchor(bounds.x + float(rect.center().x()), bounds.y + float(rect.top())), TooltipPlacement::Top);
+            }
             if(control==Canvas::ImageInputLayout::RotateLeft||control==Canvas::ImageInputLayout::RotateRight) {
                 const Canvas::ImageInputLayout layout(*textHover);const bool right=control==Canvas::ImageInputLayout::RotateRight;
-                const auto rect=layout.rotateButton(right);const auto bounds=textHover->getBounds();
+                const auto rect=layout.previewActionButton(control);const auto bounds=textHover->getBounds();
                 StyledTooltip::showTooltip(right?"Повернуть на +90°":"Повернуть на −90°",
                     globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
             }
             if(control==Canvas::ImageInputLayout::FullscreenToggle) {
-                const Canvas::ImageInputLayout layout(*textHover);const auto rect=layout.fullscreenButton();const auto bounds=textHover->getBounds();
+                const Canvas::ImageInputLayout layout(*textHover);const auto rect=layout.previewActionButton(control);const auto bounds=textHover->getBounds();
                 StyledTooltip::showTooltip(I18n::text(layout.fullscreen?"Exit fullscreen editing":"Fullscreen editing"),
                     globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top,"",
                     I18n::text("Tabs on top, Input on the left, Output on the right, settings in a floating panel."));

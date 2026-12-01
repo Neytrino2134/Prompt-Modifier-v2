@@ -13,7 +13,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include "services/GlbModelLoader.h"
+#include "modelviewer/GlbViewport.h"
 #include <memory>
 
 namespace UI {
@@ -23,7 +23,7 @@ ThreeDViewerModal::ThreeDViewerModal(
     const QString& previewImagePath,
     QWidget* parent
 ) : QDialog(parent), m_modelPath(modelPathOrUrl), m_previewPath(previewImagePath) {
-    setWindowTitle("3D Asset Viewer & Inspector — .GLB / .OBJ");
+    setWindowTitle("3D Asset Viewer & Inspector — GLB");
     resize(880, 680);
     setMinimumSize(640, 480);
     setupUi();
@@ -73,17 +73,10 @@ void ThreeDViewerModal::setupUi() {
 
     mainLayout->addWidget(topBar);
 
-    // Main 3D Viewport Box
-    auto* viewportBox = new QFrame(this);
-    viewportBox->setStyleSheet(QString("background-color: %1; border: 1px solid #334155; border-radius: 8px;").arg(m_currentBg));
-    auto* viewportLayout = new QVBoxLayout(viewportBox);
-    viewportLayout->setContentsMargins(16, 16, 16, 16);
-
-    m_imageLabel = new QLabel(viewportBox);
-    m_imageLabel->setAlignment(Qt::AlignCenter);
-    viewportLayout->addWidget(m_imageLabel, 1);
-
-    mainLayout->addWidget(viewportBox, 1);
+    m_viewport = new ModelViewer::GlbViewport(this);
+    m_viewport->setBackground(QColor(m_currentBg));
+    m_viewport->setSource(m_modelPath);
+    mainLayout->addWidget(m_viewport, 1);
 
     // Bottom Action Bar
     auto* bottomBar = new QWidget(this);
@@ -116,51 +109,11 @@ void ThreeDViewerModal::setupUi() {
 
     mainLayout->addWidget(bottomBar);
 
-    updatePreview();
 }
 
 void ThreeDViewerModal::onSetBackground(const QString& hex) {
     m_currentBg = hex;
-    if (m_imageLabel && m_imageLabel->parentWidget()) {
-        m_imageLabel->parentWidget()->setStyleSheet(
-            QString("background-color: %1; border: 1px solid #334155; border-radius: 8px;").arg(m_currentBg)
-        );
-    }
-    if (m_previewPath.isEmpty() || !QFile::exists(m_previewPath)) {
-        updatePreview();
-    }
-}
-
-void ThreeDViewerModal::updatePreview() {
-    if (!m_previewPath.isEmpty() && QFile::exists(m_previewPath)) {
-        QPixmap pm(m_previewPath);
-        if (!pm.isNull()) {
-            m_imageLabel->setPixmap(pm.scaled(640, 480, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-            return;
-        }
-    }
-
-    if (!m_modelPath.isEmpty()) {
-        auto mesh = Services::GlbModelLoader::instance().loadModel(m_modelPath);
-        if (mesh && !mesh->triangles.empty()) {
-            Services::GlbRenderOptions opt;
-            opt.width = 640;
-            opt.height = 480;
-            opt.yaw = 25.0f;
-            opt.pitch = 15.0f;
-            opt.distance = 2.5f;
-            opt.wireframe = false;
-            opt.backgroundColor = QColor(m_currentBg);
-            QImage rendered = Services::GlbModelLoader::renderMesh(*mesh, opt);
-            if (!rendered.isNull()) {
-                m_imageLabel->setPixmap(QPixmap::fromImage(rendered));
-                return;
-            }
-        }
-    }
-
-    // Default 3D Asset illustration
-    m_imageLabel->setText("<b>📦 3D Model Asset Ready</b><br><br>" + m_modelPath.toHtmlEscaped() + "<br><br><span style='color: #64748b;'>Click 'Open in 3D App' to inspect in full interactive 3D with turntable lighting.</span>");
+    m_viewport->setBackground(QColor(hex));
 }
 
 void ThreeDViewerModal::onOpenInSystemApp() {

@@ -40,18 +40,19 @@ void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::Node
         auto source = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(c->getFromNodeId()));
         if (!source)
             continue;
-        if (c->getDataType() == Canvas::PortDataType::Text ||
-            c->getDataType() == Canvas::PortDataType::Prompt) {
+        const auto& port = c->getToPortId();
+        if (port == "in_image_a" || port == "in_image" || port == "in_image_b") {
+            Services::DataReaderPayload::State projected;
+            Services::DataReaderPayload::append(
+                projected, Services::DataReaderPayload::snapshot(m_scene, c->getFromNodeId(),
+                                                                 c->getFromPortId(), {node->getId()}));
+            auto& dest = port == "in_image_b" ? imagesB : imagesA;
+            for (const auto& path : projected.images)
+                dest << QString::fromStdString(path);
+        } else if (c->getDataType() == Canvas::PortDataType::Text ||
+                   c->getDataType() == Canvas::PortDataType::Prompt) {
             const QString text = QString::fromStdString(source->getContentText());
             Services::ImageEditorPlan::addPromptInput(gathered, text);
-        } else if (c->getDataType() == Canvas::PortDataType::Image || c->getDataType() == Canvas::PortDataType::Svg) {
-            Services::DataReaderPayload::State projected;
-            Services::DataReaderPayload::append(projected,Services::DataReaderPayload::snapshot(m_scene,c->getFromNodeId(),c->getFromPortId()));
-            QStringList paths;for(const auto& path:projected.images)paths<<QString::fromStdString(path);
-            auto &dest = c->getToPortId() == "in_image_b" ? imagesB : imagesA;
-            for (const auto &p : paths)
-                if (c->getToPortId() != "in_image_b" || !p.isEmpty())
-                    dest << p;
         }
     }
     const auto plan = Services::ImageEditorPlan::build(*node, std::move(gathered), m_documentId);
@@ -76,47 +77,6 @@ void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::Node
             service.submit(items, QString::fromStdString(node->getTitle()), origin, node->getId(), token);
         node->setGenerating(true);
         node->setProperty("active_batch_id", id.toStdString());
-        QPointer<CanvasWidget> guard(this);
-        auto connection = std::make_shared<QMetaObject::Connection>();
-        *connection =
-            connect(&service, &Services::BatchImageService::itemFinished, this,
-                    [guard, node, id, origin, token](const QString &job, int frame, const QString &path,
-                                                     const QString &error) {
-                        if (job != id)
-                            return;
-                        if (guard && !path.isEmpty())
-                            emit guard->imageResultReady(origin, node->getId(), frame, path, token);
-                        if (!path.isEmpty()) {
-                            auto outputs = node->getEditorOutputImages();
-                            if (frame >= int(outputs.size()))
-                                outputs.resize(frame + 1);
-                            outputs[frame] = path.toStdString();
-                            node->setEditorOutputImages(outputs);
-                            node->setOutputImagePath(path.toStdString());
-                        }
-                        node->setProperty("frame_error_" + std::to_string(frame), error.toStdString());
-                        node->markDirty();
-                        if (guard && guard->m_scene.getEntity(node->getId()) == node) {
-                            guard->m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                            guard->update();
-                        }
-                    });
-        auto finishConnection = std::make_shared<QMetaObject::Connection>();
-        *finishConnection =
-            connect(&service, &Services::BatchImageService::jobFinished, this,
-                    [guard, node, id, connection, finishConnection](const QString &job, bool ok) {
-                        if (job != id)
-                            return;
-                        QObject::disconnect(*connection);
-                        QObject::disconnect(*finishConnection);
-                        node->setGenerating(false);
-                        node->setProperty("active_batch_id", "");
-                        if (guard) {
-                            guard->update();
-                            emit guard->statusMessageChanged(
-                                ok ? "Batch images ready." : "Batch failed; see Task Queue / Batch Jobs.");
-                        }
-                    });
         update();
         return;
     }

@@ -1,5 +1,7 @@
 #include "debug/IdleCpuProfiler.h"
 #include "services/MediaPlayback.h"
+#include "services/PreviewImageCache.h"
+#include "modelviewer/GlbPreviewSession.h"
 #include "app/Localization.h"
 #include "app/GlassAppearance.h"
 #include "CanvasWidgetSupport.h"
@@ -25,6 +27,13 @@ QRect glassVisibleRect(CanvasWidget* canvas, QWidget* surface) {
 }
 
 CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
+    connect(&ModelViewer::CanvasPreviews::instance(), &ModelViewer::CanvasPreviews::frameReady, this, [this](quint64 id) {
+        if (!m_imageRenderer || !m_scene.getEntity(id)) return;
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(id);
+        requestFrame();
+    });
+    connect(&Services::PreviewImageCache::instance(), &Services::PreviewImageCache::canvasPreviewReady,
+            this, [this] { if (isVisible()) update(); });
     connect(&I18n::Controller::instance(),&I18n::Controller::languageChanged,this,[this] {refreshAllNodes();});
     // Normal / Batch is global: every generation node animates its switch and repaints together.
     connect(&Services::BatchMode::instance(),&Services::BatchMode::changed,this,[this](bool on) {

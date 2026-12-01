@@ -31,6 +31,7 @@ public:
     static GenerationQueue& instance();
     explicit GenerationQueue(const QString& storagePath, QObject* parent = nullptr);
     QString enqueue(GenerationTask task, Work work, Done consumer = {},bool awaitCancellation=false);
+    void recordCompleted(QVector<GenerationTask> tasks);
     bool cancel(const QString& id);
     void setResultDetails(const QString& id,const QStringList& outputs,const QJsonArray& artifacts);
     void clearFinished();

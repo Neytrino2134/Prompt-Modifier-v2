@@ -45,17 +45,18 @@ std::wstring filesystemPath(IShellItem* item) {
 }
 }
 
-class __declspec(uuid("02d2e5b6-8587-4d00-b681-ab769aad41b3")) PasteAsFileCommand final
+template<class Command>
+class FolderCommand
     : public RuntimeClass<RuntimeClassFlags<ClassicCom>,IExplorerCommand,IObjectWithSite> {
 public:
-    IFACEMETHODIMP GetTitle(IShellItemArray*,LPWSTR* name) override {return SHStrDupW(L"Вставить как файл",name);}
+    IFACEMETHODIMP GetTitle(IShellItemArray*,LPWSTR* name) override {return SHStrDupW(Command::Title,name);}
     IFACEMETHODIMP GetIcon(IShellItemArray*,LPWSTR* icon) override {return SHStrDupW((launcherPath()+L",0").c_str(),icon);}
     IFACEMETHODIMP GetToolTip(IShellItemArray*,LPWSTR* tip) override {*tip=nullptr;return E_NOTIMPL;}
-    IFACEMETHODIMP GetCanonicalName(GUID* guid) override {*guid=__uuidof(PasteAsFileCommand);return S_OK;}
+    IFACEMETHODIMP GetCanonicalName(GUID* guid) override {*guid=__uuidof(Command);return S_OK;}
     IFACEMETHODIMP GetState(IShellItemArray* items,BOOL,EXPCMDSTATE* state) override {
         DWORD count=0;
         if(items)items->GetCount(&count);
-        *state=(count<=1&&clipboardHasSavableContent())?ECS_ENABLED:ECS_HIDDEN;
+        *state=(count<=1&&(!Command::RequiresClipboard || clipboardHasSavableContent()))?ECS_ENABLED:ECS_HIDDEN;
         return S_OK;
     }
     IFACEMETHODIMP Invoke(IShellItemArray* items,IBindCtx*) override {
@@ -67,7 +68,7 @@ public:
         // "C:\" would end in \" and escape the closing quote.
         if(folder.back()==L'\\')folder+=L'\\';
         const auto exe=launcherPath();
-        std::wstring command=L"\""+exe+L"\" --paste-as-file \""+folder+L"\"";
+        std::wstring command=L"\""+exe+L"\" "+Command::Argument+L" \""+folder+L"\"";
         STARTUPINFOW startup{sizeof(startup)};
         PROCESS_INFORMATION process{};
         if(!CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&startup,&process))
@@ -96,7 +97,24 @@ private:
     }
 };
 
+class __declspec(uuid("02d2e5b6-8587-4d00-b681-ab769aad41b3")) PasteAsFileCommand final
+    : public FolderCommand<PasteAsFileCommand> {
+public:
+    static constexpr auto Title = L"Вставить как файл";
+    static constexpr auto Argument = L"--paste-as-file";
+    static constexpr bool RequiresClipboard = true;
+};
+
+class __declspec(uuid("67c89522-d9fa-4c2a-b22a-cc7f4766d4cc")) MoveLastDownloadCommand final
+    : public FolderCommand<MoveLastDownloadCommand> {
+public:
+    static constexpr auto Title = L"Переместить сюда последний файл";
+    static constexpr auto Argument = L"--move-last-download";
+    static constexpr bool RequiresClipboard = false;
+};
+
 CoCreatableClass(PasteAsFileCommand)
+CoCreatableClass(MoveLastDownloadCommand)
 
 STDAPI DllGetClassObject(REFCLSID clsid,REFIID riid,void** result) {
     return Microsoft::WRL::Module<Microsoft::WRL::InProc>::GetModule().GetClassObject(clsid,riid,result);

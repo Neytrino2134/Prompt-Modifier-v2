@@ -6,6 +6,10 @@
 #include "WindowPlacementShortcuts.h"
 #include "MainWindowUiTypes.h"
 #include "ClipboardHub.h"
+#include "clipboardhub/DownloadSorter.h"
+#include "clipboardhub/DownloadSortStore.h"
+#include "clipboardhub/DownloadSortNotice.h"
+#include "clipboardhub/ExplorerMoveHotkey.h"
 #include "../services/ClipboardHistory.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
@@ -103,6 +107,32 @@ MainWindow::MainWindow(QWidget *parent, const QString &sessionPath, bool restore
     m_clipboardHistory = new Services::ClipboardHistory(
         m_testSessionDirectory ? m_testSessionDirectory->filePath("ClipboardHub") : QString(),
         !m_testSessionDirectory, this);
+    auto sortStorage = ClipboardHubTool::DownloadSort::storageDirectory();
+    if (m_testSessionDirectory) {
+        sortStorage = m_testSessionDirectory->filePath("DownloadSorter");
+        const auto isolatedRoot = m_testSessionDirectory->filePath("Downloads");
+        QString error;
+        auto state = ClipboardHubTool::DownloadSort::load(sortStorage, &error);
+        state["root"] = isolatedRoot;
+        QDir().mkpath(isolatedRoot);
+        ClipboardHubTool::DownloadSort::save(sortStorage, state, &error);
+    }
+    m_downloadSorter = new ClipboardHubTool::DownloadSorter(sortStorage, this);
+    if (!qApp->arguments().contains("--smoke-test"))
+        ClipboardHubTool::installExplorerMoveHotkey(m_downloadSorter, [sorter = m_downloadSorter](const QString& folder) {
+            sorter->moveLastTo(folder);
+        });
+    connect(m_downloadSorter, &ClipboardHubTool::DownloadSorter::movedByExplorer, this,
+            [this](const QString& path, const QString& error) {
+        const auto message = path.isEmpty() ? error : "Перемещён файл " + QFileInfo(path).fileName();
+        m_downloadSortNotice = ClipboardHubTool::showDownloadSortNotice(message, path, m_downloadSortNotice);
+    });
+    connect(m_downloadSorter, &ClipboardHubTool::DownloadSorter::moved, this, [this](const QString& path, int count) {
+        const QFileInfo file(path);
+        const auto message = count == 1 ? QString("%1 → %2").arg(file.fileName(), file.dir().dirName())
+            : QString("Перемещено файлов: %1\nПоследний: %2").arg(count).arg(file.fileName());
+        m_downloadSortNotice = ClipboardHubTool::showDownloadSortNotice(message, path, m_downloadSortNotice);
+    });
 
     // Initialize System Tray Manager
     m_trayManager = std::make_unique<TrayManager>(this);
@@ -180,9 +210,11 @@ MainWindow::MainWindow(QWidget *parent, const QString &sessionPath, bool restore
 }
 
 MainWindow::~MainWindow() {
+    if (m_downloadSortNotice) m_downloadSortNotice->close();
     delete m_regionCapture.data();
     delete m_clipboardHub.data();
     delete m_captureClipboardHub.data();
+    delete m_downloadSorter;
 #ifdef _WIN32
     if (m_clipboardHotkeyRegistered)
         UnregisterHotKey(reinterpret_cast<HWND>(winId()), ClipboardHotkeyId);
@@ -193,7 +225,7 @@ MainWindow::~MainWindow() {
 
 void MainWindow::showClipboardHub() {
     if (!m_clipboardHub) {
-        m_clipboardHub = new UI::ClipboardHub(m_clipboardHistory);
+        m_clipboardHub = new UI::ClipboardHub(m_clipboardHistory, m_downloadSorter);
         m_clipboardHub->onSendToCanvas = [this](const QString &path) {
             m_canvasWidget->importImageFiles({path}, m_canvasWidget->getCamera().getPosition());
         };

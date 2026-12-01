@@ -1,3 +1,4 @@
+#include "modelviewer/GlbViewport.h"
 #include "ImageViewerWindow.h"
 #include "ExplorerSortOrder.h"
 #include "FileAssociations.h"
@@ -202,7 +203,9 @@ void ImageViewerWindow::buildUi() {
     m_canvas=new UI::ImageViewerCanvas(m_stack);
     m_canvas->zoomChanged=[this](double zoom){updateZoom(zoom);};
     m_canvas->installEventFilter(this);
-    m_stack->addWidget(empty);m_stack->addWidget(m_canvas);
+    m_modelViewport = new ModelViewer::GlbViewport(m_stack);
+    connect(m_modelViewport, &ModelViewer::GlbViewport::zoomChanged, this, &ImageViewerWindow::updateZoom);
+    m_stack->addWidget(empty);m_stack->addWidget(m_canvas);m_stack->addWidget(m_modelViewport);
     layout->addWidget(m_stack,1);
 
     m_filmstrip=new Filmstrip(central);m_filmstrip->setObjectName("filmstrip");
@@ -267,16 +270,16 @@ QWidget* ImageViewerWindow::buildToolbar() {
     layout->addWidget(m_indexLabel);
     button(UI::IconType::ChevronRight,L("Next (Right)","Следующее (→)"),[this]{step(1);});
     separator();
-    button(UI::IconType::Minus,L("Zoom out (Ctrl+-)","Уменьшить (Ctrl+-)"),[this]{m_canvas->zoomFromImageCenter(m_canvas->zoom()/1.25);});
+    button(UI::IconType::Minus,L("Zoom out (Ctrl+-)","Уменьшить (Ctrl+-)"),[this]{setViewZoom(viewZoom()/1.25);});
     m_zoomSlider=new QSlider(Qt::Horizontal,bar);m_zoomSlider->setRange(0,1000);m_zoomSlider->setFixedWidth(130);m_zoomSlider->setFocusPolicy(Qt::NoFocus);
-    connect(m_zoomSlider,&QSlider::valueChanged,this,[this](int value){m_canvas->zoomFromImageCenter(zoomFromSlider(value));});
+    connect(m_zoomSlider,&QSlider::valueChanged,this,[this](int value){setViewZoom(zoomFromSlider(value));});
     layout->addWidget(m_zoomSlider);
-    button(UI::IconType::Plus,L("Zoom in (Ctrl++)","Увеличить (Ctrl++)"),[this]{m_canvas->zoomFromImageCenter(m_canvas->zoom()*1.25);});
+    button(UI::IconType::Plus,L("Zoom in (Ctrl++)","Увеличить (Ctrl++)"),[this]{setViewZoom(viewZoom()*1.25);});
     m_zoomLabel=new QLabel("100%",bar);m_zoomLabel->setObjectName("zoomLabel");m_zoomLabel->setFixedWidth(56);m_zoomLabel->setAlignment(Qt::AlignCenter);
     layout->addWidget(m_zoomLabel);
-    auto* actual=button(UI::IconType::Search,L("Actual size (Ctrl+0)","Реальный размер (Ctrl+0)"),[this]{m_canvas->zoomFromImageCenter(1.0);},"1:1");
+    auto* actual=button(UI::IconType::Search,L("Actual size (Ctrl+0)","Реальный размер (Ctrl+0)"),[this]{setViewZoom(1.0);},"1:1");
     actual->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    button(UI::IconType::FullscreenBox,L("Fit to window (F)","Вписать в окно (F)"),[this]{m_canvas->fit();});
+    button(UI::IconType::FullscreenBox,L("Fit to window (F)","Вписать в окно (F)"),[this]{fitView();});
     separator();
     button(UI::IconType::Copy,L("Copy image (Ctrl+C)","Копировать изображение (Ctrl+C)"),[this]{copyImage();});
     separator();
@@ -344,10 +347,10 @@ void ImageViewerWindow::buildActions() {
     action({}, {QKeySequence(Qt::Key_Right),QKeySequence(Qt::Key_PageDown),QKeySequence(Qt::Key_Space)},[this]{step(1);});
     action({}, {QKeySequence(Qt::Key_Home)},[this]{if(!m_files.isEmpty()){m_lastStep=1;showIndex(0);}});
     action({}, {QKeySequence(Qt::Key_End)},[this]{if(!m_files.isEmpty()){m_lastStep=-1;showIndex(int(m_files.size())-1);}});
-    action({}, {QKeySequence(Qt::Key_F)},[this]{m_canvas->fit();});
-    action({}, {QKeySequence("Ctrl+0")},[this]{m_canvas->zoomFromImageCenter(1.0);});
-    action({}, {QKeySequence("Ctrl+="),QKeySequence("Ctrl++"),QKeySequence(Qt::Key_Plus)},[this]{m_canvas->zoomFromImageCenter(m_canvas->zoom()*1.25);});
-    action({}, {QKeySequence("Ctrl+-"),QKeySequence(Qt::Key_Minus)},[this]{m_canvas->zoomFromImageCenter(m_canvas->zoom()/1.25);});
+    action({}, {QKeySequence(Qt::Key_F)},[this]{fitView();});
+    action({}, {QKeySequence("Ctrl+0")},[this]{setViewZoom(1.0);});
+    action({}, {QKeySequence("Ctrl+="),QKeySequence("Ctrl++"),QKeySequence(Qt::Key_Plus)},[this]{setViewZoom(viewZoom()*1.25);});
+    action({}, {QKeySequence("Ctrl+-"),QKeySequence(Qt::Key_Minus)},[this]{setViewZoom(viewZoom()/1.25);});
     action({}, {QKeySequence(Qt::Key_F5)},[this]{reloadFolder();});
     action({}, {QKeySequence(Qt::Key_Escape)},[this]{if(isFullScreen())toggleFullScreen();else if(m_cleanView)setCleanView(false);else close();});
     m_fullScreenAction=action(L("Full screen","Полный экран"),{QKeySequence(Qt::Key_F11),QKeySequence(Qt::Key_Return)},[this]{toggleFullScreen();});
@@ -426,7 +429,7 @@ void ImageViewerWindow::setFolder(const QString& folder,const QString& select) {
     rebuildFilmstrip();
     m_index=-1;
     showIndex(m_files.isEmpty()?-1:index);
-    if(m_files.isEmpty())showStatus(L("No images in this folder","В папке нет изображений"));
+    if(m_files.isEmpty())showStatus(L("No images or GLB files in this folder","В папке нет изображений или GLB"));
 }
 
 void ImageViewerWindow::setSortOrder(SortOrder order,bool persist) {
@@ -475,6 +478,10 @@ void ImageViewerWindow::rebuildFilmstrip() {
     for(int i=0;i<m_files.size();++i) {
         auto* item=new QListWidgetItem(placeholder,{},m_filmstrip);
         item->setData(PathRole,m_files[i]);item->setToolTip(QFileInfo(m_files[i]).fileName());
+        if (isModelFile(m_files[i])) {
+            item->setText("GLB");
+            item->setData(ThumbRequestedRole,true);
+        }
         item->setSizeHint(m_filmstrip->gridSize());
         m_rows.insert(m_files[i],i);
     }
@@ -486,16 +493,28 @@ QString ImageViewerWindow::currentPath() const {
 
 void ImageViewerWindow::showIndex(int index) {
     if(m_files.isEmpty()||index<0) {
-        m_index=-1;m_image={};m_error.clear();m_canvas->setImage({});m_stack->setCurrentIndex(0);updateInfo();return;
+        m_index=-1;m_image={};m_error.clear();m_canvas->setImage({});m_modelViewport->setSource({});m_stack->setCurrentIndex(0);updateInfo();return;
     }
     m_index=std::clamp(index,0,int(m_files.size())-1);
-    m_stack->setCurrentIndex(1);
     {
         const QSignalBlocker block(m_filmstrip);
         m_filmstrip->setCurrentRow(m_index);
     }
     m_filmstrip->scrollToItem(m_filmstrip->item(m_index),QAbstractItemView::PositionAtCenter);
     const auto path=currentPath();
+    if (isModelFile(path)) {
+        m_image = {};
+        m_error.clear();
+        m_canvas->setImage({});
+        m_modelViewport->setSource(path);
+        m_stack->setCurrentWidget(m_modelViewport);
+        updateZoom(m_modelViewport->zoom());
+        updateInfo();
+        m_thumbnailTimer.start();
+        return;
+    }
+    m_modelViewport->setSource({});
+    m_stack->setCurrentWidget(m_canvas);
     if(const auto cached=m_decoder.cached(path);!cached.isNull())applyImage(cached,{});
     else {
         // Keep the previous picture on screen until the new one is decoded: no flash.
@@ -520,7 +539,7 @@ void ImageViewerWindow::prefetch() {
     QStringList keep{currentPath()};
     for(const int offset:{m_lastStep,-m_lastStep,2*m_lastStep}) {
         const auto path=m_files[((m_index+offset)%count+count)%count];
-        if(!keep.contains(path)){keep<<path;m_decoder.request(path);}
+        if(!keep.contains(path) && !isModelFile(path)){keep<<path;m_decoder.request(path);}
     }
     m_decoder.retain(keep);
 }
@@ -548,6 +567,20 @@ void ImageViewerWindow::requestVisibleThumbnails() {
     }
 }
 
+double ImageViewerWindow::viewZoom() const {
+    return isModelFile(currentPath()) ? m_modelViewport->zoom() : m_canvas->zoom();
+}
+
+void ImageViewerWindow::setViewZoom(double zoom) {
+    if (isModelFile(currentPath())) m_modelViewport->setZoom(zoom);
+    else m_canvas->zoomFromImageCenter(zoom);
+}
+
+void ImageViewerWindow::fitView() {
+    if (isModelFile(currentPath())) m_modelViewport->resetView();
+    else m_canvas->fit();
+}
+
 void ImageViewerWindow::updateZoom(double zoom) {
     const QSignalBlocker block(m_zoomSlider);
     m_zoomSlider->setValue(sliderFromZoom(zoom));
@@ -563,9 +596,9 @@ void ImageViewerWindow::updateInfo() {
     m_indexLabel->setText(m_files.isEmpty()?QString("0 / 0"):QString("%1 / %2").arg(m_index+1).arg(m_files.size()));
     // A crowded toolbar must not squeeze the counter of a large folder.
     m_indexLabel->setMinimumWidth(std::max(64,m_indexLabel->sizeHint().width()));
-    m_dimensionsLabel->setText(m_image.isNull()?QString():QString("%1 × %2 px").arg(m_image.width()).arg(m_image.height()));
+    m_dimensionsLabel->setText(isModelFile(path) ? QString("GLB") : m_image.isNull()?QString():QString("%1 × %2 px").arg(m_image.width()).arg(m_image.height()));
     m_sizeLabel->setText(path.isEmpty()?QString():QLocale().formattedDataSize(file.size(),1,QLocale::DataSizeTraditionalFormat));
-    for(auto* send:m_sendButtons)send->setEnabled(!path.isEmpty()&&!m_bridge.busy());
+    for(auto* send:m_sendButtons)send->setEnabled(!path.isEmpty()&&!isModelFile(path)&&!m_bridge.busy());
 }
 
 void ImageViewerWindow::reloadFolder() {
@@ -578,7 +611,8 @@ void ImageViewerWindow::reloadFolder() {
     }
     if(files==m_files) {
         // Same names: the current file may still have been rewritten by an editor.
-        if(!current.isEmpty()&&m_decoder.cached(current).isNull())m_decoder.request(current);
+        if (isModelFile(current)) m_modelViewport->setSource(current, true);
+        else if(!current.isEmpty()&&m_decoder.cached(current).isNull())m_decoder.request(current);
         return;
     }
     int index=int(files.indexOf(current));
@@ -590,8 +624,10 @@ void ImageViewerWindow::reloadFolder() {
 }
 
 void ImageViewerWindow::sendToPromptModifier(const QString& target,bool wholeFolder) {
-    if(m_files.isEmpty()||m_bridge.busy())return;
-    const ImageBridge::Request request{target,wholeFolder?m_files.mid(0,ImageBridge::MaxFiles):QStringList{currentPath()}};
+    if(m_files.isEmpty()||m_bridge.busy()||isModelFile(currentPath()))return;
+    auto files = wholeFolder ? m_files : QStringList{currentPath()};
+    files.removeIf([](const QString& path) { return isModelFile(path); });
+    const ImageBridge::Request request{target,files.mid(0,ImageBridge::MaxFiles)};
     setSending(true);
     showStatus(L("Sending to PromptModifier...","Отправка в PromptModifier..."),0);
     m_bridge.send(request,[this,title=targetTitle(target)](const PromptModifierBridgeClient::Result& result) {
@@ -604,7 +640,7 @@ void ImageViewerWindow::sendToPromptModifier(const QString& target,bool wholeFol
 }
 
 void ImageViewerWindow::setSending(bool sending) {
-    for(auto* send:m_sendButtons)send->setEnabled(!sending&&!m_files.isEmpty());
+    for(auto* send:m_sendButtons)send->setEnabled(!sending&&!m_files.isEmpty()&&!isModelFile(currentPath()));
     if(sending)QApplication::setOverrideCursor(Qt::BusyCursor);else QApplication::restoreOverrideCursor();
 }
 
@@ -780,7 +816,7 @@ void ImageViewerWindow::revealInExplorer() {
 void ImageViewerWindow::openFileDialog() {
     QStringList patterns;for(const auto& extension:associatedExtensions())patterns<<"*."+extension;
     const auto file=QFileDialog::getOpenFileName(this,L("Open image","Открыть изображение"),m_folder,
-        L("Images","Изображения")+" ("+patterns.join(' ')+");;"+L("All files","Все файлы")+" (*.*)");
+        L("Images and GLB","Изображения и GLB")+" ("+patterns.join(' ')+" *.glb);;"+L("All files","Все файлы")+" (*.*)");
     if(!file.isEmpty())openPath(file);
 }
 

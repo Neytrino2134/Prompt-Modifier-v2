@@ -9,6 +9,7 @@
 #include <QtMath>
 #include <algorithm>
 #include <cmath>
+#include <atomic>
 
 namespace Services {
 
@@ -42,14 +43,16 @@ void GlbMesh::computeNormalsAndBounds() {
         boundingRadius = 1.0f;
 
     // Center and normalize vertex coordinates into [-1, 1] range for uniform camera framing
+    static std::atomic<quint64> nextIdentity{1};
+    identity = nextIdentity.fetch_add(1, std::memory_order_relaxed);
     const float scale = 1.0f / boundingRadius;
     for (auto &v : vertices) {
         v.position = (v.position - center) * scale;
     }
-    center = QVector3D(0.0f, 0.0f, 0.0f);
-    boundingRadius = 1.0f;
     minBounds = (minBounds - center) * scale;
     maxBounds = (maxBounds - center) * scale;
+    center = {};
+    boundingRadius = 1.f;
 
     // Compute face normals and smooth vertex normals
     for (auto &tri : triangles) {

@@ -15,6 +15,14 @@
 
 namespace UI {
 namespace {
+QString droppedGlb(const QMimeData* mime) {
+    if (!mime) return {};
+    const auto urls = mime->urls();
+    if (urls.size() != 1 || !urls.first().isLocalFile()) return {};
+    const QFileInfo file(urls.first().toLocalFile());
+    return file.suffix().compare("glb",Qt::CaseInsensitive)==0 && file.isFile()
+        ? file.absoluteFilePath() : QString{};
+}
 void acceptImageDrop(QDropEvent* event) {
     if(event->possibleActions()&Qt::CopyAction){event->setDropAction(Qt::CopyAction);event->accept();}
     else event->acceptProposedAction();
@@ -22,6 +30,7 @@ void acceptImageDrop(QDropEvent* event) {
 }
 
 void CanvasWidget::dragEnterEvent(QDragEnterEvent *event) {
+    if (!droppedGlb(event->mimeData()).isEmpty()) { acceptImageDrop(event); return; }
     if (event->mimeData() && event->mimeData()->hasFormat(kCatalogSpawnMime)) {event->setDropAction(Qt::CopyAction);event->accept();return;}
     if (event->mimeData() && Services::ImageDrop::canAccept(*event->mimeData())) {
         acceptImageDrop(event);
@@ -40,6 +49,7 @@ void CanvasWidget::dragEnterEvent(QDragEnterEvent *event) {
 }
 
 void CanvasWidget::dragMoveEvent(QDragMoveEvent *event) {
+    if (!droppedGlb(event->mimeData()).isEmpty()) { acceptImageDrop(event); return; }
     if (event->mimeData() && event->mimeData()->hasFormat(kCatalogSpawnMime)) {event->setDropAction(Qt::CopyAction);event->accept();return;}
     acceptImageDrop(event);
     updateImageDropHover(event->position().toPoint(),event->modifiers());
@@ -144,8 +154,27 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
     setProperty("imageDropPickedKind",QVariant());
     stopImageDropHover();
     const QMimeData *mimeData = event->mimeData();
-    if (!mimeData)
+    if (!mimeData) return;
+    const auto glb = droppedGlb(mimeData);
+    if (!glb.isEmpty()) {
+        const auto world = m_camera.screenToWorld(float(event->position().x()),float(event->position().y()),
+                                                  float(width()),float(height()));
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(world.x,world.y));
+        const bool create = !node || node->getKind() != Canvas::NodeKind::ThreeDViewer;
+        if (create) node = Canvas::NodeFactory::createThreeDViewerNode(m_scene.generateId(),world.x,world.y);
+        node->setProperty("threed_model_url",glb.toStdString());
+        node->setProperty("threed_file_name",QFileInfo(glb).fileName().toStdString());
+        if (create) {
+            m_scene.clearSelection();
+            node->setSelected(true);
+            m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(
+                &m_scene,std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));
+        }
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        acceptImageDrop(event);
+        update();
         return;
+    }
 
     QStringList files;
     if (mimeData->hasUrls()) {

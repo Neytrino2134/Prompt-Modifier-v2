@@ -33,6 +33,10 @@ QStringList associatedExtensions() {
     return {"png","jpg","jpeg","jpe","jfif","bmp","dib","gif","webp","tif","tiff","tga","ico"};
 }
 
+bool isModelFile(const QString& path) {
+    return QFileInfo(path).suffix().compare("glb", Qt::CaseInsensitive) == 0;
+}
+
 bool isSupportedImage(const QString& path) {
     return readableSuffixes().contains(QFileInfo(path).suffix().toLower());
 }
@@ -82,7 +86,7 @@ QStringList listFolderImages(const QString& folder,SortOrder order) {
     QStringList files;
     const QDir dir(folder);
     for(const auto& info:dir.entryInfoList(QDir::Files|QDir::Readable,QDir::NoSort))
-        if(isSupportedImage(info.fileName()))files<<info.absoluteFilePath();
+        if(isSupportedImage(info.fileName()) || isModelFile(info.fileName())) files << info.absoluteFilePath();
     sortImages(files,order);
     return files;
 }

@@ -70,6 +70,66 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
     m_camera.setPosition(width() * 0.5f, height() * 0.5f);
     m_camera.setZoom(1);
     setActiveTool(CanvasTool::Edit);
+    if (QCoreApplication::arguments().contains("--image-toolbar-only")) {
+        QTemporaryDir fixture;
+        const auto path = fixture.filePath("toolbar.png");
+        QImage image(20, 12, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        if (!image.save(path)) return fail("Cannot write toolbar image fixture.");
+        auto frame = std::make_shared<Canvas::ImageEntity>(
+            m_scene.generateId(), path.toStdString(), Canvas::Rect{60, 100, 155, 110}, image.width(), image.height());
+        m_scene.addEntity(frame);
+        const auto pointer = [&](QEvent::Type type, const Canvas::Point2D& world) {
+            const auto screen = m_camera.worldToScreen(world.x, world.y, float(width()), float(height()));
+            const QPointF local(screen.x, screen.y);
+            const auto button = type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton;
+            return QMouseEvent(type, local, mapToGlobal(local.toPoint()), button, button, Qt::NoModifier);
+        };
+        const Canvas::Point2D frameCenter{110, 155};
+        auto hover = pointer(QEvent::MouseMove, frameCenter);
+        imageBarPointerHover(&hover, frameCenter);
+        const auto bar = imageEntityBar();
+        if (!bar || bar->pill.width > frame->getBounds().width)
+            return fail("The frame toolbar does not fit the picture frame.");
+        const auto embed = bar->buttons[5];
+        const auto world = m_camera.screenToWorld(embed.x + embed.width / 2, embed.y + embed.height / 2,
+                                                  float(width()), float(height()));
+        auto embedPress = pointer(QEvent::MouseButtonPress, world);
+        if (!imageBarPress(&embedPress) || m_scene.getEntity(frame->getId()) || m_scene.getAllEntities().size() != 1)
+            return fail("Embed in Image Input did not replace the frame.");
+        const auto input = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getAllEntities().begin()->second);
+        if (!input || input->getKind() != Canvas::NodeKind::ImageInput ||
+            input->getBatchFiles() != std::vector<std::string>{path.toStdString()})
+            return fail("The new Image Input did not retain its source image.");
+
+        const auto& bounds = input->getBounds();
+        const Canvas::ImageInputLayout layout(*input);
+        const auto copy = layout.previewActionButton(Canvas::ImageInputLayout::PreviewCopy).center();
+        const Canvas::Point2D copyWorld{bounds.x + float(copy.x()), bounds.y + float(copy.y())};
+        auto copyHover = pointer(QEvent::MouseMove, copyWorld);
+        updatePointerHover(&copyHover, copyWorld);
+        if (!input->isImageAreaHovered() || input->getHoveredEditorControl() != Canvas::ImageInputLayout::PreviewCopy)
+            return fail("Image Input did not reveal its toolbar on hover.");
+
+        auto clipboardBackup = std::make_unique<QMimeData>();
+        if (const auto* previous = QApplication::clipboard()->mimeData())
+            for (const auto& format : previous->formats()) clipboardBackup->setData(format, previous->data(format));
+        const auto restoreClipboard = qScopeGuard([&] { QApplication::clipboard()->setMimeData(clipboardBackup.release()); });
+        auto copyPress = pointer(QEvent::MouseButtonPress, copyWorld);
+        if (!handleImageInputBodyPress(input, float(copy.x()), float(copy.y()), &copyPress, copyWorld) ||
+            QApplication::clipboard()->image().size() != image.size() ||
+            QApplication::clipboard()->image().pixelColor(0, 0) != Qt::blue)
+            return fail("The Image Input toolbar did not copy the original image.");
+        const Canvas::Point2D outside{20, 65};
+        auto leave = pointer(QEvent::MouseMove, outside);
+        updatePointerHover(&leave, outside);
+        if (input->isImageAreaHovered()) return fail("Image Input toolbar stayed visible after pointer leave.");
+
+        m_commandHistory.undo();
+        if (m_scene.getEntity(input->getId()) || m_scene.getEntity(frame->getId()) != frame)
+            return fail("Embedding a frame in Image Input did not undo in one step.");
+        return true;
+    }
     auto makeNode = [&](float x, float y) {
         auto node = std::make_shared<Canvas::NodeEntity>(m_scene.generateId(), Canvas::NodeKind::Custom,
                                                          "Undo fixture", Canvas::Rect{x, y, 320, 160});

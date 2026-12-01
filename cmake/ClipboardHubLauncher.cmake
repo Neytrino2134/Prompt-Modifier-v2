@@ -1,3 +1,25 @@
+add_library(ClipboardDownloadSortStore STATIC
+    src/clipboardhub/DownloadSortStore.cpp
+    src/clipboardhub/DownloadSortNotice.cpp)
+target_link_libraries(ClipboardDownloadSortStore PUBLIC Qt6::Widgets)
+if(MSVC)
+    target_compile_options(ClipboardDownloadSortStore PRIVATE /utf-8)
+    target_compile_definitions(ClipboardDownloadSortStore PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(DownloadSorterTests tests/DownloadSorterTests.cpp
+        src/clipboardhub/DownloadSorter.h src/clipboardhub/DownloadSorter.cpp)
+    target_include_directories(DownloadSorterTests PRIVATE src)
+    target_link_libraries(DownloadSorterTests PRIVATE ClipboardDownloadSortStore)
+    if(MSVC)
+        target_compile_options(DownloadSorterTests PRIVATE /utf-8)
+        target_compile_definitions(DownloadSorterTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    add_test(NAME clipboard_download_sorter COMMAND DownloadSorterTests)
+    set_tests_properties(clipboard_download_sorter PROPERTIES TIMEOUT 45)
+endif()
+
 # Pinnable taskbar entry for the Clipboard HUB. It asks PromptModifier2 to open
 # the hub over the image bridge and starts it first when needed.
 add_executable(PromptModifierClipboardHub WIN32
@@ -13,7 +35,7 @@ add_executable(PromptModifierClipboardHub WIN32
     resources/ClipboardHubLauncher.rc
 )
 target_include_directories(PromptModifierClipboardHub PRIVATE src)
-target_link_libraries(PromptModifierClipboardHub PRIVATE ShortcutSystem Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
+target_link_libraries(PromptModifierClipboardHub PRIVATE ClipboardDownloadSortStore ShortcutSystem Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 if(WIN32)
     target_link_libraries(PromptModifierClipboardHub PRIVATE shell32 ole32 advapi32 user32)
 endif()

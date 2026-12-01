@@ -10,6 +10,7 @@ class QLabel;
 class QListWidget;
 class QSlider;
 class QStackedWidget;
+namespace ModelViewer { class GlbViewport; }
 class QToolButton;
 class QFrame;
 class QAction;
@@ -51,6 +52,9 @@ private:
     void applyImage(const QImage& image,const QString& error);
     void prefetch();
     void requestVisibleThumbnails();
+    double viewZoom() const;
+    void setViewZoom(double zoom);
+    void fitView();
     void updateZoom(double zoom);
     void updateInfo();
     void reloadFolder();
@@ -98,6 +102,7 @@ private:
     QWidget* m_toolbar=nullptr;
     QFrame* m_banner=nullptr;
     QStackedWidget* m_stack=nullptr;
+    ModelViewer::GlbViewport* m_modelViewport=nullptr;
     UI::ImageViewerCanvas* m_canvas=nullptr;
     QListWidget* m_filmstrip=nullptr;
     QSlider* m_zoomSlider=nullptr;

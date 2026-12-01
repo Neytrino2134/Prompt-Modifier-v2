@@ -72,6 +72,7 @@ struct ImageInputLayout {
         RotateRight = 38,
         FullscreenPanelDrag = 67, // drag handle of the floating settings panel (fullscreen editing)
         FullscreenToggle = 68,    // enter / leave fullscreen editing
+        PreviewCopy = 69,
         FrameToolRect = 64,
         FrameToolPolygon = 65,
         FrameAdd = 40,
@@ -227,7 +228,22 @@ struct ImageInputLayout {
     static int tabIndexToMode(int i) { return std::clamp(i, 0, 4); }
     static int modeToTabIndex(int i) { return std::clamp(i, 0, 4); }
     QRectF dropZone() const { return fullscreen ? fsDrop : QRectF(contentX, dropZoneY, contentW, dropZoneH); }
-    QRectF fullscreenButton() const { return {dropZone().right() - 34, dropZone().top() + 8, 26, 26}; }
+    static constexpr std::array<int, 4> previewActionOrder{PreviewCopy, RotateLeft, RotateRight, FullscreenToggle};
+    int previewActionCount() const { return sourceCount > 0 ? 4 : 1; }
+    QRectF previewActionPill() const {
+        const float width = 7.f + 23.f * previewActionCount();
+        return {dropZone().right() - width - 6.f, dropZone().top() + 6.f, width, 26.f};
+    }
+    QRectF previewActionButton(int control) const {
+        const auto it = std::find(previewActionOrder.begin(), previewActionOrder.end(), control);
+        if (it == previewActionOrder.end() || (sourceCount == 0 && control != FullscreenToggle)) return {};
+        const int column = sourceCount > 0 ? int(it - previewActionOrder.begin()) : 0;
+        const auto pill = previewActionPill();
+        return {pill.left() + 4.f + 23.f * column, pill.top() + 3.f, 22.f, 20.f};
+    }
+    bool previewActionsHovered(const QPointF& point) const {
+        return dropZone().contains(point) && (!fullscreen || !fsPanel.contains(point));
+    }
     // Five percent on each side; the source is fitted inside this viewport.
     QRectF imageViewport() const {
         const auto r = dropZone();
@@ -240,8 +256,6 @@ struct ImageInputLayout {
         const auto fitted = source.scaled(viewport.size().toSize(), Qt::KeepAspectRatio);
         return {viewport.center() - QPointF(fitted.width() / 2., fitted.height() / 2.), QSizeF(fitted)};
     }
-    // Rotate -90 / +90 buttons sit left of the fullscreen toggle.
-    QRectF rotateButton(bool right) const { return {dropZone().right() - 34 - (right ? 30 : 60), dropZone().top() + 8, 26, 26}; }
     QRectF browseButton() const {
         return {dropZone().center().x() - 80, dropZone().center().y() + 20, 160, 32};
     }
@@ -419,13 +433,9 @@ struct ImageInputLayout {
     int controlAt(QPointF p, int) const {
         if (fullscreen && fsPanelHeader.contains(p))
             return FullscreenPanelDrag;
-        if (fullscreenButton().contains(p))
-            return FullscreenToggle;
-        if (sourceCount > 0) {
-            if (rotateButton(false).contains(p))
-                return RotateLeft;
-            if (rotateButton(true).contains(p))
-                return RotateRight;
+        if (previewActionsHovered(p)) {
+            for (const int control : previewActionOrder)
+                if (previewActionButton(control).contains(p)) return control;
         }
         for(int i=0;i<4;++i)
             if((i<2||mode!=0)&&previewSizeButton(i>=2,i%2).contains(p))return InputPreviewMinus+i;

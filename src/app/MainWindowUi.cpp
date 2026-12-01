@@ -99,15 +99,16 @@ void MainWindow::setupUI() {
         restoreActiveGenerationState();
         m_canvasWidget->update();
     });
-    connect(&Services::BatchImageService::instance(), &Services::BatchImageService::itemFinished, this,
-            [this](const QString &id, int frame, const QString &path, const QString &) {
-                if (path.isEmpty())
-                    return;
-                for (const auto &job : Services::BatchImageService::instance().jobs())
-                    if (job.id == id) {
-                        applyImageResult(job.document, job.nodeId, frame, path, job.originToken);
-                        return;
-                    }
+    connect(&Services::BatchImageService::instance(), &Services::BatchImageService::jobFinished, this,
+            [this](const QString& id, bool) {
+                for (const auto& job : Services::BatchImageService::instance().jobs()) {
+                    if (job.id != id) continue;
+                    QList<QPair<int, QString>> frames;
+                    for (const auto& item : job.items)
+                        if (!item.output.isEmpty()) frames.append({item.frame, item.output});
+                    applyImageResults(job.document, job.nodeId, job.originToken, frames);
+                    break;
+                }
             });
     // 2. App Header (Solid Dark Slate Header across the top)
     setupHeaderActions();

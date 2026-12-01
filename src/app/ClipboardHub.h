@@ -5,12 +5,13 @@
 #include <QIcon>
 #include <QPersistentModelIndex>
 #include <functional>
-class QSlider;class QTreeWidget;class QTreeWidgetItem;class QLineEdit;class QComboBox;class QPlainTextEdit;class QLabel;class QPushButton;class QSplitter;class QTabWidget;
+class QSlider;class QTreeWidget;class QTreeWidgetItem;class QLineEdit;class QComboBox;class QPlainTextEdit;class QLabel;class QPushButton;class QSplitter;class QTabWidget;class QStackedWidget;class QTabBar;
 namespace Services {class ClipboardHistory;}
+namespace ClipboardHubTool {class DownloadSorter;}
 namespace UI {
 class ClipboardHub final : public QDialog {
 public:
-    explicit ClipboardHub(Services::ClipboardHistory* history);
+    explicit ClipboardHub(Services::ClipboardHistory* history, ClipboardHubTool::DownloadSorter* sorter = nullptr);
     void setCompactMode(bool compact,bool persist=true);
     bool isCompactMode() const {return m_compact;}
     void setAlwaysOnTop(bool pinned,bool persist=true);
@@ -25,6 +26,9 @@ private:
     QTreeWidget* m_list{};QLineEdit* m_search;QComboBox *m_type,*m_group;QPlainTextEdit* m_text;QLabel *m_image,*m_status;QPushButton* m_more;int m_limit=100;
     QWidget *m_detail{},*m_actions{},*m_filterBar{};QSplitter* m_split{};QPushButton* m_compactToggle{};QPushButton* m_pinToggle{};QPushButton* m_settingsToggle{};
     QWidget* m_retentionPanel{};QSlider *m_retentionCount{},*m_retentionDays{};
+    QTabBar* m_modes{};
+    QStackedWidget* m_pages{};
+    void setSorterMode(bool sorter);
     bool m_settingsOpen=false;
     Qt::Edges edgesAt(const QPoint& global) const;bool m_edgeCursor=false;
     bool m_compact=false,m_hasMore=false,m_fullMaximized=false;QRect m_fullGeometry,m_miniGeometry;

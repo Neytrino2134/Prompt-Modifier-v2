@@ -83,7 +83,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             const bool checked=std::find(selected.begin(),selected.end(),path)!=selected.end();
             const bool focused=Canvas::EditorSelection::historyHighlighted(node,history,int(history.size())-1-(first+i));
             p.setPen(QPen(focused?UI::Theme::color(56,189,248):UI::Theme::color(51,65,85),focused?1.8:1.0));p.setBrush(UI::Theme::color(9,14,22));p.drawRoundedRect(cell,4,4);
-            const QImage img=QFile::exists(QString::fromStdString(path))?Services::PreviewImageCache::instance().getAsync(QString::fromStdString(path),std::max(128,int(cell.width()))):QImage();
+            const QImage img=Services::PreviewImageCache::instance().getAsync(QString::fromStdString(path), int(cell.width()), node.getId());
             if(!img.isNull()) {
                 p.save();QPainterPath clip;clip.addRoundedRect(cell.adjusted(1,1,-1,-1),3,3);p.setClipPath(clip);
                 const QSizeF scaled=QSizeF(img.size()).scaled(cell.size(),Qt::KeepAspectRatio);
@@ -168,7 +168,8 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             p.drawRoundedRect(cardRect, 5.0, 5.0);
 
             if (hasOutImg || sourcePreview) {
-                QImage oimg = node.isSequenceMode()?Services::PreviewImageCache::instance().getAsync(QString::fromStdString(outPath),256):Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(outPath));
+                const QImage oimg = Services::PreviewImageCache::instance().getAsync(
+                    QString::fromStdString(outPath), node.isSequenceMode() ? 256 : 512, node.getId());
                 if (!oimg.isNull()) {
                     p.save();
                     QPainterPath cc;
@@ -178,8 +179,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                     QRectF otr(cardRect.x() + (cardRect.width() - scaled.width()) * 0.5f,
                                cardRect.y() + (cardRect.height() - scaled.height()) * 0.5f, scaled.width(),
                                scaled.height());
-                    if(node.isSequenceMode())p.drawImage(otr,oimg);
-                    else drawOriginalImagePreview(state.context,oimg,QString::fromStdString(outPath),cardRect);
+                    p.drawImage(otr,oimg);
                     if(sourcePreview)p.fillRect(cardRect,QColor(0,0,0,135));
                     p.restore();
                 }
@@ -216,13 +216,12 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             p.setPen(UI::Theme::color(203, 213, 225));
             p.drawText(bBadge, Qt::AlignCenter, UI::I18n::text(QString::number(cardIdx + 1)));
             }
-            if(node.isGenerating()){
+            const auto frameState = node.getProperty("frame_status_" + std::to_string(cardIdx), "");
+            if(node.isGenerating() && frameState != "done" && frameState != "failed" && frameState != "cancelled"){
                 p.save();p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(9,17,29,170));p.drawRoundedRect(cardRect.adjusted(1,1,-1,-1),4,4);
                 p.restore(); // The spinner is a separate cached GPU sprite.
             }
-            const auto frameState =
-                QString::fromStdString(node.getProperty("frame_status_" + std::to_string(cardIdx), ""));
-            if (node.isSequenceMode() && !frameState.isEmpty()) {
+            if (node.isSequenceMode() && !frameState.empty()) {
                 QRectF status(cardRect.left() + 2, cardRect.bottom() - 16, cardRect.width() - 26, 14);
                 p.setPen(Qt::NoPen);
                 p.setBrush(UI::Theme::color(15, 23, 42, 220));
@@ -230,7 +229,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                 p.setPen(frameState == "failed" ? UI::Theme::color(248, 113, 113)
                          : frameState == "done" ? UI::Theme::color(52, 211, 153)
                                                 : UI::Theme::color(250, 204, 21));
-                p.drawText(status, Qt::AlignCenter, UI::I18n::text(frameState));
+                p.drawText(status, Qt::AlignCenter, UI::I18n::text(QString::fromStdString(frameState)));
             }
         }
     }

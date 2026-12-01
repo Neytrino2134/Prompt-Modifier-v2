@@ -322,36 +322,48 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
             p.drawText(resBadge, Qt::AlignCenter, UI::I18n::text(resText));
         }
     }
-    {   // fullscreen editing toggle in the corner of the preview
-        const auto rect=layout.fullscreenButton();
-        state.button(rect,{},Canvas::ImageInputLayout::FullscreenToggle);
-        p.save();p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(QPen(node.getHoveredEditorControl()==Canvas::ImageInputLayout::FullscreenToggle?QColor(Qt::white):UI::Theme::color(190,214,235),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
-        p.setBrush(Qt::NoBrush);
-        const auto c=rect.center();const double s=layout.fullscreen?4.:7.,l=layout.fullscreen?4.:4.;
-        const double dx[]{-1,1,1,-1},dy[]{-1,-1,1,1};
-        for(int i=0;i<4;++i){
-            const QPointF corner(c.x()+dx[i]*s,c.y()+dy[i]*s);
-            p.drawPolyline(QPolygonF({corner-QPointF(dx[i]*l*(layout.fullscreen?-1:1),0),corner,corner-QPointF(0,dy[i]*l*(layout.fullscreen?-1:1))}));
+    if (node.isImageAreaHovered()) {
+        using Layout = Canvas::ImageInputLayout;
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing);
+        drawImageActionPill(p, layout.previewActionPill());
+        for (const int control : Layout::previewActionOrder) {
+            const auto rect = layout.previewActionButton(control);
+            if (rect.isEmpty()) continue;
+            const bool hovered = node.getHoveredEditorControl() == control;
+            if (hovered) {
+                p.setPen(Qt::NoPen);
+                p.setBrush(UI::Theme::color(56, 189, 248, 70));
+                p.drawRoundedRect(rect, 4, 4);
+            }
+            const auto ink = hovered ? QColor(Qt::white) : UI::Theme::color(148, 163, 184);
+            const auto c = rect.center();
+            if (control == Layout::PreviewCopy) {
+                drawHeaderIcon(p, float(c.x()), float(c.y()), kHeaderCopyIcon, ink);
+                continue;
+            }
+            p.setPen(QPen(ink, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            if (control == Layout::FullscreenToggle) {
+                const double edge = layout.fullscreen ? 3.5 : 5.5;
+                const double arm = layout.fullscreen ? -3. : 3.;
+                for (const int x : {-1, 1}) {
+                    for (const int y : {-1, 1}) {
+                        const auto corner = c + QPointF(x * edge, y * edge);
+                        p.drawPolyline(QPolygonF({corner - QPointF(x * arm, 0), corner,
+                                                  corner - QPointF(0, y * arm)}));
+                    }
+                }
+                continue;
+            }
+            const bool right = control == Layout::RotateRight;
+            constexpr double radius = 4.5;
+            p.drawArc(QRectF(c.x()-radius, c.y()-radius, 2*radius, 2*radius), 90*16, right ? -270*16 : 270*16);
+            const auto tip = c - QPointF(0, radius);
+            p.drawLine(tip, tip + QPointF(right ? -2.5 : 2.5, -2.));
+            p.drawLine(tip, tip + QPointF(right ? -2.5 : 2.5, 2.));
         }
         p.restore();
-    }
-    if(hasImage){ // rotate -90 / +90
-        for(bool right:{false,true}){
-            const auto rect=layout.rotateButton(right);
-            const int id=right?Canvas::ImageInputLayout::RotateRight:Canvas::ImageInputLayout::RotateLeft;
-            state.button(rect,{},id);
-            p.save();p.setRenderHint(QPainter::Antialiasing);
-            p.setPen(QPen(node.getHoveredEditorControl()==id?QColor(Qt::white):UI::Theme::color(190,214,235),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
-            p.setBrush(Qt::NoBrush);
-            const auto c=rect.center();const double r=6.;
-            // 270 degree arc with an arrow head at its open end
-            p.drawArc(QRectF(c.x()-r,c.y()-r,2*r,2*r),90*16,right?-270*16:270*16);
-            const QPointF tip(c.x(),c.y()-r);
-            p.drawLine(tip,tip+QPointF(right?-3.5:3.5,-3.));
-            p.drawLine(tip,tip+QPointF(right?-3.5:3.5,3.));
-            p.restore();
-        }
     }
     if(hasImage&&layout.sourceCount>1){
         for(bool next:{false,true}){

@@ -1,4 +1,5 @@
 #include "GlbModelLoader.h"
+#include "modelviewer/GlbProjection.h"
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -13,8 +14,9 @@
 namespace Services {
 
 QImage GlbModelLoader::renderMesh(const GlbMesh &mesh, const GlbRenderOptions &options) {
-    int w = std::max(64, options.width);
-    int h = std::max(64, options.height);
+    if (auto frame = ModelViewer::renderGpu(mesh, options); !frame.isNull()) return frame;
+    const auto size = ModelViewer::frameSize(options);
+    const int w = size.width(), h = size.height();
 
     QImage img(w, h, QImage::Format_RGBA8888);
     img.fill(options.backgroundColor);
@@ -26,57 +28,23 @@ QImage GlbModelLoader::renderMesh(const GlbMesh &mesh, const GlbRenderOptions &o
     QPainter p(&img);
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    const float yawRad = qDegreesToRadians(options.yaw);
-    const float pitchRad = qDegreesToRadians(options.pitch);
-    const float cosY = std::cos(yawRad), sinY = std::sin(yawRad);
-    const float cosP = std::cos(pitchRad), sinP = std::sin(pitchRad);
-
-    const float dist = std::max(0.8f, options.distance);
-    const float fovScale = 1.8f;
-    const float halfW = w * 0.5f;
-    const float halfH = h * 0.5f;
-
-    // Transform all vertices
+    const ModelViewer::Projection camera(size, options);
     struct TransformedVertex {
         QPointF screen;
-        float camZ{0.0f};
+        float depth{};
         QVector3D normal;
     };
-
-    std::vector<TransformedVertex> xformVerts(mesh.vertices.size());
-    for (size_t i = 0; i < mesh.vertices.size(); ++i) {
-        const auto &v = mesh.vertices[i];
-
-        // Orbit rotation around Y then X
-        float x1 = v.position.x() * cosY + v.position.z() * sinY;
-        float y1 = v.position.y();
-        float z1 = -v.position.x() * sinY + v.position.z() * cosY;
-
-        float x2 = x1;
-        float y2 = y1 * cosP - z1 * sinP;
-        float z2 = y1 * sinP + z1 * cosP;
-
-        float camZ = z2 + dist;
-        if (camZ < 0.1f)
-            camZ = 0.1f;
-
-        float sx = (x2 / camZ) * fovScale * halfH + halfW;
-        float sy = (-y2 / camZ) * fovScale * halfH + halfH;
-
-        // Rotate normal
-        float nx1 = v.normal.x() * cosY + v.normal.z() * sinY;
-        float ny1 = v.normal.y();
-        float nz1 = -v.normal.x() * sinY + v.normal.z() * cosY;
-
-        float nx2 = nx1;
-        float ny2 = ny1 * cosP - nz1 * sinP;
-        float nz2 = ny1 * sinP + nz1 * cosP;
-
-        xformVerts[i] = {QPointF(sx, sy), camZ, QVector3D(nx2, ny2, nz2)};
+    std::vector<TransformedVertex> xformVerts;
+    xformVerts.reserve(mesh.vertices.size());
+    for (const auto& vertex : mesh.vertices) {
+        const auto clip = camera.clip * QVector4D(vertex.position, 1.f);
+        const auto ndc = clip.toVector3DAffine();
+        xformVerts.push_back({{(1.f + ndc.x()) * w * .5f, (1.f - ndc.y()) * h * .5f},
+                              ndc.z(), camera.rotation.mapVector(vertex.normal)});
     }
 
     // Directional light from upper-right-front
-    const QVector3D lightDir = QVector3D(0.4f, 0.7f, 0.6f).normalized();
+    const QVector3D lightDir = QVector3D(0.4f, 0.7f, -0.85f).normalized();
 
     // Prepare and sort triangles
     struct RenderTriangle {
@@ -100,14 +68,15 @@ QImage GlbModelLoader::renderMesh(const GlbMesh &mesh, const GlbRenderOptions &o
         float cross = (tv1.screen.x() - tv0.screen.x()) * (tv2.screen.y() - tv0.screen.y()) -
                       (tv1.screen.y() - tv0.screen.y()) * (tv2.screen.x() - tv0.screen.x());
 
-        if (!options.wireframe && cross >= 0.0f) {
+        if (!options.wireframe && cross <= 0.0f) {
             continue; // Backface culled
         }
 
-        float avgZ = (tv0.camZ + tv1.camZ + tv2.camZ) / 3.0f;
+        float avgZ = (tv0.depth + tv1.depth + tv2.depth) / 3.0f;
 
         // Normal for lighting
         QVector3D avgNorm = (tv0.normal + tv1.normal + tv2.normal).normalized();
+        if (avgNorm.isNull()) avgNorm = camera.rotation.mapVector(tri.faceNormal);
         float diffuse = std::max(0.0f, QVector3D::dotProduct(avgNorm, lightDir));
         float ambient = 0.22f;
         float intensity = std::clamp((ambient + diffuse * 0.78f) * options.exposure, 0.05f, 1.0f);

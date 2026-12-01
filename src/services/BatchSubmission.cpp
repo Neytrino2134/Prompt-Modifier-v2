@@ -56,6 +56,23 @@ QJsonObject BatchImageService::buildPayload(const QVector<BatchImageItem> &items
                          {"inputConfig", QJsonObject{{"requests", QJsonObject{{"requests", requests}}}}}}}};
 }
 
+namespace {
+QString writeBatchRequests(const QString& path, const QJsonArray& requests, qint64 limit, qint64& size) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSaveFile output(path);
+    if (!output.open(QIODevice::WriteOnly)) return output.errorString();
+    for (const auto& item : requests) {
+        const auto request = item.toObject();
+        const auto row = QJsonDocument(QJsonObject{{"key", request["metadata"].toObject()["key"]},
+                                                   {"request", request["request"]}}).toJson(QJsonDocument::Compact) + '\n';
+        size += row.size();
+        if (size > limit) return "Batch file exceeds the native limit; split the generation into smaller groups.";
+        if (output.write(row) != row.size()) return output.errorString();
+    }
+    return output.commit() ? QString{} : output.errorString();
+}
+}
+
 QString BatchImageService::submit(const QVector<BatchImageItem> &items, const QString &title,
                                   const QString &document, quint64 nodeId, const QString &token) {
     QString error;
@@ -63,8 +80,8 @@ QString BatchImageService::submit(const QVector<BatchImageItem> &items, const QS
     job.title = title;
     job.deviceId = deviceId();
     job.deviceName = deviceName();
-    const auto payload = buildPayload(items, remoteTitle(job), &error);
-    if (!m_options.apiKey || m_options.apiKey().isEmpty())
+    const auto key = m_options.apiKey ? m_options.apiKey() : QString{};
+    if (key.isEmpty())
         error = "Gemini API key is required.";
     if (!items.isEmpty() &&
         !QRegularExpression("^[a-zA-Z0-9._-]+$").match(items.first().request.model).hasMatch())
@@ -80,7 +97,7 @@ QString BatchImageService::submit(const QVector<BatchImageItem> &items, const QS
     job.document = document;
     job.nodeId = nodeId;
     job.originToken = token;
-    job.state = error.isEmpty() ? "Submitting" : "Submission failed";
+    job.state = error.isEmpty() ? "Preparing requests" : "Submission failed";
     job.error = error;
     m_jobs.push_back(job);
     if (!persist()) {
@@ -96,16 +113,45 @@ QString BatchImageService::submit(const QVector<BatchImageItem> &items, const QS
         QTimer::singleShot(0, this, [this, id = job.id] { emit jobFinished(id, false); });
         return job.id;
     }
-    const auto model = items.first().request.model;
-    if (QJsonDocument(payload).toJson(QJsonDocument::Compact).size() > m_options.inlineLimit)
-        uploadRequests(job.id, model,
-                       payload["batch"]
-                           .toObject()["inputConfig"]
-                           .toObject()["requests"]
-                           .toObject()["requests"]
-                           .toArray());
-    else
-        createRemote(job.id, model, payload);
+    const auto id = job.id;
+    const auto path = QFileInfo(m_path).absolutePath() + "/batch-inputs/" + id + ".jsonl";
+    m_spoolPaths[id] = path;
+    const auto titleForServer = remoteTitle(job);
+    const auto inlineLimit = m_options.inlineLimit;
+    const auto fileLimit = m_options.fileLimit;
+    m_resultPool.start([this, id, key, path, titleForServer, items = job.items, inlineLimit, fileLimit] {
+        QString error;
+        const auto payload = buildPayload(items, titleForServer, &error);
+        QByteArray bytes;
+        qint64 size = 0;
+        QString model;
+        if (error.isEmpty()) {
+            model = items.first().request.model;
+            bytes = QJsonDocument(payload).toJson(QJsonDocument::Compact);
+            if (bytes.size() > inlineLimit) {
+                bytes.clear();
+                const auto requests = payload["batch"].toObject()["inputConfig"].toObject()["requests"]
+                                          .toObject()["requests"].toArray();
+                error = writeBatchRequests(path, requests, fileLimit, size);
+            }
+        }
+        QMetaObject::invokeMethod(this, [this, id, key, path, model, size, error, bytes = std::move(bytes)] {
+            const auto* job = find(id);
+            if (!job || terminal(job->state) || !error.isEmpty() || m_options.apiKey() != key) {
+                QFile::remove(path);
+                m_spoolPaths.remove(id);
+                if (job && !terminal(job->state))
+                    fail(id, error.isEmpty() ? "Gemini API key changed during Batch preparation." : error);
+                return;
+            }
+            if (size > 0) {
+                uploadRequests(id, model, path, size);
+            } else {
+                m_spoolPaths.remove(id);
+                createRemote(id, model, bytes);
+            }
+        }, Qt::QueuedConnection);
+    });
     return job.id;
 }
 
@@ -120,9 +166,15 @@ void BatchImageService::retry(const QString &id, const QString &error) {
     }
 }
 
-void BatchImageService::createRemote(const QString &id, const QString &model, const QJsonObject &payload) {
-    auto *reply = m_network.post(request("models/" + model + ":batchGenerateContent"),
-                                 QJsonDocument(payload).toJson(QJsonDocument::Compact));
+void BatchImageService::createRemote(const QString &id, const QString &model, const QByteArray &payload) {
+    auto* job = find(id);
+    if (!job || terminal(job->state)) return;
+    job->state = "Submitting";
+    if (!persist()) {
+        fail(id, "Batch journal is not writable; remote generation was not submitted.");
+        return;
+    }
+    auto *reply = m_network.post(request("models/" + model + ":batchGenerateContent"), payload);
     track(id, reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply, id] {
         const auto bytes = reply->readAll();
@@ -156,43 +208,13 @@ void BatchImageService::createRemote(const QString &id, const QString &model, co
         else
             poll(id);
     });
+    emit changed();
 }
 
-void BatchImageService::uploadRequests(const QString &id, const QString &model, const QJsonArray &requests) {
+void BatchImageService::uploadRequests(const QString &id, const QString &model, const QString &path, qint64 size) {
     auto *job = find(id);
-    if (!job)
-        return;
+    if (!job) return;
     const QString title = remoteTitle(*job);
-    const QString dir = QFileInfo(m_path).absolutePath() + "/batch-inputs";
-    QDir().mkpath(dir);
-    const QString path = dir + "/" + id + ".jsonl";
-    QSaveFile output(path);
-    if (!output.open(QIODevice::WriteOnly)) {
-        fail(id, output.errorString());
-        return;
-    }
-    for (const auto &item : requests) {
-        const auto o = item.toObject();
-        const auto bytes =
-            QJsonDocument(QJsonObject{{"key", o["metadata"].toObject()["key"]}, {"request", o["request"]}})
-                .toJson(QJsonDocument::Compact) +
-            "\n";
-        if (output.write(bytes) != bytes.size()) {
-            fail(id, output.errorString());
-            return;
-        }
-    }
-    if (!output.commit()) {
-        fail(id, output.errorString());
-        return;
-    }
-    const qint64 size = QFileInfo(path).size();
-    if (size > m_options.fileLimit) {
-        QFile::remove(path);
-        fail(id, "Batch file exceeds the native limit; split the generation into smaller groups.");
-        return;
-    }
-    m_spoolPaths[id] = path;
     job->state = "Uploading requests";
     persist();
     emit changed();
@@ -253,8 +275,8 @@ void BatchImageService::uploadRequests(const QString &id, const QString &model, 
             if (auto *job = find(id); !job || terminal(job->state))
                 return;
             createRemote(id, model,
-                         {{"batch", QJsonObject{{"displayName", title},
-                                                {"inputConfig", QJsonObject{{"fileName", name}}}}}});
+                         QJsonDocument(QJsonObject{{"batch", QJsonObject{{"displayName", title},
+                                                {"inputConfig", QJsonObject{{"fileName", name}}}}}}).toJson(QJsonDocument::Compact));
         });
     });
 }

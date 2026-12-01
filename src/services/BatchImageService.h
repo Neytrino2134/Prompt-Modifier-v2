@@ -7,6 +7,8 @@
 #include <QTimer>
 #include <QSet>
 #include <QPointer>
+#include <QThreadPool>
+#include <memory>
 
 namespace Services {
 struct BatchImageItem { QString key; int frame{0}; ImageRequest request; QString output, error; };
@@ -65,10 +67,12 @@ private:
     bool persist();
     void load();
     void poll(const QString& id);
-    void consume(const QString& id,const QJsonObject& response);
+    struct ResponseBuffer;
+    void consume(const QString& id, QJsonObject response, std::shared_ptr<ResponseBuffer> jsonl = {});
+    std::shared_ptr<ResponseBuffer> bufferResponse(QNetworkReply* reply);
     void applyResults(const QString& id,const QVector<BatchImageItem>& items,const QVector<int>& delivered);
-    void createRemote(const QString& id,const QString& model,const QJsonObject& payload);
-    void uploadRequests(const QString& id,const QString& model,const QJsonArray& requests);
+    void createRemote(const QString& id,const QString& model,const QByteArray& payload);
+    void uploadRequests(const QString& id,const QString& model,const QString& path, qint64 size);
     void downloadResults(const QString& id,const QString& file);
     void fail(const QString& id,const QString& error);
     void finish(const QString& id,const QString& state,const QString& error);
@@ -88,6 +92,7 @@ private:
     QHash<QString,QString> m_spoolPaths;
     bool m_invalidJournal{false};
     QVector<BatchImageJob> m_jobs;
+    QThreadPool m_resultPool;
     bool m_syncing{false};
     void listActivePage(const QString& key, const QString& token, QSet<QString> visited);
 };

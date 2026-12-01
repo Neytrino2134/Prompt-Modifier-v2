@@ -50,8 +50,12 @@ private:
     QComboBox *m_batchDevice{}, *m_batchStatus{};
     QPushButton* m_clearBatch{};
     void refreshBatchJobs();
+    void scheduleRefresh();
+    void scanCheckpoints();
+    bool m_checkpointScanPending{false}, m_checkpointScanDirty{true};
+    QList<QPair<QString, QString>> m_checkpoints;
     bool m_history;QTabWidget* m_tabs{};QListWidget *m_gallery{},*m_queue{},*m_batch{},*m_models{};
-    QLineEdit* m_search{};QComboBox *m_state{},*m_type{};QLabel *m_summary{},*m_stats{};QSpinBox* m_limit{};QTimer m_refresh;
+    QLineEdit* m_search{};QComboBox *m_state{},*m_type{};QLabel *m_summary{};QSpinBox* m_limit{};QTimer m_refresh;
     void showTaskDetails(const QString& id);
     void galleryMenu(const QPoint& point);
 };

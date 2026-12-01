@@ -1,0 +1,44 @@
+#pragma once
+#include "services/GlbModelLoader.h"
+#include <algorithm>
+#include <cmath>
+
+namespace ModelViewer {
+inline QSize frameSize(const Services::GlbRenderOptions& options) {
+    QSize size(qMax(1, options.width), qMax(1, options.height));
+    if (qMax(size.width(), size.height()) > 1600)
+        size.scale(1600, 1600, Qt::KeepAspectRatio);
+    return size.expandedTo(QSize(1, 1));
+}
+
+struct Projection {
+    QMatrix4x4 rotation, clip;
+
+    Projection(QSize size, const Services::GlbRenderOptions& options) {
+        const float distance = std::isfinite(options.distance) ? std::clamp(options.distance, 1.35f, 12.f) : 2.5f;
+        rotation.rotate(std::isfinite(options.pitch) ? options.pitch : 20.f, 1, 0, 0);
+        rotation.rotate(std::isfinite(options.yaw) ? options.yaw : 30.f, 0, 1, 0);
+        const float edge = float(qMin(size.width(), size.height()));
+        QMatrix4x4 view;
+        view.translate(0, 0, distance);
+
+        constexpr float nearZ = 0.2f, farZ = 20.f;
+        QMatrix4x4 projection;
+        const float focal = options.perspective ? 2.2f : 2.2f / distance;
+        projection(0,0) = focal * edge / size.width();
+        projection(1,1) = focal * edge / size.height();
+        if (options.perspective) {
+            projection(2,2) = farZ / (farZ - nearZ);
+            projection(2,3) = -nearZ * farZ / (farZ - nearZ);
+            projection(3,2) = 1.f;
+            projection(3,3) = 0.f;
+        } else {
+            projection(2,2) = 1.f / (farZ - nearZ);
+            projection(2,3) = -nearZ / (farZ - nearZ);
+        }
+        clip = projection * view * rotation;
+    }
+};
+
+QImage renderGpu(const Services::GlbMesh& mesh, const Services::GlbRenderOptions& options);
+}

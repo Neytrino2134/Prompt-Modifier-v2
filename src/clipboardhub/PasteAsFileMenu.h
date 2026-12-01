@@ -8,6 +8,7 @@
 // A static registry verb cannot hide itself when the clipboard is empty.
 namespace ClipboardHubTool::PasteAsFileMenu {
 inline const QString ArgumentPasteAsFile=QStringLiteral("--paste-as-file");
+inline const QString ArgumentMoveLastDownload=QStringLiteral("--move-last-download");
 inline const QString LauncherName=QStringLiteral("PromptModifierClipboardHub.exe");
 bool registerMenu(const QString& executable,QString* error=nullptr);
 bool unregisterMenu(QString* error=nullptr);
@@ -20,6 +21,7 @@ bool isRegistered(const QString& executable);
 inline const QString PackageName=QStringLiteral("PromptModifier.ClipboardHub.ExplorerMenu");
 inline const QString PackageFileName=QStringLiteral("PromptModifierExplorerMenu.msix");
 bool isPackageInstalled();
+bool isCurrentPackageInstalled();
 // powershell.exe arguments; exit code 0 on success, the error text on stderr.
 QStringList installPackageArguments(const QString& msix,const QString& appDirectory);
 QStringList removePackageArguments();

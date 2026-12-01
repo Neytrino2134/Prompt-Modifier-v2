@@ -53,7 +53,7 @@ void paintImageViewer(const NodePaintContext& context) {
         p.restore();
     }
     p.save();p.translate(layout.copy.center());p.scale(1.35,1.35);
-    drawHeaderIcon(p,0,0,5,UI::Theme::color(180,205,230));p.restore();
+    drawHeaderIcon(p,0,0,kHeaderCopyIcon,UI::Theme::color(180,205,230));p.restore();
     p.save();p.translate(layout.toggle.center());p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(180,205,230));
     QPolygonF arrow;arrow<<QPointF(-5.5,layout.collapsed?3.5:-3.5)<<QPointF(0,layout.collapsed?-3.5:3.5)<<QPointF(5.5,layout.collapsed?3.5:-3.5);
     p.drawPolygon(arrow);p.restore();

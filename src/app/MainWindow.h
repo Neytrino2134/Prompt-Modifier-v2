@@ -34,6 +34,7 @@ class PromptLibraryDialog;
 namespace Services {
 class ClipboardHistory;
 }
+namespace ClipboardHubTool { class DownloadSorter; }
 namespace QuickCanvas {
 class CaptureOverlayWidget;
 }
@@ -137,6 +138,8 @@ class MainWindow : public QMainWindow {
     bool loadWorkspace(const QByteArray &data);
     void applyImageResult(const QString &document, quint64 nodeId, int frame, const QString &path,
                           const QString &token);
+    void applyImageResults(const QString& document, quint64 nodeId, const QString& token,
+                           const QList<QPair<int, QString>>& frames);
     void restoreBatchResults();
     void restoreActiveGenerationState();
     bool loadReactProject(const QByteArray &data);
@@ -156,6 +159,8 @@ class MainWindow : public QMainWindow {
     bool m_regionCaptureInProgress{false};
     quint64 m_captureRequestCounter = 0;
     Services::ClipboardHistory *m_clipboardHistory{};
+    ClipboardHubTool::DownloadSorter* m_downloadSorter{};
+    QPointer<QWidget> m_downloadSortNotice;
     QPointer<UI::ClipboardHub> m_clipboardHub;
     QPointer<UI::ClipboardHub> m_captureClipboardHub;
     bool m_clipboardHotkeyRegistered = false;

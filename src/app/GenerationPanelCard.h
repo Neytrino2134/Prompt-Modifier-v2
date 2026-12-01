@@ -1,144 +1,70 @@
 #pragma once
-#include "UiDesign.h"
-#include "services/GenerationQueue.h"
 #include "services/PreviewImageCache.h"
-#include <QClipboard>
-#include <QApplication>
-#include <QDateTime>
+#include <QImageReader>
 #include <QPainter>
-#include <QTextEdit>
-#include <QTimer>
-#include <QMouseEvent>
-#include <QBoxLayout>
-#include <QVBoxLayout>
-#include <functional>
+#include <QStyledItemDelegate>
+
 namespace UI {
-class GenerationCardPreview final:public QWidget {
-public:
-    GenerationCardPreview(const QString& path,bool loading,std::function<void()> open,QWidget* parent)
-        :QWidget(parent),m_loading(loading),m_open(std::move(open)) {
-        setMinimumSize(88,88);setCursor(path.isEmpty()?Qt::ArrowCursor:Qt::PointingHandCursor);
-        if(!path.isEmpty())m_image=Services::PreviewImageCache::instance().get(path,384);
-        m_timer.setInterval(40);connect(&m_timer,&QTimer::timeout,this,qOverload<>(&QWidget::update));
-    }
-protected:
-    void showEvent(QShowEvent* event)override{QWidget::showEvent(event);if(m_loading)m_timer.start();}
-    void hideEvent(QHideEvent* event)override{m_timer.stop();QWidget::hideEvent(event);}
-    void mouseDoubleClickEvent(QMouseEvent* event)override{if(event->button()==Qt::LeftButton&&m_open)m_open();}
-    void paintEvent(QPaintEvent*)override {
-        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);p.setPen(QPen(QColor("#304962"),1));
-        p.setBrush(QColor("#0c1725"));p.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),6,6);
-        if(!m_image.isNull()) {
-            const auto size=m_image.size().scaled(this->size()-QSize(12,12),Qt::KeepAspectRatio);
-            p.drawImage(QRect(QPoint((width()-size.width())/2,(height()-size.height())/2),size),m_image);
-        } else if(m_loading) {
-            p.setBrush(Qt::NoBrush);p.setPen(QPen(QColor("#38bdf8"),3,Qt::SolidLine,Qt::RoundCap));
-            p.drawArc(QRectF(width()/2.-13,height()/2.-13,26,26),-int(QDateTime::currentMSecsSinceEpoch()%1200)*360*16/1200,250*16);
-        } else {p.setPen(QColor("#647b96"));p.drawText(rect(),Qt::AlignCenter,QString::fromUtf8("Нет превью"));}
-    }
-private:
-    QImage m_image;bool m_loading;std::function<void()> m_open;QTimer m_timer;
-};
-inline QWidget* generationPanelCard(const Services::GenerationTask& task,bool history,
-                                   const QString& imagePath,std::function<void()> open,QWidget* parent) {
-    const bool running=task.state==Services::TaskState::Running||task.state==Services::TaskState::Cancelling;
-    if(history){
-        auto* card=new QWidget(parent);
-        auto* col=new QVBoxLayout(card);
-        col->setContentsMargins(4,4,4,4);col->setSpacing(8);
+enum GenerationCardRole { CardId = Qt::UserRole, CardFiles, CardImage, CardState, CardDetails, CardError };
 
-        auto* picture=new QWidget(card);
-        auto* pictureLayout=new QVBoxLayout(picture);
-        pictureLayout->setContentsMargins(0,0,0,0);pictureLayout->setSpacing(4);
-        auto* preview=new GenerationCardPreview(imagePath,running,std::move(open),picture);
-        preview->setFixedHeight(180);
-        auto* copyImage=new QPushButton(preview);
-        Design::iconButton(copyImage,IconType::Copy,24);
-        copyImage->setToolTip("Copy image");copyImage->setEnabled(!imagePath.isEmpty());
-        copyImage->setStyleSheet("QPushButton {background:rgba(12,23,37,0.78);border:1px solid #304962;border-radius:4px;}"
-                                "QPushButton:hover {background:#1b324c;border-color:#466b8f;}");
-        auto* copyRow=new QHBoxLayout(preview);
-        copyRow->setContentsMargins(6,6,6,6);copyRow->addStretch();copyRow->addWidget(copyImage,0,Qt::AlignTop);
-        QObject::connect(copyImage,&QPushButton::clicked,card,[imagePath]{const QImage image(imagePath);if(!image.isNull())QApplication::clipboard()->setImage(image);});
-        pictureLayout->addWidget(preview);
-
-        auto* text=new QFrame(card);
-        text->setStyleSheet("QFrame {background:#101d2e;border:1px solid #304962;border-radius:6px;}");
-        auto* content=new QVBoxLayout(text);
-        content->setContentsMargins(8,8,8,8);content->setSpacing(5);
-        auto* headingRow=new QHBoxLayout;
-        const auto date=(task.finished.isValid()?task.finished:task.created).toLocalTime();
-        auto* heading=new QLabel(date.toString("dd.MM.yyyy HH:mm:ss")+"  ·  "+task.model,text);
-        heading->setWordWrap(true);heading->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
-        heading->setStyleSheet("background:transparent;border:0;color:#b4cce5;font-weight:600;");
-        headingRow->addWidget(heading,1);
-        auto* copyPrompt=new QPushButton(text);
-        Design::iconButton(copyPrompt,IconType::Copy,24);
-        copyPrompt->setToolTip("Copy prompt");
-        QObject::connect(copyPrompt,&QPushButton::clicked,card,[prompt=task.prompt]{QApplication::clipboard()->setText(prompt);});
-        headingRow->addWidget(copyPrompt);
-        content->addLayout(headingRow);
-
-        auto* prompt=new QTextEdit(text);
-        prompt->setReadOnly(true);prompt->setPlainText(task.prompt);prompt->setAlignment(Qt::AlignLeft);
-        prompt->setFixedHeight(86);prompt->setFrameShape(QFrame::NoFrame);
-        prompt->setStyleSheet("background:transparent;border:0;color:#d6e4f5;");
-        content->addWidget(prompt);
-
-        col->addWidget(picture);
-        col->addWidget(text);
-        return card;
-    }
-
-    auto* card=new QWidget(parent);
-    auto* outer=new QVBoxLayout(card);
-    outer->setContentsMargins(4,4,4,4);outer->setSpacing(0);
-
-    auto* frame=new QFrame(card);
-    frame->setStyleSheet("QFrame {background:#101d2e;border:1px solid #304962;border-radius:6px;}");
-    auto* content=new QVBoxLayout(frame);
-    content->setContentsMargins(8,8,8,8);content->setSpacing(6);
-
-    auto* headingRow=new QHBoxLayout;
-    const auto date=(task.finished.isValid()?task.finished:task.created).toLocalTime();
-    auto* heading=new QLabel(date.toString("dd.MM.yyyy HH:mm:ss")+"  ·  "+task.model,frame);
-    heading->setWordWrap(true);heading->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
-    heading->setStyleSheet("background:transparent;border:0;color:#b4cce5;font-weight:600;");
-    headingRow->addWidget(heading,1);
-    auto* copyPrompt=new QPushButton(frame);
-    Design::iconButton(copyPrompt,IconType::Copy,24);
-    copyPrompt->setToolTip("Copy prompt");
-    QObject::connect(copyPrompt,&QPushButton::clicked,card,[prompt=task.prompt]{QApplication::clipboard()->setText(prompt);});
-    headingRow->addWidget(copyPrompt);
-    content->addLayout(headingRow);
-
-    auto* state=new QLabel(Services::GenerationQueue::stateName(task.state)+(task.error.isEmpty()?QString():" · "+task.error),frame);
-    state->setWordWrap(true);state->setStyleSheet("background:transparent;border:0;color:#7eacd4;");
-    content->addWidget(state);
-
-    auto* bodyRow=new QHBoxLayout;
-    bodyRow->setContentsMargins(0,0,0,0);bodyRow->setSpacing(8);
-
-    auto* preview=new GenerationCardPreview(imagePath,running,std::move(open),frame);
-    preview->setFixedSize(96,96);
-    auto* copyImage=new QPushButton(preview);
-    Design::iconButton(copyImage,IconType::Copy,20);
-    copyImage->setToolTip("Copy image");copyImage->setEnabled(!imagePath.isEmpty());
-    copyImage->setStyleSheet("QPushButton {background:rgba(12,23,37,0.78);border:1px solid #304962;border-radius:4px;}"
-                            "QPushButton:hover {background:#1b324c;border-color:#466b8f;}");
-    auto* copyRow=new QHBoxLayout(preview);
-    copyRow->setContentsMargins(4,4,4,4);copyRow->addStretch();copyRow->addWidget(copyImage,0,Qt::AlignTop);
-    QObject::connect(copyImage,&QPushButton::clicked,card,[imagePath]{const QImage image(imagePath);if(!image.isNull())QApplication::clipboard()->setImage(image);});
-    bodyRow->addWidget(preview,0,Qt::AlignTop);
-
-    auto* prompt=new QTextEdit(frame);
-    prompt->setReadOnly(true);prompt->setPlainText(task.prompt);prompt->setAlignment(Qt::AlignLeft);
-    prompt->setFixedHeight(96);prompt->setFrameShape(QFrame::NoFrame);
-    prompt->setStyleSheet("background:transparent;border:0;color:#d6e4f5;");
-    bodyRow->addWidget(prompt,1);
-
-    content->addLayout(bodyRow);
-    outer->addWidget(frame);
-    return card;
+inline QString generationCover(const QStringList& paths) {
+    static const auto formats = QImageReader::supportedImageFormats();
+    for (const auto& path : paths)
+        if (formats.contains(path.section('.', -1).toLower().toLatin1())) return path;
+    return {};
 }
+
+class GenerationCardDelegate final : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return {0, 108}; }
+
+    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+        painter->save();
+        painter->setClipRect(option.rect);
+        painter->setRenderHint(QPainter::Antialiasing);
+        const bool selected = option.state.testFlag(QStyle::State_Selected);
+        const auto box = option.rect.adjusted(1, 1, -1, -1);
+        painter->setPen(QColor(selected ? "#3f9ac5" : "#2b4564"));
+        painter->setBrush(QColor(selected ? "#075782" : "#142033"));
+        painter->drawRoundedRect(box, 8, 8);
+        const auto id = index.data(CardId).toString();
+        const auto path = index.data(CardImage).toString();
+        const QRect cover(box.left() + 9, box.top() + 16, 72, 72);
+        if (!path.isEmpty()) {
+            painter->setPen(QColor("#304962"));
+            painter->setBrush(QColor("#0c1725"));
+            painter->drawRoundedRect(cover, 5, 5);
+            const auto image = Services::PreviewImageCache::instance().getPanelPreview(path, 96);
+            if (!image.isNull()) {
+                const auto size = image.size().scaled(cover.size() - QSize(4, 4), Qt::KeepAspectRatio);
+                painter->drawImage(QRect(cover.center() - QPoint(size.width()/2, size.height()/2), size), image);
+            }
+        }
+        const auto more = menuRect(option.rect);
+        const int left = path.isEmpty() ? box.left() + 10 : cover.right() + 10;
+        const int right = id.isEmpty() ? box.right() - 9 : more.left() - 4;
+        const int width = qMax(0, right - left);
+        const auto line = [&](int y, const QString& value, const QColor& color, bool bold = false) {
+            auto font = option.font;
+            font.setBold(bold);
+            painter->setFont(font);
+            painter->setPen(color);
+            const auto text = QFontMetrics(font).elidedText(value.simplified(), Qt::ElideRight, width);
+            painter->drawText(QRect(left, box.top() + y, width, 21), Qt::AlignVCenter | Qt::AlignLeft, text);
+        };
+        line(9, index.data().toString(), QColor("#e2ecfa"), true);
+        line(31, index.data(CardState).toString(), QColor("#63dce8"));
+        line(53, index.data(CardDetails).toString(), QColor("#b4cce5"));
+        line(75, index.data(CardError).toString(), QColor("#f08a8a"));
+        if (!id.isEmpty()) {
+            painter->setPen(QColor("#b4cce5"));
+            painter->drawText(more, Qt::AlignCenter, QStringLiteral("⋯"));
+        }
+        painter->restore();
+    }
+
+    static QRect menuRect(const QRect& row) { return {row.right() - 30, row.top() + 7, 26, 24}; }
+};
 }
