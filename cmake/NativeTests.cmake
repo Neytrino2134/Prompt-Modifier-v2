@@ -1,5 +1,16 @@
 # Contract and UI tests; one QApplication per process.
 if(BUILD_TESTING)
+    qt_add_executable(LocalizationTests tests/LocalizationTests.cpp)
+    qt_add_resources(LocalizationTests localization_catalog
+        PREFIX "/i18n" BASE "resources/i18n" FILES resources/i18n/en-ru.tsv)
+    target_link_libraries(LocalizationTests PRIVATE ShortcutSystem)
+    if(MSVC)
+        target_compile_options(LocalizationTests PRIVATE /utf-8)
+    endif()
+    add_test(NAME localization_tabs_idle COMMAND LocalizationTests -platform offscreen)
+    set_tests_properties(localization_tabs_idle PROPERTIES TIMEOUT 10 ENVIRONMENT
+        "QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::Core>/../plugins/platforms;PATH=$<TARGET_FILE_DIR:Qt6::Core>\;$ENV{PATH}")
+
     add_executable(TooltipTests tests/TooltipTests.cpp src/app/StyledTooltip.cpp src/app/StyledTooltip.h)
     target_include_directories(TooltipTests PRIVATE src)
     target_link_libraries(TooltipTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)

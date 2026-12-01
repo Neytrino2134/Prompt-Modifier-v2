@@ -99,7 +99,8 @@ Controller::~Controller(){if(auto* app=QCoreApplication::instance()){app->remove
 void Controller::load() {
     if(m->loaded)return;
     m->loaded=true;
-    m->language=QSettings("PromptModifier2","PromptModifierApp").value("interface/language","RU").toString().toUpper()=="EN"?"EN":"RU";
+    QSettings settings(QSettings::defaultFormat(),QSettings::UserScope,"PromptModifier2","PromptModifierApp");
+    m->language=settings.value("interface/language","RU").toString().toUpper()=="EN"?"EN":"RU";
     QLocale::setDefault(QLocale(m->language=="RU"?"ru_RU":"en_US"));
     qApp->installTranslator(&m->bridge);
 }
@@ -161,7 +162,8 @@ void Controller::setLanguage(const QString& requested) {
     const auto language=requested.toUpper()=="EN"?QString("EN"):QString("RU");
     if(language==m->language)return;
     m->language=language;++m->revision;m->cache.clear();
-    QSettings("PromptModifier2","PromptModifierApp").setValue("interface/language",language);
+    QSettings settings(QSettings::defaultFormat(),QSettings::UserScope,"PromptModifier2","PromptModifierApp");
+    settings.setValue("interface/language",language);
     QLocale::setDefault(QLocale(language=="RU"?"ru_RU":"en_US"));
     QList<QPointer<QWidget>> targets;for(auto* widget:QApplication::allWidgets())targets<<widget;
     for(const auto& target:targets) {
@@ -229,7 +231,9 @@ void Controller::refresh(QObject* object) {
             const auto raw=tabs->tabText(i);
             if(i>=sources.size()){sources<<raw;rendered<<raw;}
             if(raw!=rendered[i])sources[i]=raw;
-            rendered[i]=translate(sources[i]);tabs->setTabText(i,rendered[i]);
+            rendered[i]=translate(sources[i]);
+            // Even an unchanged tab title posts LayoutRequest, which queues this refresh again.
+            if(raw!=rendered[i])tabs->setTabText(i,rendered[i]);
         }
         tabs->setProperty("i18nTabSources",sources);tabs->setProperty("i18nTabRendered",rendered);
     }
