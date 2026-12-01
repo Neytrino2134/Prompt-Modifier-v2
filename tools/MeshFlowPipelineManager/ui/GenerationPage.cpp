@@ -665,7 +665,13 @@ void GenerationPage::mirror(ToolCall* call,const QString& title) {
     const QString tool=call->toolId();
     connect(call,&ToolCall::finished,this,[this,call,tool,title](const ToolResult& result){
         if(m_call==call) {m_call=nullptr;setBusy(false);}
-        if(result.ok) {
+        if(result.ok && result.data.value("credits_short").toBool()) {
+            // Not a failure: the models that could be paid for are done.
+            const QString notice=result.data.value("warnings").toArray().first().toString();
+            appendLog(LogLevel::Warning,notice);
+            setChip(m_chip,"Not enough credits",ChipState::Warning);
+            m_current->setText(notice);
+        } else if(result.ok) {
             appendLog(LogLevel::Info,title+": done.");
             setChip(m_chip,"Done",ChipState::Ready);
             m_progress->setValue(1000);

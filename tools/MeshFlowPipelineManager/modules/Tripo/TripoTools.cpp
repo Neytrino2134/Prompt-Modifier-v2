@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QMutex>
+#include <QRegularExpression>
 #include <QScopeGuard>
 #include <QTimer>
 
@@ -15,6 +16,15 @@ namespace MeshFlow::Tripo {
 namespace {
 constexpr int kPollMs=4000;
 constexpr int kExportTimeoutMs=3'600'000;
+
+// The extension's wording: too few credits for the next model; nothing was created.
+bool isCreditsShortage(const QString& message) {return message.contains(QLatin1String("Not enough Tripo credits"));}
+QString shortageNotice(const QString& message) {
+    static const QRegularExpression numbers(QStringLiteral("Not enough Tripo credits: (\\d+) left, (\\d+) needed"));
+    const auto match=numbers.match(message);
+    return match.hasMatch()?QStringLiteral("Недостаточно кредитов Tripo для генерации: осталось %1, нужно %2.").arg(match.captured(1),match.captured(2))
+                           :QStringLiteral("Недостаточно кредитов Tripo для генерации.");
+}
 
 // The preset file is read, changed and written as one step: the queue run and an edit may overlap.
 QMutex& presetLock() {static QMutex mutex;return mutex;}
@@ -305,19 +315,36 @@ ToolResult runQueue(const QString& action,const QJsonObject& args,ToolContext& c
                                        QJsonObject{{"imported",QJsonArray::fromStringList(imported)}});
     }
 
-    QJsonArray results;
-    int ok=0;
+    // Too few credits end a pass early: the assets left without a job were simply not created.
+    QString shortage=state.value("notice").toString();
+    for(auto it=errors.begin();shortage.isEmpty() && it!=errors.end();++it)
+        if(isCreditsShortage(it.value().toString()))shortage=it.value().toString();
+    if(!isCreditsShortage(shortage))shortage.clear();
+
+    QJsonArray results,notGenerated;
+    int ok=0,failed=0;
     for(const auto& folder:std::as_const(targets)) {
         const auto job=jobOf(synced.preset,folder);
         const bool good=reached(job.value("status").toString());
         ok+=good?1:0;
+        if(!good) {
+            if(!shortage.isEmpty() && job.isEmpty())notGenerated.append(assetName(folder));
+            else ++failed;
+        }
         results.append(QJsonObject{{"asset",assetName(folder)},{"status",job.value("status").toString("not submitted")},
             {"model_id",job.value("modelId")},{"file",job.value("file")},{"ok",good}});
     }
     QJsonObject data{{"action",action},{"requested",targets.size()},{"succeeded",ok},{"assets",results},
         {"imported",QJsonArray::fromStringList(imported)},{"errors",errors}};
+    if(!shortage.isEmpty()) {
+        const QString notice=shortageNotice(shortage)+(notGenerated.isEmpty()?QString():QStringLiteral(" Не сгенерировано ассетов: %1.").arg(notGenerated.size()));
+        context.warning(notice);
+        data.insert("credits_short",true);
+        data.insert("not_generated",notGenerated);
+        data.insert("warnings",QJsonArray{notice});
+    }
     if(cancelled)return ToolResult::cancel(data);
-    if(ok<targets.size()) {
+    if(failed) {
         const QString first=errors.isEmpty()?QString():errors.begin().value().toString();
         return ToolResult::failure(QStringLiteral("%1 of %2 assets finished.%3").arg(ok).arg(targets.size()).arg(first.isEmpty()?QString():" "+first),data);
     }
@@ -439,12 +466,22 @@ ToolResult singleGenerate(const QJsonObject& args,ToolContext& context) {
     if(!uploadSingle(studio,args,&state,&error,context))return ToolResult::failure(error);
     const int credits=state.value("credits").toInt(-1);
     if(!state.value("ready").toBool() || credits<0)return ToolResult::failure("Studio did not confirm the images, model or price.",{{"studio",state}});
+    const auto shortageResult=[&context](const QString& message,QJsonObject data) {
+        const QString notice=shortageNotice(message);
+        context.warning(notice);
+        data.insert("credits_short",true);
+        data.insert("warnings",QJsonArray{notice});
+        return ToolResult::success(data);
+    };
+    if(const int left=state.value("balance").toInt(-1);left>=0 && left<credits)
+        return shortageResult(QStringLiteral("Not enough Tripo credits: %1 left, %2 needed.").arg(left).arg(credits),{{"studio",state}});
     if(credits>maxCredits)return ToolResult::failure(QStringLiteral("Studio asks %1 credits, the limit is %2.").arg(credits).arg(maxCredits),{{"studio",state}});
     if(context.isCancelled())return ToolResult::cancel();
     context.progress({0.3,"Creating the model"});
     const auto created=studio.call("tripo_generate",{{"mode",state.value("mode")},{"model",args.value("model").toString("H3.1")},
         {"maxCredits",maxCredits},{"track",true}},&error);
     const QString modelId=created.value("modelId").toString();
+    if(isCreditsShortage(error))return shortageResult(error,{{"studio",state}});
     if(!error.isEmpty() || modelId.isEmpty())
         return ToolResult::failure(QStringLiteral("%1 Check Studio before trying again.").arg(error.isEmpty()?"Studio did not return a job ID.":error));
     QJsonObject data{{"model_id",modelId},{"credits",created.value("credits")}};

@@ -166,6 +166,9 @@ category (`<pack>/meshflow.project.json`) is changed with `projects.set_state`.
 - Single generation: `tripo.single_upload`, `tripo.single_generate` (approved, credits),
   `tripo.download_model`.
 
+Too few credits is not an error: the result is `ok` with `credits_short: true`, `not_generated` and a
+warning; tell the user and do not retry until they have added credits.
+
 Never repeat a generation after an error without checking the asset's job: `submitting` means Create
 may have been pressed. Chrome's downloads access must have been allowed once with a download button
 in the panel. An "older than MeshFlow" error means: reload the extension in chrome://extensions
