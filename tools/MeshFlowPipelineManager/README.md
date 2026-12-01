@@ -73,7 +73,12 @@ Blender** сразу запускает подготовку: `!SourceFiles` и 
 
 В таблице Project Status двойной клик по паку выбирает его в **Source**; в колонке
 **Published** — отметка публикации и кнопки: копировать ссылку, открыть в браузере (ссылка из
-каталога продуктов), открыть папку пака. **Preview** — `MediaGallery/FAB/01_Thumbnail*`.
+каталога продуктов), открыть папку пака. **Preview** — `01_Thumbnail*` из галереи пака (см. ниже).
+
+Галерея пака для Fab — `Output/MediaGallery/FAB` (MeshFlow Motion), если там есть
+`gallery.manifest.json`, иначе экспорт из Photoshop в `MediaGallery/FAB`. Из этой папки берутся
+загрузка на Fab, статус этапа Media и миниатюра. Страницы «под несуществующие ассеты»
+отбрасываются только в галерее Photoshop.
 
 ## Telegram (MeshFlow Remote)
 

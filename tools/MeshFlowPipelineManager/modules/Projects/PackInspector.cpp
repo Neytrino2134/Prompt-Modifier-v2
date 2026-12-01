@@ -216,7 +216,9 @@ Stage mediaStage(const QString& root) {
     if(!thumbnails && !gallery)return stage;
     stage.state=thumbnails==1 && gallery>0?QStringLiteral("done"):QStringLiteral("partial");
     stage.detail=QStringLiteral("%1 thumbnail, %2 gallery image(s)").arg(thumbnails).arg(gallery);
-    stage.seen(newest(root+"/MediaGallery/FAB",{"*.jpg","*.jpeg","*.png"}).lastModified());
+    const auto folder=Market::fabGallery(root);
+    if(folder.motion)stage.detail+=QStringLiteral(", MeshFlow Motion");
+    stage.seen(newest(folder.path,{"*.jpg","*.jpeg","*.png"}).lastModified());
     return stage;
 }
 
@@ -405,7 +407,7 @@ QStringList referenceImages(const QString& packRoot) {
     if(!exact.isEmpty())return exact+marked;
     if(!marked.isEmpty())return marked;
     if(!other.isEmpty())return other;
-    const QDir media(root.filePath(QStringLiteral("MediaGallery/FAB")));
+    const QDir media(Market::fabGallery(root.absolutePath()).path);
     QStringList thumbnails;
     for(const auto& file:media.entryInfoList({"01_Thumbnail*"},QDir::Files,QDir::Name))thumbnails<<file.absoluteFilePath();
     return thumbnails;

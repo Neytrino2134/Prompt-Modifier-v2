@@ -159,10 +159,11 @@ QJsonObject inspectOutput(const QString& packRoot) {
     data.insert("missing_reports",QJsonArray::fromStringList(missingReports));
     data.insert("missing_archives",QJsonArray::fromStringList(missingZips));
     int images=0;
-    const QString gallery=pack.isEmpty()?QString():QDir::cleanPath(pack+QStringLiteral("/MediaGallery/FAB"));
-    if(!gallery.isEmpty() && QFileInfo(gallery).isDir())
-        images=QDir(gallery).entryList({"*.jpg","*.jpeg","*.png"},QDir::Files).size();
-    data.insert("media_gallery",QJsonObject{{"folder",QDir::toNativeSeparators(gallery)},{"images",images}});
+    const auto gallery=pack.isEmpty()?GalleryFolder{}:fabGallery(pack);
+    if(!gallery.path.isEmpty() && QFileInfo(gallery.path).isDir())
+        images=QDir(gallery.path).entryList({"*.jpg","*.jpeg","*.png"},QDir::Files).size();
+    data.insert("media_gallery",QJsonObject{{"folder",QDir::toNativeSeparators(gallery.path)},{"images",images},
+                                            {"source",gallery.motion?QStringLiteral("motion"):QStringLiteral("photoshop")}});
     return data;
 }
 
@@ -400,6 +401,12 @@ int packAssetCount(const QString& packRoot) {
         if(const int assets=read(reports.first().absoluteFilePath()).value("geometry").toObject().value("assets").toInt();assets>0)return assets;
     return int(read(root+QStringLiteral("/!Blend/MeshInfo_BlendFinal.json")).value("assets").toArray().size());
 }
+GalleryFolder fabGallery(const QString& packRoot) {
+    const QString pack=clean(packRoot);
+    const QString motion=pack+QStringLiteral("/Output/MediaGallery/FAB");
+    if(!pack.isEmpty() && QFileInfo(motion+QStringLiteral("/gallery.manifest.json")).isFile())return {motion,true};
+    return {pack+QStringLiteral("/MediaGallery/FAB"),false};
+}
 int pageFirstAsset(const QString& fileName) {
     static const QRegularExpression multi(QStringLiteral(R"(^\d+_Asset_Multi_View_x(\d+)_(\d+)\.)"),QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression render(QStringLiteral(R"(^\d+_Unreal_Render_(\d+)\.)"),QRegularExpression::CaseInsensitiveOption);
@@ -407,9 +414,10 @@ int pageFirstAsset(const QString& fileName) {
     if(const auto m=render.match(fileName);m.hasMatch())return (m.captured(1).toInt()-1)*2+1;
     return 0;
 }
-// The images of <pack>/MediaGallery/FAB (root only): 01_Thumbnail* is the thumbnail, the other numbered ones the gallery.
+// The images of the pack's gallery folder (root only): 01_Thumbnail* is the thumbnail, the other numbered ones the gallery.
 QJsonObject mediaPlan(const QString& packRoot) {
-    const QString folder=clean(packRoot)+QStringLiteral("/MediaGallery/FAB");
+    const auto source=fabGallery(packRoot);
+    const QString folder=source.path;
     static const QRegularExpression thumb(QStringLiteral(R"(^01_Thumbnail(?:[_\-. ][^/\\]*)?\.(jpe?g|png)$)"),QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression numbered(QStringLiteral(R"(^(\d+)_.*\.(jpe?g|png)$)"),QRegularExpression::CaseInsensitiveOption);
     QStringList thumbnails;
@@ -422,9 +430,19 @@ QJsonObject mediaPlan(const QString& packRoot) {
     std::stable_sort(gallery.begin(),gallery.end(),[](const auto& a,const auto& b){return a.first<b.first;});
     const int assets=packAssetCount(packRoot);
     QJsonArray names,skipped;
-    for(const auto& g:gallery)(assets>0 && pageFirstAsset(g.second)>assets?skipped:names).append(g.second);
-    return {{"folder",QDir::toNativeSeparators(folder)},{"thumbnails",QJsonArray::fromStringList(thumbnails)},{"gallery",names},
+    for(const auto& g:gallery)(!source.motion && assets>0 && pageFirstAsset(g.second)>assets?skipped:names).append(g.second);
+    return {{"folder",QDir::toNativeSeparators(folder)},{"source",source.motion?QStringLiteral("motion"):QStringLiteral("photoshop")},
+            {"thumbnails",QJsonArray::fromStringList(thumbnails)},{"gallery",names},
             {"model",QDir::toNativeSeparators(previewModel(packRoot))},{"assets",assets},{"skipped",skipped}};
+}
+QJsonObject mediaArguments(const QJsonObject& plan,const QString& kind,bool replace) {
+    QJsonObject arguments{{"kind",kind},{"folder",plan.value("folder")},{"replace",replace}};
+    // The bridge reads the folder itself and, given an asset count, leaves out Photoshop pages by
+    // their names. Motion names its render pages one per asset, so it must not get the count.
+    const int assets=plan.value("assets").toInt();
+    if(kind==QLatin1String("gallery") && assets>0 && plan.value("source").toString()!=QLatin1String("motion"))
+        arguments.insert("assetCount",assets);
+    return arguments;
 }
 QStringList uploadArchives(const QString& packRoot,const QString& stepId) {
     QString format;
@@ -926,12 +944,8 @@ ToolResult uploadMediaTool(const QJsonObject& args,ToolContext& context) {
     if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
     QString id;
     if(const auto problem=requirePackListing(client,state,context,&id);!problem.isEmpty())return ToolResult::failure(problem);
-    QJsonObject arguments{{"kind",kind},{"folder",plan.value("folder")}};
-    if(kind==QLatin1String("thumbnail"))arguments.insert("replace",again || replace || args.value("force").toBool());
-    else {
-        arguments.insert("replace",replace);
-        // The bridge reads the folder itself and applies the same rule.
-        if(const int assets=plan.value("assets").toInt();assets>0)arguments.insert("assetCount",assets);
+    const auto arguments=mediaArguments(plan,kind,kind==QLatin1String("thumbnail")?again || replace || args.value("force").toBool():replace);
+    if(kind==QLatin1String("gallery")) {
         if(const auto skipped=plan.value("skipped").toArray();!skipped.isEmpty()) {
             QStringList pages;
             for(const auto& page:skipped)pages<<page.toString();
@@ -1090,7 +1104,8 @@ void registerTools(ToolRegistry& registry) {
     inspect.id="market.inspect_output";
     inspect.module="marketplace";
     inspect.title="Inspect Pack Output";
-    inspect.description="Lists the pack's Output archives, the MeshInfo/ProjectInfo JSON per Fab format and the MediaGallery/FAB images. Read-only, local.";
+    inspect.description="Lists the pack's Output archives, the MeshInfo/ProjectInfo JSON per Fab format and the Fab gallery images "
+                        "(MeshFlow Motion's Output/MediaGallery/FAB, else MediaGallery/FAB). Read-only, local.";
     inspect.inputSchema={{"type","object"},{"properties",packProperty},{"required",QJsonArray{"pack_root"}}};
     inspect.pathArguments={"pack_root"};
     registry.registerTool(inspect,inspectTool);
@@ -1226,9 +1241,11 @@ void registerTools(ToolRegistry& registry) {
     media.id="market.upload_media";
     media.module="marketplace";
     media.title="Upload Listing Images to Fab";
-    media.description="Upload stage 3: thumbnail = <pack>/MediaGallery/FAB/01_Thumbnail*; gallery = the other numbered images there (root only, numeric order), "
-                      "then one GLB as the 3D preview (Upload → 3D models); model = only that preview. Multi-view and render pages made for more assets "
-                      "than the pack has (templates hold 20) are left out. "
+    media.description="Upload stage 3 from the pack's gallery folder: MeshFlow Motion's <pack>/Output/MediaGallery/FAB when it holds "
+                      "gallery.manifest.json, else the Photoshop export <pack>/MediaGallery/FAB. thumbnail = 01_Thumbnail* there; gallery = "
+                      "the other numbered images (root only, numeric order), then one GLB as the 3D preview (Upload → 3D models); model = only "
+                      "that preview. In the Photoshop gallery, multi-view and render pages made for more assets than the pack has "
+                      "(templates hold 20) are left out. "
                       "Goes to the pack's listing; its tab is found or opened."+bridgeNote;
     media.inputSchema={{"type","object"},{"properties",mediaProperties},{"required",QJsonArray{"pack_root","kind"}}};
     media.pathArguments={"pack_root","file"};

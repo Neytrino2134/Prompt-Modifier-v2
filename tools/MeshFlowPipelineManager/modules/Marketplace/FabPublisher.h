@@ -95,12 +95,23 @@ QString listingDataPath(const QString& packRoot);
 QString previewModel(const QString& packRoot);
 // Unique assets of the pack from its reports (UE project info, else the final Blend report); 0 unknown.
 int packAssetCount(const QString& packRoot);
-// The first asset a gallery page shows, 0 for pages every pack has. The templates are laid out
-// for 20 assets: a multi-view sheet holds several (the x6 in its name), a render page two.
+// Where the pack's Fab gallery images are. MeshFlow Motion renders into <pack>/Output/MediaGallery/FAB
+// and leaves gallery.manifest.json there once the set is written; without it the gallery is the
+// Photoshop export in <pack>/MediaGallery/FAB.
+struct GalleryFolder {
+    QString path;
+    bool motion=false;
+};
+GalleryFolder fabGallery(const QString& packRoot);
+// The first asset a Photoshop gallery page shows, 0 for pages every pack has. The templates are laid
+// out for 20 assets: a multi-view sheet holds several (the x6 in its name), a render page two.
 int pageFirstAsset(const QString& fileName);
-// <pack>/MediaGallery/FAB root images: {folder, thumbnails[], gallery[] in numeric order, model,
-// assets, skipped[] (pages made only for assets the pack does not have)}.
+// Root images of fabGallery(): {folder, source ("motion"|"photoshop"), thumbnails[], gallery[] in
+// numeric order, model, assets, skipped[] (Photoshop pages made only for assets the pack does not
+// have; a Motion gallery holds only pages of this pack)}.
 QJsonObject mediaPlan(const QString& packRoot);
+// Arguments of the bridge's fab_upload_media for a mediaPlan(); kind is thumbnail or gallery.
+QJsonObject mediaArguments(const QJsonObject& plan,const QString& kind,bool replace);
 // From <pack>/Output/*ProjectInfoUE.json: {versionTitle, engineVersions[], targetPlatforms[]} for Fab's project version.
 QJsonObject unrealProjectVersion(const QString& packRoot);
 // The Output archives a format upload step offers (Blender: the Lowpoly archive only).

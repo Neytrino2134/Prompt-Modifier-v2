@@ -1037,6 +1037,43 @@ private slots:
         QCOMPARE(plan.value("gallery").toArray().size(),pages.size());
     }
 
+    // A finished MeshFlow Motion gallery replaces the Photoshop one, and none of its pages are left out.
+    void fabGalleryFromMotion() {
+        using namespace MeshFlow::Market;
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/07_Rocks",old=pack+"/MediaGallery/FAB/",motion=pack+"/Output/MediaGallery/FAB/";
+        writeFile(pack+"/!Blend/MeshInfo_BlendFinal.json",R"({"assets":[{},{},{},{},{},{},{},{},{},{},{},{}]})");
+        writeFile(old+"01_Thumbnail_A.jpg","t");
+        writeFile(old+"02_Photoshop.jpg","p");
+        writeFile(motion+"01_Thumbnail_A.jpg","t");
+        QStringList pages{"02_Presentation.jpg"};
+        for(int i=1;i<=10;++i)pages<<QStringLiteral("%1_Unreal_Render_%2.jpg").arg(50+i).arg(i,2,10,QChar('0'));
+        for(const auto& page:pages)writeFile(motion+page,"p");
+
+        // Without its manifest the Motion folder is an unfinished set.
+        QVERIFY(!fabGallery(pack).motion);
+        auto plan=mediaPlan(pack);
+        QCOMPARE(plan.value("source").toString(),QStringLiteral("photoshop"));
+        QCOMPARE(plan.value("gallery").toArray(),QJsonArray{"02_Photoshop.jpg"});
+        QCOMPARE(mediaArguments(plan,"gallery",false).value("assetCount").toInt(),12);
+        QVERIFY(!mediaArguments(plan,"thumbnail",true).contains("assetCount"));
+        QVERIFY(mediaArguments(plan,"thumbnail",true).value("replace").toBool());
+
+        writeFile(motion+"gallery.manifest.json","{}");
+        QCOMPARE(fabGallery(pack).path,QDir::cleanPath(pack+"/Output/MediaGallery/FAB"));
+        plan=mediaPlan(pack);
+        QCOMPARE(plan.value("source").toString(),QStringLiteral("motion"));
+        QCOMPARE(plan.value("gallery").toArray(),QJsonArray::fromStringList(pages));
+        QVERIFY(plan.value("skipped").toArray().isEmpty());
+        QVERIFY(!mediaArguments(plan,"gallery",true).contains("assetCount"));
+        QCOMPARE(mediaArguments(plan,"gallery",true).value("folder"),plan.value("folder"));
+        QCOMPARE(inspectOutput(pack).value("media_gallery").toObject().value("images").toInt(),pages.size()+1);
+        const auto media=MeshFlow::Projects::inspectPack(pack).value("stages").toObject().value("media").toObject();
+        QCOMPARE(media.value("state").toString(),QStringLiteral("done"));
+        QVERIFY(media.value("detail").toString().contains("MeshFlow Motion"));
+        QCOMPARE(MeshFlow::Projects::referenceImages(pack),QStringList{QDir::cleanPath(motion+"01_Thumbnail_A.jpg")});
+    }
+
     // No bridge answers: the launcher is called once and the new bridge is used.
     void fabBridgeAutoStart() {
         using namespace MeshFlow::Market;

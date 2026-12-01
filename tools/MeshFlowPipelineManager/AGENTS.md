@@ -124,6 +124,9 @@ the Listing Editor page shows the same data and reloads when an agent saves.
    such as `agent`. Save refuses while errors remain; files.* come from Output.
 5. Prices are the user's decision: keep the preset's prices or ask.
 
+The Fab gallery is MeshFlow Motion's `<pack>/Output/MediaGallery/FAB` when it holds
+`gallery.manifest.json`, else the Photoshop export `<pack>/MediaGallery/FAB`.
+
 Then the upload sequence: `market.create_listing`, `market.fill_info`,
 `market.upload_media` (thumbnail, gallery; the gallery is followed by one GLB as the
 3D preview, `kind: model` sends only that), `market.add_format` per step

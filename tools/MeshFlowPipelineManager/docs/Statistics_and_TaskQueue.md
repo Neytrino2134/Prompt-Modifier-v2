@@ -26,7 +26,7 @@
 | zbrush | `.ztl` в `!ZBrush\ZTL` | `!ZBrush\job_result.json` |
 | unreal / uefn | отчёт `PipelineReportUE(FN).json` со статусом `passed` | `elapsed_seconds` всех запусков |
 | package | архивы FBX и UE в `Output` | замер MeshFlow |
-| media | `01_Thumbnail*` и картинки в `MediaGallery\FAB` | ручная работа, не измеряется |
+| media | `01_Thumbnail*` и картинки в `Output\MediaGallery\FAB` (MeshFlow Motion), иначе в `MediaGallery\FAB` | запуски `motion.*` и `media.*` из `runs`; ручная работа в Photoshop не измеряется |
 | listing | `Marketplace\FabListing.json` | замер MeshFlow |
 | draft | все шаги загрузки в `Marketplace\FabUpload.json` | замер MeshFlow |
 

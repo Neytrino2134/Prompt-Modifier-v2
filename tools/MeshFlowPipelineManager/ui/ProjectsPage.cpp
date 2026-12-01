@@ -2,6 +2,7 @@
 #include "MeshFlowTheme.h"
 #include "Widgets.h"
 #include "core/ToolDispatcher.h"
+#include "modules/Marketplace/FabPublisher.h"
 #include "modules/Projects/PackCreator.h"
 #include "modules/Projects/PackInspector.h"
 #include "modules/Projects/ProductCatalog.h"
@@ -262,7 +263,7 @@ void ProjectsPage::reload() {
         QString image;
         const QIcon preview=thumbnail(root,&image);
         auto* picture=cell(preview.isNull()?QStringLiteral("—"):QString(),
-                           preview.isNull()?QStringLiteral("No 01_Thumbnail image in MediaGallery/FAB"):QDir::toNativeSeparators(image),{},preview.isNull());
+                           preview.isNull()?QStringLiteral("No 01_Thumbnail image in the pack's media gallery"):QDir::toNativeSeparators(image),{},preview.isNull());
         picture->setIcon(preview);
         const double seconds=pack.value("machine_seconds").toDouble();
         cell(seconds>0?Projects::durationText(seconds):QStringLiteral("—"),"Measured machine time of all stages");
@@ -313,7 +314,7 @@ QWidget* ProjectsPage::publishedCell(const QString& root,const QJsonObject& publ
 }
 
 QIcon ProjectsPage::thumbnail(const QString& root,QString* file) {
-    const auto found=QDir(root+"/MediaGallery/FAB").entryInfoList({"01_Thumbnail*.jpg","01_Thumbnail*.jpeg","01_Thumbnail*.png"},QDir::Files,QDir::Name);
+    const auto found=QDir(Market::fabGallery(root).path).entryInfoList({"01_Thumbnail*.jpg","01_Thumbnail*.jpeg","01_Thumbnail*.png"},QDir::Files,QDir::Name);
     if(found.isEmpty())return {};
     *file=found.first().absoluteFilePath();
     const QString key=*file+'|'+QString::number(found.first().lastModified().toMSecsSinceEpoch());
