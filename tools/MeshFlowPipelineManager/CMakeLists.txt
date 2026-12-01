@@ -154,6 +154,10 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/PackSourceBar.cpp
     ui/NewPackDialog.h
     ui/NewPackDialog.cpp
+    ui/GenerationPage.h
+    ui/GenerationPage.cpp
+    ui/TripoViewTile.h
+    ui/TripoViewTile.cpp
     ui/ProductsPanel.h
     ui/ProductsPanel.cpp
     ui/PackBackupPanel.h

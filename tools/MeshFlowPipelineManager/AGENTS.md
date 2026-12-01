@@ -7,7 +7,7 @@ by starting the plugin workflow directly when the user requests Manager control.
 Run `build-jump/MeshFlowPipelineManager.exe --agent-request <absolute-request.json>`.
 
 Agent control (smoke mode): never drive MeshFlow by clicking its buttons. Any
-registered tool (`package.*`, `market.*`, `unreal.*`, `blender.*`, `media.*`) can
+registered tool (`package.*`, `market.*`, `unreal.*`, `blender.*`, `media.*`, `tripo.*`) can
 be called this way. When the MeshFlow window is running, the request is sent over
 its local channel (`job.submit`) and runs in that window's core: no dialogs, the
 call and its log show in the UI (AI Assistant tool calls, Marketplace log), and the
@@ -147,6 +147,29 @@ the categories. `projects.create_pack` (`library`, `name`, optionally `number`, 
 `category`, `zip`) creates the folder and unpacks the source ZIP into it; then run
 `blender.prepare_pack` on the returned root for `!SourceFiles` and the working blend. The
 category (`<pack>/meshflow.project.json`) is changed with `projects.set_state`.
+
+## AI 3D Generation (Tripo)
+
+`tripo.*` tools drive Tripo Studio through the FAB Publisher Assistant panel (same bridge as
+`market.*`; Tripo calls open or activate the Studio tab themselves). All take `pack_root`.
+
+- `tripo.preset_get` / `tripo.preset_edit`: the pack preset `<pack>/<folder>-tripo-preset.json`
+  (assets, views front/back/left/right, switched-off views, jobs). Edit selection, swap or assign
+  views, `import_file`, `enabled`, `model_id` of a job checked in Studio, `rescan`.
+- `tripo.studio_state` (panel and queue; imports finished downloads), `tripo.queue_load` (no folder
+  picker needed in Chrome).
+- `tripo.queue_generate` **spends paid credits**: only on the user's request, with `approved: true`
+  and `max_credits` per asset; choose `assets` or `count` (e.g. 2 = the next two selected ready
+  assets). It waits, exports and moves each model to `<asset folder>/<asset without _2x2>.glb`.
+- `tripo.queue_download` (`download`, `redownload`, `check`), `tripo.import_downloads`,
+  `tripo.queue_stop`. `tripo.forget_jobs` (approved) only after the user asks and Studio was checked.
+- Single generation: `tripo.single_upload`, `tripo.single_generate` (approved, credits),
+  `tripo.download_model`.
+
+Never repeat a generation after an error without checking the asset's job: `submitting` means Create
+may have been pressed. Chrome's downloads access must have been allowed once with a download button
+in the panel. An "older than MeshFlow" error means: reload the extension in chrome://extensions
+(the user does it) and restart the bridge. Details: `docs/AI_3D_Generation.md`.
 
 ## Blender packs: status, start options and cleanup
 

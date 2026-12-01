@@ -30,6 +30,7 @@ class ToastManager;
 class MarketplacePage;
 class ListingEditorPage;
 class UnrealIntegrationPage;
+class GenerationPage;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -105,6 +106,7 @@ private:
     MarketplacePage* m_marketplace=nullptr;
     ListingEditorPage* m_listingEditor=nullptr;
     UnrealIntegrationPage* m_unreal=nullptr;
+    GenerationPage* m_generation=nullptr;
     QListWidget* m_channelLog=nullptr;
     QHash<QString,QWidget*> m_pages;
     QString m_current;

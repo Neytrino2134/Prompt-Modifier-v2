@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "GenerationPage.h"
 #include "AiAssistantPanel.h"
 #include "BlenderProcessingPage.h"
 #include "DashboardPage.h"
@@ -160,6 +161,8 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_pages.insert("blender",m_blender);
     m_mediaGallery=new MediaGalleryPage(dispatcher,m_stack);
     m_pages.insert("media_gallery",m_mediaGallery);
+    m_generation=new GenerationPage(dispatcher,m_stack);
+    m_pages.insert("ai_3d_generation",m_generation);
     m_unreal=new UnrealIntegrationPage(dispatcher,m_stack);
     m_pages.insert("unreal",m_unreal);
     m_listingEditor=new ListingEditorPage(dispatcher,m_stack);
@@ -237,7 +240,7 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
         onPackSourceChanged(root);
         showPage("marketplace");
     });
-    for(auto* page:std::initializer_list<QObject*>{m_mediaGallery,m_unreal,m_marketplace})
+    for(auto* page:std::initializer_list<QObject*>{m_generation,m_mediaGallery,m_unreal,m_marketplace})
         connect(page,SIGNAL(packFolderRequested()),m_packBar,SLOT(chooseFolder()));
     m_ai->refreshGrantedFolders();
     createActivityViews();
@@ -713,6 +716,7 @@ void MainWindow::applyPackSource(const QString& root) {
     m_packageBuilder->setSourceRoot(root);
     m_mediaGallery->followPackageBuilder(root);
     m_unreal->followPackageBuilder(root);
+    m_generation->followPackageBuilder(root);
     m_marketplace->followPackageBuilder(root);
     m_listingEditor->followPackageBuilder(root);
 }
@@ -724,6 +728,7 @@ void MainWindow::onPackSourceChanged(const QString& root) {
     else if(m_mediaGallery->isBusy())busy=QStringLiteral("Media Gallery");
     else if(m_unreal->isBusy())busy=QStringLiteral("Unreal Integration");
     else if(m_marketplace->isBusy())busy=QStringLiteral("Marketplace Publishing");
+    else if(m_generation->isBusy())busy=QStringLiteral("AI 3D Generation");
     else if(m_blender->isStarting())busy=QStringLiteral("Blender Processing");
     if(!busy.isEmpty()) {
         m_packBar->setRootSilently(m_appliedPack);
@@ -825,6 +830,10 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     }
     if(m_marketplace->isBusy()) {
         const auto answer=QMessageBox::question(this,"MeshFlow","Marketplace Publishing is filling the Fab listing. Cancel it and close? Changes already made on the page stay.");
+        if(answer!=QMessageBox::Yes) {event->ignore();return;}
+    }
+    if(m_generation->isBusy()) {
+        const auto answer=QMessageBox::question(this,"MeshFlow","AI 3D Generation is running. Close anyway? The queue is stopped after its current action; jobs created in Studio keep running there.");
         if(answer!=QMessageBox::Yes) {event->ignore();return;}
     }
     if(m_blender->isStarting()) {
