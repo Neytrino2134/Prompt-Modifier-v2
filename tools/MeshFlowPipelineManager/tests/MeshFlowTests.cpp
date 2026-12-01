@@ -829,12 +829,15 @@ private slots:
         QCOMPARE(Tripo::mergeJobs(preset,queued({{"status","submitted"},{"modelId",id}})),1);
         QCOMPARE(Tripo::mergeJobs(preset,queued({{"status","submitting"}})),0);
         const QString download=temp.path()+"/Downloads/Meteorite_Rocks_001_2x2.glb";
-        writeFile(download,"glb");
+        // A download sorter has moved the file into a type folder meanwhile.
+        const QString sorted=temp.path()+"/Downloads/GLB/Meteorite_Rocks_001_2x2.glb";
+        writeFile(sorted,"glb");
+        QCOMPARE(Tripo::findDownload(download),sorted);
         QCOMPARE(Tripo::mergeJobs(preset,queued({{"status","exported"},{"modelId",id},{"file",download}})),1);
         const auto imported=Tripo::importDownloads(pack,preset);
         const QString model=pack+"/"+folder+"/Meteorite_Rocks_001.glb";
         QCOMPARE(imported,QStringList{model});
-        QVERIFY(QFileInfo(model).isFile() && !QFileInfo::exists(download));
+        QVERIFY(QFileInfo(model).isFile() && !QFileInfo::exists(sorted));
         // The panel keeps reporting the download path: the imported file stays recorded.
         QCOMPARE(Tripo::mergeJobs(preset,queued({{"status","exported"},{"modelId",id},{"file",download}})),0);
         QCOMPARE(Tripo::importDownloads(pack,preset),QStringList());

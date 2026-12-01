@@ -38,6 +38,9 @@ bool editPreset(const QString& packRoot,QJsonObject& preset,const QJsonObject& c
 int assetIndex(const QJsonObject& preset,const QString& name);
 // Takes over the jobs of the panel's queue state; a job never goes back or disappears.
 int mergeJobs(QJsonObject& preset,const QJsonArray& queueAssets);
+// Where a download is now: the saved path, or the folder a download sorter moved it to (a subfolder
+// of the download folder, or a destination of Prompt Modifier 2's sorter). Empty when it is nowhere.
+QString findDownload(const QString& saved);
 // Moves the exported models Chrome saved elsewhere into their asset folders as <stem>.<ext>.
 // Returns the imported files; nothing is overwritten.
 QStringList importDownloads(const QString& packRoot,QJsonObject& preset,QStringList* problems=nullptr);

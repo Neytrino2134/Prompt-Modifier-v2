@@ -8,6 +8,7 @@
 #include <QMap>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QStandardPaths>
 #include <QUuid>
 #include <algorithm>
 
@@ -387,6 +388,30 @@ QString moveModel(const QString& source,const QString& folder,const QString& nam
     return {};
 }
 
+QString findDownload(const QString& saved) {
+    const QFileInfo info(clean(saved));
+    if(saved.trimmed().isEmpty())return {};
+    if(info.isFile())return info.absoluteFilePath();
+    const QString root=info.absolutePath();
+    QStringList folders;
+    for(const auto& name:QDir(root).entryList(QDir::Dirs|QDir::NoDotAndDotDot|QDir::NoSymLinks))folders<<root+'/'+name;
+    // Prompt Modifier 2's sorter may move a type to any folder.
+    QFile state(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)+QStringLiteral("/PromptModifier2/ClipboardHub/download-sorter.json"));
+    if(state.open(QIODevice::ReadOnly)) {
+        const QString target=QJsonDocument::fromJson(state.readAll()).object().value("rules").toObject()
+                                 .value(info.suffix().toLower()).toObject().value("folder").toString();
+        if(QDir::isAbsolutePath(target))folders<<QDir::cleanPath(target);
+    }
+    // The sorter numbers a taken name "name (2).ext": the newest one is this download.
+    const QRegularExpression variant(QStringLiteral(R"(^%1( \(\d+\))?\.%2$)").arg(QRegularExpression::escape(info.completeBaseName()),
+        QRegularExpression::escape(info.suffix())),QRegularExpression::CaseInsensitiveOption);
+    QFileInfo newest;
+    for(const auto& folder:std::as_const(folders))
+        for(const auto& file:QDir(folder).entryInfoList(QDir::Files|QDir::NoSymLinks))
+            if(variant.match(file.fileName()).hasMatch() && (newest.filePath().isEmpty() || file.lastModified()>newest.lastModified()))newest=file;
+    return newest.filePath().isEmpty()?QString():newest.absoluteFilePath();
+}
+
 QStringList importDownloads(const QString& packRoot,QJsonObject& preset,QStringList* problems) {
     const QString root=clean(packRoot);
     auto assets=preset.value("assets").toArray();
@@ -399,7 +424,8 @@ QStringList importDownloads(const QString& packRoot,QJsonObject& preset,QStringL
         const QString folder=root+'/'+row.value("folder").toString();
         if(file.startsWith(root+'/',Qt::CaseInsensitive) && QFileInfo(file).isFile())continue;
         QString why;
-        const QString target=moveModel(file,folder,modelStem(leaf(folder)),&why);
+        const QString found=findDownload(file);
+        const QString target=moveModel(found.isEmpty()?file:found,folder,modelStem(leaf(folder)),&why);
         if(target.isEmpty()) {
             // Already moved by an earlier pass: the panel still reports the download path.
             const QString present=assetModel(folder,leaf(folder));

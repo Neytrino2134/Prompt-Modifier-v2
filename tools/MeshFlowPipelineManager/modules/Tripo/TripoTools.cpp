@@ -415,7 +415,7 @@ bool exportModel(Studio& studio,const QString& modelId,const QString& name,const
     context.progress({0.5,"Waiting for the model and exporting"});
     const auto saved=studio.call("tripo_download",{{"modelId",modelId},{"name",name}},error,context.cancelFlag,kExportTimeoutMs);
     if(!error->isEmpty())return false;
-    QString file=clean(saved.value("file").toString());
+    QString file=findDownload(saved.value("file").toString());
     if(!destination.isEmpty() && !file.isEmpty())file=moveModel(file,destination,name,error);
     if(file.isEmpty()) {
         if(error->isEmpty())*error="Chrome did not report the saved file.";

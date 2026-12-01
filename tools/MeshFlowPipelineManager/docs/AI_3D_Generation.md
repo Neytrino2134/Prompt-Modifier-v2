@@ -28,6 +28,11 @@ The Manager reads, edits and writes it; the panel's jobs are merged back after e
 3. The Manager follows `queue_state`, stores the jobs in the preset and moves exported files into
    the asset folder as `<asset>.<ext>` (`Meteorite_Rocks_001.glb`).
 
+A download sorter (Prompt Modifier 2) may move the export to `Downloads/GLB` before MeshFlow
+sees it: MeshFlow looks in the download folder's subfolders and the sorter's destination too.
+Chrome's downloads access must be allowed once in the panel; exports made with Studio's own button
+or the panel's single **Download model** keep Studio's file names and are not imported.
+
 ## Safety
 
 - Generation spends credits: `tripo.queue_run` with `generate` needs `approved: true`, set only on
