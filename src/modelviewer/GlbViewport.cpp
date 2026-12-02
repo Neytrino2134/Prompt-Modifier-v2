@@ -11,7 +11,7 @@ namespace ModelViewer {
 GlbViewport::GlbViewport(QWidget* parent) : QWidget(parent) {
     setObjectName("glbViewport");
     setMinimumSize(220,180);
-    m_options.backgroundColor = QColor("#0d1522");
+    m_options.backgroundColor = QColor("#383a3e");
     m_options.meshColor = QColor("#b7c3d6");
     auto* controls = new QHBoxLayout(this);
     controls->setContentsMargins(8,8,8,8);

@@ -68,7 +68,7 @@ struct GlbRenderOptions {
     float yaw{0.0f};        // Degrees around Y axis; 0 looks at the glTF front (+Z)
     float pitch{20.0f};     // Degrees around X axis
     float distance{2.5f};   // Camera distance
-    QColor backgroundColor{30, 41, 59};
+    QColor backgroundColor{56, 58, 62};
     QColor meshColor{0, 210, 255};
     bool wireframe{false};
     float exposure{1.0f};

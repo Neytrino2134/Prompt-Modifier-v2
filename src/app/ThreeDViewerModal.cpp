@@ -44,7 +44,7 @@ void ThreeDViewerModal::setupUi() {
 
     topLayout->addWidget(new QLabel("Background:", topBar));
 
-    const QStringList presets = { "#1e293b", "#0f172a", "#000000", "#374151", "#f8fafc" };
+    const QStringList presets = { "#383a3e", "#1e293b", "#000000", "#374151", "#f8fafc" };
     for (const QString& hex : presets) {
         auto* btn = new QPushButton(topBar);
         btn->setFixedSize(22, 22);

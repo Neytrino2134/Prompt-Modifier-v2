@@ -66,7 +66,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, 
     node->setProperty("threed_tab", "preview3d");
     node->setProperty("threed_yaw", "0");
     node->setProperty("threed_pitch", "20");
-    node->setProperty("threed_bg", "#1e293b");
+    node->setProperty("threed_bg", "#383a3e");
 
     node->addInputPort("in_front", "Front View (Required)", PortDataType::Image);
     node->addInputPort("in_left", "Left View", PortDataType::Image);
@@ -83,7 +83,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDViewerNode(EntityId id, flo
         std::make_shared<NodeEntity>(id, NodeKind::ThreeDViewer, "3D Viewer", Rect{x, y, 420.0f, 480.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDViewer));
     node->setContentText("Inspect 3D GLB models in an interactive viewport");
-    node->setProperty("threed_bg", "#1e293b");
+    node->setProperty("threed_bg", "#383a3e");
     node->setProperty("threed_auto_rotate", "false");
     node->setProperty("threed_wireframe", "false");
     node->setProperty("threed_rotation_speed", "30");

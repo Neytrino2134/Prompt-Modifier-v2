@@ -21,7 +21,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
     if (fileName.empty() && !modelUrl.empty()) {
         fileName = QFileInfo(QString::fromStdString(modelUrl)).fileName().toStdString();
     }
-    std::string bgHex = node.getProperty("threed_bg", "#1e293b");
+    std::string bgHex = node.getProperty("threed_bg", "#383a3e");
     bool wireframe = node.getProperty("threed_wireframe", "false") == "true";
     bool autoRotate = node.getProperty("threed_auto_rotate", "true") == "true";
     float yaw = static_cast<float>(std::atof(node.getProperty("threed_yaw", "0").c_str()));
@@ -149,7 +149,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
     // 3. Bottom Bar: Color Swatches & Wireframe Toggle & Inspector
     float btmY = vpRect.bottom() + 6.0f;
     float swatchX = 14.0f;
-    const char *colors[] = {"#1e293b", "#0f172a", "#000000", "#374151", "#f8fafc"};
+    const char *colors[] = {"#383a3e", "#1e293b", "#000000", "#374151", "#f8fafc"};
     for (const char *c : colors) {
         QRectF sw(swatchX, btmY + 4.0f, 18.0f, 18.0f);
         bool isCur = (bgHex == c);

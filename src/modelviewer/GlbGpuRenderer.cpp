@@ -19,6 +19,8 @@ cbuffer Scene : register(b0) {
     float4x4 rotation;
     float4 tint;
     float4 material;
+    float4 backCenter; // rgb + viewport aspect
+    float4 backEdge;
 };
 Texture2D colorTexture : register(t0);
 Texture2D surfaceTexture : register(t1);
@@ -43,20 +45,35 @@ float4 ps(Pixel p) : SV_Target {
     } else {
         n = normalize(n);
     }
-    float3 light = normalize(float3(.45,.65,-1));
-    float diffuse = saturate(dot(n, light));
+    // Stylized look: albedo-led, soft wrapped key light, bright hemisphere fill, warm saturated
+    // shadows and almost no gloss. Lighting runs in linear space; the target is sRGB-encoded.
+    float3 albedo = pow(saturate(color.rgb), 2.2);
     float4 surface = surfaceTexture.Sample(colorSampler,p.uv);
     float metallic = saturate(material.x * surface.b), roughness = saturate(material.y * surface.g);
-    float specular = pow(saturate(dot(n, normalize(light + float3(0,0,-1)))), lerp(64, 5, roughness));
-    specular *= lerp(1, .35, roughness);
-    float3 reflectance = lerp(float3(.08,.08,.08), color.rgb, metallic);
-    float3 rgb = color.rgb * lerp(1, .45, metallic) * (.29 + diffuse*.71) + specular * reflectance;
-    return float4(saturate(rgb * material.w), 1);
+    float3 key = normalize(float3(.35,.75,-.55));
+    float wrap = saturate((dot(n, key) + .6) / 1.6);
+    float3 fill = lerp(float3(.40,.37,.34), float3(.60,.62,.66), n.y * .5 + .5);
+    float3 rgb = albedo * lerp(1, .55, metallic) * (fill * .55 + wrap * wrap * float3(.78,.75,.71));
+    float luma = dot(rgb, float3(.2126,.7152,.0722));
+    rgb = max(0, lerp(luma.xxx, rgb, 1 + .35 * (1 - wrap)));
+    float gloss = pow(saturate(dot(n, normalize(key + float3(0,0,-1)))), lerp(80, 8, roughness));
+    rgb += gloss * lerp(.05, .0, roughness) * lerp(float3(1,1,1), albedo * 4, metallic);
+    return float4(pow(saturate(rgb * material.w), 1 / 2.2), 1);
+}
+float4 backVs(uint id : SV_VertexID) : SV_Position {
+    float2 uv = float2((id << 1) & 2, id & 2);
+    return float4(uv * float2(2,-2) + float2(-1,1), 0, 1);
+}
+float4 backPs(float4 pos : SV_Position) : SV_Target {
+    float2 size = float2(backEdge.w, backCenter.w);
+    float2 d = (pos.xy / size - float2(.5,.42)) * float2(size.x / size.y, 1);
+    float t = saturate(length(d) / .95);
+    return float4(lerp(backCenter.rgb, backEdge.rgb, t * t * (3 - 2 * t)), 1);
 }
 )";
 
 struct Vertex { float position[3], normal[3], uv[2]; };
-struct Constants { float clip[16], rotation[16], tint[4], material[4]; };
+struct Constants { float clip[16], rotation[16], tint[4], material[4], backCenter[4], backEdge[4]; };
 
 class Renderer {
 public:
@@ -84,7 +101,8 @@ private:
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> context;
     ComPtr<ID3D11VertexShader> vertexShader;
-    ComPtr<ID3D11PixelShader> pixelShader;
+    ComPtr<ID3D11PixelShader> pixelShader, backPixelShader;
+    ComPtr<ID3D11VertexShader> backVertexShader;
     ComPtr<ID3D11InputLayout> inputLayout;
     ComPtr<ID3D11RasterizerState> solidRaster, wireRaster;
     ComPtr<ID3D11SamplerState> sampler;
@@ -104,11 +122,15 @@ bool Renderer::initialize() {
                                  device.ReleaseAndGetAddressOf(),nullptr,context.ReleaseAndGetAddressOf());
     };
     if (FAILED(create(D3D_DRIVER_TYPE_HARDWARE)) && FAILED(create(D3D_DRIVER_TYPE_WARP))) return false;
-    ComPtr<ID3DBlob> vs, ps;
-    if (FAILED(D3DCompile(shaders, sizeof(shaders)-1, nullptr, nullptr, nullptr, "vs", "vs_4_0",
-                          D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vs, nullptr)) ||
-        FAILED(D3DCompile(shaders, sizeof(shaders)-1, nullptr, nullptr, nullptr, "ps", "ps_4_0",
-                          D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &ps, nullptr))) return false;
+    ComPtr<ID3DBlob> vs, ps, backVs, backPs;
+    const auto compile = [](const char* entry, const char* profile, ComPtr<ID3DBlob>& blob) {
+        return SUCCEEDED(D3DCompile(shaders, sizeof(shaders)-1, nullptr, nullptr, nullptr, entry, profile,
+                                    D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &blob, nullptr));
+    };
+    if (!compile("vs", "vs_4_0", vs) || !compile("ps", "ps_4_0", ps) ||
+        !compile("backVs", "vs_4_0", backVs) || !compile("backPs", "ps_4_0", backPs)) return false;
+    if (FAILED(device->CreateVertexShader(backVs->GetBufferPointer(), backVs->GetBufferSize(), nullptr, &backVertexShader)) ||
+        FAILED(device->CreatePixelShader(backPs->GetBufferPointer(), backPs->GetBufferSize(), nullptr, &backPixelShader))) return false;
     const D3D11_INPUT_ELEMENT_DESC inputs[]{
         {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0},
@@ -220,9 +242,29 @@ QImage Renderer::render(const GlbMesh& mesh, const GlbRenderOptions& options) {
                         float(options.backgroundColor.blueF()),1.f};
     context->ClearRenderTargetView(targetView.Get(),clear);
     context->ClearDepthStencilView(depthView.Get(), D3D11_CLEAR_DEPTH, 1.f, 0);
-    context->OMSetRenderTargets(1, targetView.GetAddressOf(), depthView.Get());
     const D3D11_VIEWPORT viewport{0,0,float(size.width()),float(size.height()),0,1};
     context->RSSetViewports(1,&viewport);
+    Constants values{};
+    // Background: soft radial gradient derived from the chosen color, lighter behind the model.
+    const auto& bg = options.backgroundColor;
+    const auto channel = [](float c, float scale, float lift) { return std::clamp(c * scale + lift, 0.f, 1.f); };
+    const float bgRgb[]{float(bg.redF()), float(bg.greenF()), float(bg.blueF())};
+    for (int i = 0; i < 3; ++i) {
+        values.backCenter[i] = channel(bgRgb[i], 1.22f, .035f);
+        values.backEdge[i] = channel(bgRgb[i], .68f, 0.f);
+    }
+    values.backEdge[3] = float(size.width());
+    values.backCenter[3] = float(size.height());
+    context->UpdateSubresource(constants.Get(),0,nullptr,&values,0,0);
+    context->OMSetRenderTargets(1, targetView.GetAddressOf(), nullptr);
+    context->RSSetState(solidRaster.Get());
+    context->IASetInputLayout(nullptr);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->VSSetShader(backVertexShader.Get(),nullptr,0);
+    context->PSSetShader(backPixelShader.Get(),nullptr,0);
+    context->PSSetConstantBuffers(0,1,constants.GetAddressOf());
+    context->Draw(3,0);
+    context->OMSetRenderTargets(1, targetView.GetAddressOf(), depthView.Get());
     context->RSSetState(options.wireframe ? wireRaster.Get() : solidRaster.Get());
     const UINT stride = sizeof(Vertex), offset = 0;
     context->IASetVertexBuffers(0,1,vertices.GetAddressOf(),&stride,&offset);
@@ -234,7 +276,6 @@ QImage Renderer::render(const GlbMesh& mesh, const GlbRenderOptions& options) {
     context->VSSetConstantBuffers(0,1,constants.GetAddressOf());
     context->PSSetConstantBuffers(0,1,constants.GetAddressOf());
     context->PSSetSamplers(0,1,sampler.GetAddressOf());
-    Constants values{};
     std::memcpy(values.clip,camera.clip.constData(),sizeof(values.clip));
     std::memcpy(values.rotation,camera.rotation.constData(),sizeof(values.rotation));
     const auto draw = [&](const GlbPrimitive& range) {

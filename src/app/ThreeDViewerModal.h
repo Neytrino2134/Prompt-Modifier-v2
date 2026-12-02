@@ -43,7 +43,7 @@ private:
 
     QString m_modelPath;
     QString m_previewPath;
-    QString m_currentBg{"#1e293b"};
+    QString m_currentBg{"#383a3e"};
 
     ModelViewer::GlbViewport* m_viewport{nullptr};
     QLabel* m_infoLabel{nullptr};

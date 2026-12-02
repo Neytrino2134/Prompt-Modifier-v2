@@ -456,7 +456,7 @@ void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::No
     // 3. Bottom Bar: Swatches, Wireframe, Inspector
     float btmY = vpRect.bottom() + 6.0f;
     float swatchX = 14.0f;
-    const char *colors[] = {"#1e293b", "#0f172a", "#000000", "#374151", "#f8fafc"};
+    const char *colors[] = {"#383a3e", "#1e293b", "#000000", "#374151", "#f8fafc"};
     for (const char *c : colors) {
         QRectF sw(swatchX, btmY + 4.0f, 18.0f, 18.0f);
         if (sw.contains(localX, localY)) {
@@ -507,7 +507,7 @@ void CanvasWidget::triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::Nod
     opt.pitch = static_cast<float>(std::atof(node->getProperty("threed_pitch", "20").c_str()));
     opt.distance = static_cast<float>(std::atof(node->getProperty("threed_distance", "2.5").c_str()));
     opt.exposure = static_cast<float>(std::atof(node->getProperty("threed_exposure", "1.0").c_str()));
-    opt.backgroundColor = QColor(QString::fromStdString(node->getProperty("threed_bg", "#1e293b")));
+    opt.backgroundColor = QColor(QString::fromStdString(node->getProperty("threed_bg", "#383a3e")));
     opt.wireframe = (node->getProperty("threed_wireframe", "false") == "true");
     opt.meshColor = QColor(0, 210, 255);
 
