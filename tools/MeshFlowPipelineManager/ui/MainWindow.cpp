@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 #include "GenerationPage.h"
+#include "MeshCheckPage.h"
 #include "AiAssistantPanel.h"
 #include "BlenderProcessingPage.h"
 #include "DashboardPage.h"
@@ -163,6 +164,8 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_pages.insert("media_gallery",m_mediaGallery);
     m_generation=new GenerationPage(dispatcher,m_stack);
     m_pages.insert("ai_3d_generation",m_generation);
+    m_meshCheck=new MeshCheckPage(dispatcher,m_stack);
+    m_pages.insert("meshcheck",m_meshCheck);
     m_unreal=new UnrealIntegrationPage(dispatcher,m_stack);
     m_pages.insert("unreal",m_unreal);
     m_listingEditor=new ListingEditorPage(dispatcher,m_stack);
@@ -729,6 +732,7 @@ void MainWindow::onPackSourceChanged(const QString& root) {
     else if(m_unreal->isBusy())busy=QStringLiteral("Unreal Integration");
     else if(m_marketplace->isBusy())busy=QStringLiteral("Marketplace Publishing");
     else if(m_generation->isBusy())busy=QStringLiteral("AI 3D Generation");
+    else if(m_meshCheck->isBusy())busy=QStringLiteral("Mesh Check");
     else if(m_blender->isStarting())busy=QStringLiteral("Blender Processing");
     if(!busy.isEmpty()) {
         m_packBar->setRootSilently(m_appliedPack);

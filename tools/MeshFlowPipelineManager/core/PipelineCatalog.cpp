@@ -26,6 +26,10 @@ const QList<ModuleInfo>& modules() {
         {"blender","Blender Processing","Pipeline","stack",ModuleStatus::Ready,
          "AI Retopo Toolkit in Blender: import, Quad remesh, UV, LODs, rename, export and render of a whole pack (Phase 1 + Phase 2).",
          {},"blender"},
+        {"meshcheck","Mesh Check","Pipeline","scan",ModuleStatus::Ready,
+         "Finds dense, crossing and folded regions of the final meshes in Blender and rebuilds them (Smart Seams, Final Mesh Retopo, "
+         "unwrap, ReBake with LODs), with backups and an automatic revert. Agents use the meshcheck.* tools.",
+         {},"meshcheck"},
         {"unreal","Unreal Integration","Pipeline","gamepad",ModuleStatus::Ready,
          "MESHFLOW Asset Pack Pipeline in Unreal Editor over MCP: import, LOD / Nanite, scenes, renders, the verified UE project ZIP "
          "and the UEFN Source of a pack.",
@@ -64,7 +68,7 @@ const ModuleInfo* find(const QString& id) {
     for(const auto& module:modules())if(module.id==id)return &module;
     return nullptr;
 }
-QStringList chain() {return {"prompt_modifier","ai_3d_generation","blender","unreal","package_builder","media_gallery","marketplace"};}
+QStringList chain() {return {"prompt_modifier","ai_3d_generation","blender","meshcheck","unreal","package_builder","media_gallery","marketplace"};}
 QStringList sections() {return {"Workspace","Pipeline","Remote","System"};}
 QList<ModuleInfo> inSection(const QString& section) {
     QList<ModuleInfo> result;

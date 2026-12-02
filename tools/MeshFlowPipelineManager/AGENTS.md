@@ -244,3 +244,16 @@ ProjectInfo JSON, documentation ZIPs and requested media before reporting succes
 After a plugin deployment, confirm that the editor serving MCP was restarted
 with the new files. Resolve duplicate instances of the same temporary hub
 before retrying a failed workflow.
+
+## Mesh Check (between Blender Processing and Unreal Integration)
+
+`meshcheck.check` (read-only) scores every `_MID` mesh of the worker's open blend: 0 is clean; 5 or more is flawed (dense
+spirals, long-edge fans, crossing or folded faces). Use it first and show the user the table.
+`meshcheck.repair` (needs approved:true; changes the live scene, writes backups and re-exports) rebuilds the flawed meshes:
+backup to `<pack>/MeshCheck/<run>/before`, Smart Seams, Final Mesh Retopo (old mesh kept as `<name>_BCKP` in the excluded
+`MeshCheck_Backup` collection), unwrap + pack, automatic revert when the score does not improve, ReBake with LODs and re-export.
+It returns at once; poll `meshcheck.status` every few seconds until `state` is `completed` or `failed` and report each
+mesh's `outcome` (repaired / reverted / clean / failed) with before and after scores. Do not start a second run while one is
+running, and do not touch the scene meanwhile. Options: `objects`, `angle` (30), `target` (0 = keep face count),
+`min_score` (5), `force`, `rebake`. The worker needs the add-on's `scripts/agent/scripts/manifest.json` (the default).
+Details: AI Retopo Toolkit `docs/MESH_CHECK_PLAN.md`. Unreal import should wait for a finished repair.

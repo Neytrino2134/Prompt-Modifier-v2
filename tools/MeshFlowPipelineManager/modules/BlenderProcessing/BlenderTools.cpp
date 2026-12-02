@@ -546,5 +546,42 @@ void registerTools(ToolRegistry& registry,const QString& storeDir) {
         const int wait=tool.wait;
         registry.registerTool(d,[storeDir,action,wait](const QJsonObject& a,ToolContext& c){return bridgeCall(storeDir,action,a,c,wait);});
     }
+
+    // Mesh Check stage: trusted scripts of the add-on (scripts/agent/scripts/manifest.json must be the worker's
+    // approved scripts manifest). check = read-only analysis; repair starts a background run, status polls it.
+    struct MeshScript {const char* id;const char* script;const char* title;const char* description;QJsonObject properties;bool writes;};
+    const QJsonObject names={{"type","array"},{"items",QJsonObject{{"type","string"}}},{"description","Exact MID mesh names; default every _MID mesh of the open blend"}};
+    const MeshScript meshScripts[]={
+        {"meshcheck.check","mesh.check","Check Meshes","Find dense, crossing, folded and stretched faces of the final MID meshes; writes MeshCheck/*.json and returns a score per mesh (0 = clean).",
+         {{"objects",names},{"reference",stringProperty("Optional highpoly object for the inward-normal test")}},false},
+        {"meshcheck.repair","mesh.repair","Repair Meshes","Rebuild flawed MID meshes: backup, Smart Seams, Final Mesh Retopo, unwrap, automatic revert when the score does not improve, ReBake with LODs and re-export. Returns at once; poll meshcheck.status.",
+         {{"objects",names},{"angle",QJsonObject{{"type","number"},{"description","Smart Seams angle in degrees, default 30"}}},
+          {"target",QJsonObject{{"type","integer"},{"description","Quad count; 0 keeps the current face count"}}},
+          {"min_score",QJsonObject{{"type","number"},{"description","Skip meshes below this score, default 5"}}},
+          {"force",QJsonObject{{"type","boolean"},{"description","Repair even clean meshes and keep results that did not improve"}}},
+          {"rebake",QJsonObject{{"type","boolean"},{"description","Run ReBake with LODs and re-export, default true"}}}},true},
+        {"meshcheck.status","mesh.repair_status","Repair Status","State, current step and per-mesh results (before/after score, outcome) of the repair run.",{},false},
+    };
+    for(const auto& tool:meshScripts) {
+        ToolDescriptor d;
+        d.id=QString::fromLatin1(tool.id);
+        d.module="meshcheck";
+        d.title=QString::fromLatin1(tool.title);
+        d.description=QString::fromLatin1(tool.description);
+        auto properties=tool.properties;
+        properties.insert("blend",blendProperty());
+        d.inputSchema=schema(properties,{});
+        d.pathArguments={"blend"};
+        d.writesFiles=tool.writes;
+        d.requiresConfirmation=tool.writes;
+        const QString script=QString::fromLatin1(tool.script);
+        registry.registerTool(d,[storeDir,script](const QJsonObject& a,ToolContext& c){
+            QJsonObject parameters=a;
+            const auto blend=parameters.take("blend");
+            QJsonObject arguments{{"script",script},{"parameters",parameters}};
+            if(!blend.isUndefined() && !blend.toString().isEmpty())arguments.insert("blend",blend);
+            return bridgeCall(storeDir,QStringLiteral("script.run"),arguments,c,120);
+        });
+    }
 }
 }

@@ -31,6 +31,7 @@ class MarketplacePage;
 class ListingEditorPage;
 class UnrealIntegrationPage;
 class GenerationPage;
+class MeshCheckPage;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -107,6 +108,7 @@ private:
     ListingEditorPage* m_listingEditor=nullptr;
     UnrealIntegrationPage* m_unreal=nullptr;
     GenerationPage* m_generation=nullptr;
+    MeshCheckPage* m_meshCheck=nullptr;
     QListWidget* m_channelLog=nullptr;
     QHash<QString,QWidget*> m_pages;
     QString m_current;

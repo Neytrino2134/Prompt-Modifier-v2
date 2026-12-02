@@ -48,6 +48,11 @@ WorkerConfig WorkerConfig::load() {
     c.bootstrapScript=s.value("blender/bootstrap_script",defaultBootstrapScript()).toString();
     c.addonPackage=s.value("blender/addon_package").toString();
     c.scriptsManifest=s.value("blender/scripts_manifest").toString();
+    if(c.scriptsManifest.isEmpty()) {
+        // The add-on's own approved scripts (Mesh Check / Mesh Repair) beside its bootstrap.
+        const QString shipped=QFileInfo(c.bootstrapScript).absolutePath()+QStringLiteral("/scripts/manifest.json");
+        if(QFileInfo(shipped).isFile())c.scriptsManifest=shipped;
+    }
     return c;
 }
 void WorkerConfig::save() const {
