@@ -1,4 +1,5 @@
 #include "GlbViewport.h"
+#include "GlbProjection.h"
 #include <QBoxLayout>
 #include <QMouseEvent>
 #include <QPainter>
@@ -58,7 +59,7 @@ void GlbViewport::setBackground(const QColor& color) {
 double GlbViewport::zoom() const { return 2.5 / m_options.distance; }
 
 void GlbViewport::setZoom(double zoomFactor) {
-    m_options.distance = float(std::clamp(2.5 / std::max(.01, zoomFactor), 1.35, 12.));
+    m_options.distance = float(std::clamp(2.5 / std::max(.01, zoomFactor), double(minDistance), 12.));
     refresh();
     emit zoomChanged(zoom());
 }

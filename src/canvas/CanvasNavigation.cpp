@@ -232,7 +232,7 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
             float dist =
                 static_cast<float>(std::atof(hitNode->getProperty("threed_distance", "2.5").c_str()));
             float step = delta > 0 ? -0.2f : 0.2f;
-            dist = std::clamp(dist + step, 0.6f, 10.0f);
+            dist = std::clamp(dist + step, 2.5f / 3.f, 10.0f); // up to 300% zoom
             hitNode->setProperty("threed_distance", std::to_string(dist));
             hitNode->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());

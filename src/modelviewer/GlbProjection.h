@@ -12,11 +12,14 @@ inline QSize frameSize(const Services::GlbRenderOptions& options) {
     return size.expandedTo(QSize(1, 1));
 }
 
+// Zoom is 2.5 / distance, so the closest camera gives 300%.
+constexpr float minDistance = 2.5f / 3.f;
+
 struct Projection {
     QMatrix4x4 rotation, clip;
 
     Projection(QSize size, const Services::GlbRenderOptions& options) {
-        const float distance = std::isfinite(options.distance) ? std::clamp(options.distance, 1.35f, 12.f) : 2.5f;
+        const float distance = std::isfinite(options.distance) ? std::clamp(options.distance, minDistance, 12.f) : 2.5f;
         // glTF is right-handed (+Y up, +Z front); the D3D view looks down +Z. Flipping Z here keeps
         // the model unmirrored and puts the camera on the +Z (front) side; lighting shares this space.
         rotation.scale(1, 1, -1);
@@ -26,7 +29,7 @@ struct Projection {
         QMatrix4x4 view;
         view.translate(0, 0, distance);
 
-        constexpr float nearZ = 0.2f, farZ = 20.f;
+        constexpr float nearZ = 0.05f, farZ = 20.f;
         QMatrix4x4 projection;
         const float focal = options.perspective ? 2.2f : 2.2f / distance;
         projection(0,0) = focal * edge / size.width();
