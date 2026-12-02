@@ -6,8 +6,9 @@
 namespace ModelViewer {
 inline QSize frameSize(const Services::GlbRenderOptions& options) {
     QSize size(qMax(1, options.width), qMax(1, options.height));
-    if (qMax(size.width(), size.height()) > 1600)
-        size.scale(1600, 1600, Qt::KeepAspectRatio);
+    // Native viewport pixels (callers pass device pixels); the cap only guards huge requests.
+    if (qMax(size.width(), size.height()) > 4096)
+        size.scale(4096, 4096, Qt::KeepAspectRatio);
     return size.expandedTo(QSize(1, 1));
 }
 

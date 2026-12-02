@@ -107,7 +107,8 @@ private:
     ComPtr<ID3D11RasterizerState> solidRaster, wireRaster;
     ComPtr<ID3D11SamplerState> sampler;
     ComPtr<ID3D11Buffer> constants, vertices, indices;
-    ComPtr<ID3D11Texture2D> target, staging;
+    ComPtr<ID3D11Texture2D> target, resolved, staging;
+    UINT samples{1};
     ComPtr<ID3D11RenderTargetView> targetView;
     ComPtr<ID3D11DepthStencilView> depthView;
     ComPtr<ID3D11ShaderResourceView> whiteTexture;
@@ -167,18 +168,26 @@ bool Renderer::initialize() {
 bool Renderer::resize(QSize wanted) {
     if (size == wanted) return true;
     size = {};
-    target.Reset(); staging.Reset(); targetView.Reset(); depthView.Reset();
+    target.Reset(); resolved.Reset(); staging.Reset(); targetView.Reset(); depthView.Reset();
+    // 4x MSAA smooths silhouettes; the frame is resolved before it is read back.
+    UINT quality = 0;
+    samples = SUCCEEDED(device->CheckMultisampleQualityLevels(DXGI_FORMAT_R8G8B8A8_UNORM, 4, &quality)) &&
+              quality > 0 ? 4 : 1;
     D3D11_TEXTURE2D_DESC desc{};
     desc.Width = UINT(wanted.width()); desc.Height = UINT(wanted.height());
     desc.MipLevels = desc.ArraySize = desc.SampleDesc.Count = 1;
     desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    desc.BindFlags = D3D11_BIND_RENDER_TARGET;
-    if (FAILED(device->CreateTexture2D(&desc, nullptr, &target)) ||
-        FAILED(device->CreateRenderTargetView(target.Get(), nullptr, &targetView))) return false;
     desc.BindFlags = 0;
     desc.Usage = D3D11_USAGE_STAGING;
     desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     if (FAILED(device->CreateTexture2D(&desc, nullptr, &staging))) return false;
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.CPUAccessFlags = 0;
+    if (samples > 1 && FAILED(device->CreateTexture2D(&desc, nullptr, &resolved))) return false;
+    desc.SampleDesc.Count = samples;
+    desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+    if (FAILED(device->CreateTexture2D(&desc, nullptr, &target)) ||
+        FAILED(device->CreateRenderTargetView(target.Get(), nullptr, &targetView))) return false;
     desc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
     desc.Usage = D3D11_USAGE_DEFAULT;
     desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
@@ -298,7 +307,12 @@ QImage Renderer::render(const GlbMesh& mesh, const GlbRenderOptions& options) {
     if (mesh.primitives.empty()) draw({0,mesh.triangles.size(),-1});
     else for (const auto& range : mesh.primitives) draw(range);
     context->OMSetRenderTargets(0,nullptr,nullptr);
-    context->CopyResource(staging.Get(),target.Get());
+    if (resolved) {
+        context->ResolveSubresource(resolved.Get(),0,target.Get(),0,DXGI_FORMAT_R8G8B8A8_UNORM);
+        context->CopyResource(staging.Get(),resolved.Get());
+    } else {
+        context->CopyResource(staging.Get(),target.Get());
+    }
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (FAILED(context->Map(staging.Get(),0,D3D11_MAP_READ,0,&mapped))) return {};
     QImage frame(size,QImage::Format_RGBA8888);
