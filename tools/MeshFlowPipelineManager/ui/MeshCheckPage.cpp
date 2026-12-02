@@ -41,9 +41,10 @@ MeshCheckPage::MeshCheckPage(ToolDispatcher& dispatcher,QWidget* parent):QWidget
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_before=new QLabel(this);
     m_current=new QLabel(this);
+    m_density=new QLabel(this);
     m_stats=new QLabel(this);
     m_stats->setWordWrap(true);
-    for(auto* label:{m_before,m_current}) {
+    for(auto* label:{m_before,m_current,m_density}) {
         label->setAlignment(Qt::AlignCenter);
         label->setMinimumSize(240,240);
         label->setFrameShape(QFrame::StyledPanel);
@@ -52,8 +53,9 @@ MeshCheckPage::MeshCheckPage(ToolDispatcher& dispatcher,QWidget* parent):QWidget
     auto* previewLayout=new QGridLayout(previews);
     previewLayout->addWidget(new QLabel(QStringLiteral("Before the last repair"),previews),0,0);
     previewLayout->addWidget(new QLabel(QStringLiteral("Current UV stretch (Area)"),previews),0,1);
-    previewLayout->addWidget(m_before,1,0);previewLayout->addWidget(m_current,1,1);
-    previewLayout->addWidget(m_stats,2,0,1,2);
+    previewLayout->addWidget(new QLabel(QStringLiteral("Mesh density (blue typical, red dense)"),previews),0,2);
+    previewLayout->addWidget(m_before,1,0);previewLayout->addWidget(m_current,1,1);previewLayout->addWidget(m_density,1,2);
+    previewLayout->addWidget(m_stats,2,0,1,3);
     previewLayout->setRowStretch(1,1);
     auto* split=new QSplitter(Qt::Horizontal,this);
     split->addWidget(m_table);split->addWidget(previews);
@@ -126,6 +128,7 @@ void MeshCheckPage::showPreview() {
     const QString image=QStringLiteral("UV_Stretch_Area.png");
     show(m_before,beforeFile(mesh,image),QStringLiteral("No backup: the mesh was not repaired yet"));
     show(m_current,uvFile(mesh,image),QStringLiteral("No UV Check render. Run ReBake with UV Check Renders."));
+    show(m_density,uvFile(mesh,QStringLiteral("UV_Density.png")),QStringLiteral("No density map yet. Run ReBake or Export UV Check."));
     const auto stats=[&](const QString& file) {
         QFile f(file);
         if(!f.open(QIODevice::ReadOnly))return QStringLiteral("-");
@@ -134,7 +137,11 @@ void MeshCheckPage::showPreview() {
         return QStringLiteral("%1 faces · %2 UV candidates · p95 %3° · max %4° · %5 overlaps")
             .arg(r.value("polygon_count").toInt()).arg(r.value("candidate_polygon_count").toInt())
             .arg(angle.value("p95").toDouble(),0,'f',1).arg(angle.value("max").toDouble(),0,'f',0)
-            .arg(r.value("overlaps").toObject().value("pair_count").toInt());
+            .arg(r.value("overlaps").toObject().value("pair_count").toInt())
+            +(r.contains("density")?QStringLiteral(" · density: %1 candidates in %2 regions, max x%3")
+                .arg(r.value("density").toObject().value("candidate_polygon_count").toInt())
+                .arg(r.value("density").toObject().value("region_count").toInt())
+                .arg(r.value("density").toObject().value("density_ratio").toObject().value("max").toDouble(),0,'f',0):QString());
     };
     m_stats->setText(QStringLiteral("Before: %1\nCurrent: %2").arg(stats(beforeFile(mesh,QStringLiteral("UVCheck.json"))),stats(uvFile(mesh,QStringLiteral("UVCheck.json")))));
 }

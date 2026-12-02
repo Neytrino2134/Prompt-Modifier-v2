@@ -37,6 +37,7 @@ private:
     QPlainTextEdit* m_log=nullptr;
     QLabel* m_before=nullptr;
     QLabel* m_current=nullptr;
+    QLabel* m_density=nullptr;
     QLabel* m_stats=nullptr;
     QString m_pack;
     QTimer m_timer;
