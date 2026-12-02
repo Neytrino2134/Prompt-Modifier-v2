@@ -38,7 +38,7 @@ GlbViewport::GlbViewport(QWidget* parent) : QWidget(parent) {
 
 void GlbViewport::setSource(const QString& path, bool reload) {
     if (m_preview.source() != path) {
-        m_options.yaw = 30.f;
+        m_options.yaw = 0.f;
         m_options.pitch = 20.f;
         m_options.distance = 2.5f;
         emit zoomChanged(zoom());
@@ -64,7 +64,7 @@ void GlbViewport::setZoom(double zoomFactor) {
 }
 
 void GlbViewport::resetView() {
-    m_options.yaw = 30.f;
+    m_options.yaw = 0.f;
     m_options.pitch = 20.f;
     setZoom(1.);
 }
@@ -106,8 +106,8 @@ void GlbViewport::mouseMoveEvent(QMouseEvent* event) {
     if (!m_dragging) return;
     const auto delta = event->position()-m_last;
     m_last = event->position();
-    m_options.yaw = std::remainder(m_options.yaw - float(delta.x()) * .55f, 360.f);
-    m_options.pitch = std::clamp(m_options.pitch - float(delta.y()) * .55f, -89.f, 89.f);
+    m_options.yaw = std::remainder(m_options.yaw + float(delta.x()) * .55f, 360.f);
+    m_options.pitch = std::clamp(m_options.pitch + float(delta.y()) * .55f, -89.f, 89.f);
     refresh();
 }
 void GlbViewport::mouseReleaseEvent(QMouseEvent*) {

@@ -64,7 +64,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, 
     node->setProperty("threed_face_limit", "0");
     node->setProperty("threed_status", "idle");
     node->setProperty("threed_tab", "preview3d");
-    node->setProperty("threed_yaw", "25");
+    node->setProperty("threed_yaw", "0");
     node->setProperty("threed_pitch", "20");
     node->setProperty("threed_bg", "#1e293b");
 
@@ -89,7 +89,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDViewerNode(EntityId id, flo
     node->setProperty("threed_rotation_speed", "30");
     node->setProperty("threed_exposure", "1.0");
     node->setProperty("threed_environment", "neutral");
-    node->setProperty("threed_yaw", "30");
+    node->setProperty("threed_yaw", "0");
     node->setProperty("threed_pitch", "20");
     node->setProperty("threed_distance", "2.5");
 

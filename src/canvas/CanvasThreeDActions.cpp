@@ -422,7 +422,7 @@ void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::No
     }
 
     if (resetBtn.contains(localX, localY)) {
-        node->setProperty("threed_yaw", "30");
+        node->setProperty("threed_yaw", "0");
         node->setProperty("threed_pitch", "20");
         node->setProperty("threed_distance", "2.5");
         node->markDirty();
@@ -448,7 +448,7 @@ void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::No
         node->setProperty("threed_auto_rotate", "false");
         m_orbitingNodeId = node->getId();
         m_orbitStartMousePos = event->pos();
-        m_orbitInitialYaw = static_cast<float>(std::atof(node->getProperty("threed_yaw", "30").c_str()));
+        m_orbitInitialYaw = static_cast<float>(std::atof(node->getProperty("threed_yaw", "0").c_str()));
         m_orbitInitialPitch = static_cast<float>(std::atof(node->getProperty("threed_pitch", "20").c_str()));
         return;
     }
@@ -503,7 +503,7 @@ void CanvasWidget::triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::Nod
     Services::GlbRenderOptions opt;
     opt.width = 800;
     opt.height = 600;
-    opt.yaw = static_cast<float>(std::atof(node->getProperty("threed_yaw", "30").c_str()));
+    opt.yaw = static_cast<float>(std::atof(node->getProperty("threed_yaw", "0").c_str()));
     opt.pitch = static_cast<float>(std::atof(node->getProperty("threed_pitch", "20").c_str()));
     opt.distance = static_cast<float>(std::atof(node->getProperty("threed_distance", "2.5").c_str()));
     opt.exposure = static_cast<float>(std::atof(node->getProperty("threed_exposure", "1.0").c_str()));

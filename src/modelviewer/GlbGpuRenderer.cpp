@@ -21,6 +21,7 @@ cbuffer Scene : register(b0) {
     float4 material;
 };
 Texture2D colorTexture : register(t0);
+Texture2D surfaceTexture : register(t1);
 SamplerState colorSampler : register(s0);
 struct Vertex { float3 pos : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD; };
 struct Pixel { float4 pos : SV_Position; float3 normal : NORMAL; float2 uv : TEXCOORD; float3 world : POSITION; };
@@ -44,8 +45,12 @@ float4 ps(Pixel p) : SV_Target {
     }
     float3 light = normalize(float3(.45,.65,-1));
     float diffuse = saturate(dot(n, light));
-    float specular = pow(saturate(dot(n, normalize(light + float3(0,0,-1)))), lerp(64, 5, saturate(material.y)));
-    float3 rgb = color.rgb * (.29 + diffuse*.71) + specular * lerp(.08, .35, saturate(material.x));
+    float4 surface = surfaceTexture.Sample(colorSampler,p.uv);
+    float metallic = saturate(material.x * surface.b), roughness = saturate(material.y * surface.g);
+    float specular = pow(saturate(dot(n, normalize(light + float3(0,0,-1)))), lerp(64, 5, roughness));
+    specular *= lerp(1, .35, roughness);
+    float3 reflectance = lerp(float3(.08,.08,.08), color.rgb, metallic);
+    float3 rgb = color.rgb * lerp(1, .45, metallic) * (.29 + diffuse*.71) + specular * reflectance;
     return float4(saturate(rgb * material.w), 1);
 }
 )";
@@ -88,7 +93,7 @@ private:
     ComPtr<ID3D11RenderTargetView> targetView;
     ComPtr<ID3D11DepthStencilView> depthView;
     ComPtr<ID3D11ShaderResourceView> whiteTexture;
-    std::vector<ComPtr<ID3D11ShaderResourceView>> materialTextures;
+    std::vector<ComPtr<ID3D11ShaderResourceView>> materialTextures, surfaceTextures;
 };
 
 bool Renderer::initialize() {
@@ -186,6 +191,7 @@ bool Renderer::upload(const GlbMesh& mesh) {
     vertices.Reset();
     indices.Reset();
     materialTextures.clear();
+    surfaceTextures.clear();
     std::vector<Vertex> packed;
     packed.reserve(mesh.vertices.size());
     for (const auto& v : mesh.vertices)
@@ -197,8 +203,10 @@ bool Renderer::upload(const GlbMesh& mesh) {
         triangles.insert(triangles.end(), {t.i0,t.i1,t.i2});
     vertices = buffer(packed, D3D11_BIND_VERTEX_BUFFER);
     indices = buffer(triangles, D3D11_BIND_INDEX_BUFFER);
-    for (const auto& material : mesh.materials)
+    for (const auto& material : mesh.materials) {
         materialTextures.push_back(texture(material.baseTexture));
+        surfaceTextures.push_back(texture(material.metallicRoughnessTexture));
+    }
     lastMesh = &mesh;
     meshIdentity = mesh.identity;
     return vertices && indices;
@@ -239,7 +247,10 @@ QImage Renderer::render(const GlbMesh& mesh, const GlbRenderOptions& options) {
         values.material[2]=material.alphaCutoff; values.material[3]=options.exposure;
         auto* view = hasMaterial && !options.wireframe ? materialTextures[range.material].Get() : nullptr;
         if (!view) view = whiteTexture.Get();
-        context->PSSetShaderResources(0,1,&view);
+        auto* surface = hasMaterial ? surfaceTextures[range.material].Get() : nullptr;
+        if (!surface) surface = whiteTexture.Get();
+        ID3D11ShaderResourceView* views[]{view, surface};
+        context->PSSetShaderResources(0,2,views);
         context->UpdateSubresource(constants.Get(),0,nullptr,&values,0,0);
         context->DrawIndexed(UINT(range.triangleCount*3),UINT(range.firstTriangle*3),0);
     };

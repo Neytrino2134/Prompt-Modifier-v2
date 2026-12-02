@@ -68,7 +68,7 @@ QImage GlbModelLoader::renderMesh(const GlbMesh &mesh, const GlbRenderOptions &o
         float cross = (tv1.screen.x() - tv0.screen.x()) * (tv2.screen.y() - tv0.screen.y()) -
                       (tv1.screen.y() - tv0.screen.y()) * (tv2.screen.x() - tv0.screen.x());
 
-        if (!options.wireframe && cross <= 0.0f) {
+        if (!options.wireframe && cross >= 0.0f) { // y-down screen: front faces are negative
             continue; // Backface culled
         }
 

@@ -16,8 +16,11 @@ struct Projection {
 
     Projection(QSize size, const Services::GlbRenderOptions& options) {
         const float distance = std::isfinite(options.distance) ? std::clamp(options.distance, 1.35f, 12.f) : 2.5f;
+        // glTF is right-handed (+Y up, +Z front); the D3D view looks down +Z. Flipping Z here keeps
+        // the model unmirrored and puts the camera on the +Z (front) side; lighting shares this space.
+        rotation.scale(1, 1, -1);
         rotation.rotate(std::isfinite(options.pitch) ? options.pitch : 20.f, 1, 0, 0);
-        rotation.rotate(std::isfinite(options.yaw) ? options.yaw : 30.f, 0, 1, 0);
+        rotation.rotate(std::isfinite(options.yaw) ? options.yaw : 0.f, 0, 1, 0);
         const float edge = float(qMin(size.width(), size.height()));
         QMatrix4x4 view;
         view.translate(0, 0, distance);

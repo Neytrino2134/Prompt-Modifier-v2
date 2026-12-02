@@ -35,8 +35,9 @@ struct GlbTriangle {
 struct GlbMaterial {
     QColor baseColor{Qt::white};
     QImage baseTexture;
+    QImage metallicRoughnessTexture; // glTF: G = roughness, B = metallic
     float metallic{0.f};
-    float roughness{1.f};
+    float roughness{.85f};
     float alphaCutoff{0.f};
 };
 
@@ -64,7 +65,7 @@ struct GlbMesh {
 struct GlbRenderOptions {
     int width{400};
     int height{300};
-    float yaw{30.0f};       // Degrees around Y axis
+    float yaw{0.0f};        // Degrees around Y axis; 0 looks at the glTF front (+Z)
     float pitch{20.0f};     // Degrees around X axis
     float distance{2.5f};   // Camera distance
     QColor backgroundColor{30, 41, 59};

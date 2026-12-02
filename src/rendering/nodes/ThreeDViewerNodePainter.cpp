@@ -24,7 +24,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
     std::string bgHex = node.getProperty("threed_bg", "#1e293b");
     bool wireframe = node.getProperty("threed_wireframe", "false") == "true";
     bool autoRotate = node.getProperty("threed_auto_rotate", "true") == "true";
-    float yaw = static_cast<float>(std::atof(node.getProperty("threed_yaw", "30").c_str()));
+    float yaw = static_cast<float>(std::atof(node.getProperty("threed_yaw", "0").c_str()));
     float pitch = static_cast<float>(std::atof(node.getProperty("threed_pitch", "20").c_str()));
     float distance = static_cast<float>(std::atof(node.getProperty("threed_distance", "2.5").c_str()));
     float exposure = static_cast<float>(std::atof(node.getProperty("threed_exposure", "1.0").c_str()));

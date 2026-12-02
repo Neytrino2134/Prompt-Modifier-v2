@@ -100,6 +100,28 @@ std::shared_ptr<GlbMesh> GlbModelLoader::parseGlb(const QByteArray& data, const 
     model->name = name;
     QHash<int, QImage> decoded;
     qint64 textureBytes = 0;
+    const auto loadTexture = [&](const QJsonObject& textureInfo) -> QImage {
+        const auto texture = objectAt(textures, textureInfo["index"].toInt(-1));
+        const int source = texture["source"].toInt(-1);
+        if (source < 0 || textureInfo["texCoord"].toInt(0) != 0) return {};
+        if (!decoded.contains(source) && textureBytes < 128LL * 1024 * 1024) {
+            const auto image = objectAt(images, source);
+            const auto encoded = boundedView(image["bufferView"].toInt(-1));
+            QBuffer buffer;
+            buffer.setData(encoded.toByteArray());
+            buffer.open(QIODevice::ReadOnly);
+            QImageReader reader(&buffer);
+            const auto size = reader.size();
+            if (size.isValid() && qint64(size.width()) * size.height() <= 67'108'864) {
+                if (qMax(size.width(), size.height()) > 2048)
+                    reader.setScaledSize(size.scaled(2048, 2048, Qt::KeepAspectRatio));
+                auto image = reader.read().convertToFormat(QImage::Format_RGBA8888);
+                textureBytes += image.sizeInBytes();
+                decoded.insert(source, std::move(image));
+            }
+        }
+        return decoded.value(source);
+    };
     for (const auto& item : root["materials"].toArray()) {
         const auto material = item.toObject();
         const auto pbr = material["pbrMetallicRoughness"].toObject();
@@ -108,31 +130,14 @@ std::shared_ptr<GlbMesh> GlbModelLoader::parseGlb(const QByteArray& data, const 
         if (factor.size() == 4)
             result.baseColor = QColor::fromRgbF(factor[0].toDouble(1), factor[1].toDouble(1),
                                               factor[2].toDouble(1), factor[3].toDouble(1));
-        result.metallic = float(pbr["metallicFactor"].toDouble(1));
-        result.roughness = float(pbr["roughnessFactor"].toDouble(1));
         if (material["alphaMode"].toString() == "MASK") result.alphaCutoff = float(material["alphaCutoff"].toDouble(.5));
-        const auto textureInfo = pbr["baseColorTexture"].toObject();
-        const auto texture = objectAt(textures, textureInfo["index"].toInt(-1));
-        const int source = texture["source"].toInt(-1);
-        if (source >= 0 && textureInfo["texCoord"].toInt(0) == 0) {
-            if (!decoded.contains(source) && textureBytes < 128LL * 1024 * 1024) {
-                const auto image = objectAt(images, source);
-                const auto encoded = boundedView(image["bufferView"].toInt(-1));
-                QBuffer buffer;
-                buffer.setData(encoded.toByteArray());
-                buffer.open(QIODevice::ReadOnly);
-                QImageReader reader(&buffer);
-                const auto size = reader.size();
-                if (size.isValid() && qint64(size.width()) * size.height() <= 67'108'864) {
-                    if (qMax(size.width(), size.height()) > 2048)
-                        reader.setScaledSize(size.scaled(2048, 2048, Qt::KeepAspectRatio));
-                    auto image = reader.read().convertToFormat(QImage::Format_RGBA8888);
-                    textureBytes += image.sizeInBytes();
-                    decoded.insert(source, std::move(image));
-                }
-            }
-            result.baseTexture = decoded.value(source);
-        }
+        result.baseTexture = loadTexture(pbr["baseColorTexture"].toObject());
+        result.metallicRoughnessTexture = loadTexture(pbr["metallicRoughnessTexture"].toObject());
+        // glTF defaults both factors to 1.0, which turns plain exports into chrome. Without a
+        // metallic-roughness map a missing factor means matte dielectric; explicit factors win.
+        const bool mapped = !result.metallicRoughnessTexture.isNull();
+        result.metallic = float(pbr["metallicFactor"].toDouble(mapped ? 1. : 0.));
+        result.roughness = float(pbr["roughnessFactor"].toDouble(mapped ? 1. : .85));
         model->materials.push_back(std::move(result));
     }
 
