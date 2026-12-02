@@ -24,12 +24,13 @@ protected:
     void mouseMoveEvent(QMouseEvent*) override;
     void mouseReleaseEvent(QMouseEvent*) override;
     void mouseDoubleClickEvent(QMouseEvent*) override;
+    void contextMenuEvent(QContextMenuEvent*) override;
     void wheelEvent(QWheelEvent*) override;
 private:
     void refresh();
     GlbPreviewSession m_preview;
     Services::GlbRenderOptions m_options;
     QPointF m_last;
-    bool m_dragging{false};
+    bool m_dragging{false}, m_panning{false}, m_panMoved{false};
 };
 }

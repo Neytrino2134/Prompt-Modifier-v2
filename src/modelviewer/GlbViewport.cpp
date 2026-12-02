@@ -1,6 +1,7 @@
 #include "GlbViewport.h"
 #include "GlbProjection.h"
 #include <QBoxLayout>
+#include <QContextMenuEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QToolButton>
@@ -32,7 +33,7 @@ GlbViewport::GlbViewport(QWidget* parent) : QWidget(parent) {
             &QToolButton::toggled, this, [this](bool on) { m_options.perspective = on; refresh(); });
     connect(button(tr("Wireframe"), tr("Show triangle edges"), true),
             &QToolButton::toggled, this, [this](bool on) { m_options.wireframe = on; refresh(); });
-    connect(button(tr("Reset"), tr("Reset orbit and zoom"), false), &QToolButton::clicked, this, &GlbViewport::resetView);
+    connect(button(tr("Reset"), tr("Reset orbit, pan and zoom"), false), &QToolButton::clicked, this, &GlbViewport::resetView);
     connect(&m_preview, &GlbPreviewSession::changed, this, [this] { update(); });
     m_preview.setEnabled(false);
 }
@@ -42,6 +43,7 @@ void GlbViewport::setSource(const QString& path, bool reload) {
         m_options.yaw = 0.f;
         m_options.pitch = 20.f;
         m_options.distance = 2.5f;
+        m_options.panX = m_options.panY = 0.f;
         emit zoomChanged(zoom());
     }
     m_preview.setSource(path, reload);
@@ -67,6 +69,7 @@ void GlbViewport::setZoom(double zoomFactor) {
 void GlbViewport::resetView() {
     m_options.yaw = 0.f;
     m_options.pitch = 20.f;
+    m_options.panX = m_options.panY = 0.f;
     setZoom(1.);
 }
 
@@ -97,23 +100,41 @@ void GlbViewport::showEvent(QShowEvent*) { m_preview.setEnabled(true); refresh()
 void GlbViewport::hideEvent(QHideEvent*) { m_preview.setEnabled(false); }
 
 void GlbViewport::mousePressEvent(QMouseEvent* event) {
-    if (event->button() != Qt::LeftButton || m_preview.source().isEmpty()) return;
+    if (m_preview.source().isEmpty() || m_dragging || m_panning) return;
+    if (event->button() == Qt::LeftButton) m_dragging = true;
+    else if (event->button() == Qt::RightButton) m_panning = true, m_panMoved = false;
+    else return;
     m_last = event->position();
-    m_dragging = true;
-    setCursor(Qt::ClosedHandCursor);
+    setCursor(m_panning ? Qt::SizeAllCursor : Qt::ClosedHandCursor);
     event->accept();
 }
 void GlbViewport::mouseMoveEvent(QMouseEvent* event) {
-    if (!m_dragging) return;
+    if (!m_dragging && !m_panning) return;
     const auto delta = event->position()-m_last;
     m_last = event->position();
+    if (m_panning) {
+        // Right-drag pans: the model follows the cursor at the current zoom.
+        const float step = panPerPixel(QSize(m_options.width, m_options.height), m_options.distance) *
+                           float(devicePixelRatioF());
+        m_options.panX += float(delta.x()) * step;
+        m_options.panY -= float(delta.y()) * step;
+        m_panMoved = m_panMoved || !delta.isNull();
+        refresh();
+        return;
+    }
     m_options.yaw = std::remainder(m_options.yaw + float(delta.x()) * .55f, 360.f);
     m_options.pitch = std::clamp(m_options.pitch + float(delta.y()) * .55f, -89.f, 89.f);
     refresh();
 }
-void GlbViewport::mouseReleaseEvent(QMouseEvent*) {
-    m_dragging = false;
-    unsetCursor();
+void GlbViewport::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) m_dragging = false;
+    if (event->button() == Qt::RightButton) m_panning = false;
+    if (!m_dragging && !m_panning) unsetCursor();
+}
+void GlbViewport::contextMenuEvent(QContextMenuEvent* event) {
+    // A right-drag that panned must not also open the parent's context menu.
+    if (m_panMoved) { m_panMoved = false; event->accept(); return; }
+    event->ignore();
 }
 void GlbViewport::mouseDoubleClickEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) resetView();

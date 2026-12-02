@@ -15,6 +15,11 @@ inline QSize frameSize(const Services::GlbRenderOptions& options) {
 // Zoom is 2.5 / distance, so the closest camera gives 300%.
 constexpr float minDistance = 2.5f / 3.f;
 
+// Model units moved per device pixel at the given distance, for screen-locked panning.
+inline float panPerPixel(QSize size, float distance) {
+    return 2.f * std::clamp(distance, minDistance, 12.f) / (2.2f * float(qMax(1, qMin(size.width(), size.height()))));
+}
+
 struct Projection {
     QMatrix4x4 rotation, clip;
 
@@ -27,7 +32,8 @@ struct Projection {
         rotation.rotate(std::isfinite(options.yaw) ? options.yaw : 0.f, 0, 1, 0);
         const float edge = float(qMin(size.width(), size.height()));
         QMatrix4x4 view;
-        view.translate(0, 0, distance);
+        view.translate(std::isfinite(options.panX) ? options.panX : 0.f,
+                       std::isfinite(options.panY) ? options.panY : 0.f, distance);
 
         constexpr float nearZ = 0.05f, farZ = 20.f;
         QMatrix4x4 projection;
