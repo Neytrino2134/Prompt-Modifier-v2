@@ -255,5 +255,5 @@ backup to `<pack>/MeshCheck/<run>/before`, Smart Seams, Final Mesh Retopo (old m
 It returns at once; poll `meshcheck.status` every few seconds until `state` is `completed` or `failed` and report each
 mesh's `outcome` (repaired / reverted / clean / failed) with before and after scores. Do not start a second run while one is
 running, and do not touch the scene meanwhile. Options: `objects`, `angle` (30), `target` (0 = keep face count),
-`min_score` (5), `force`, `rebake`. The worker needs the add-on's `scripts/agent/scripts/manifest.json` (the default).
+`min_score` (5), `force`, `rebake`, `rerender`, `cleanup`, `smooth`, `uv_attempts` (3), `uv_fix_only`, `reexport_only`. The same flow is Phase 3 in Blender (Batch Import); its operators sit in Mesh Finalization > Mesh Check. The worker needs the add-on's `scripts/agent/scripts/manifest.json` (the default).
 Details: AI Retopo Toolkit `docs/MESH_CHECK_PLAN.md`. Unreal import should wait for a finished repair.

@@ -554,12 +554,18 @@ void registerTools(ToolRegistry& registry,const QString& storeDir) {
     const MeshScript meshScripts[]={
         {"meshcheck.check","mesh.check","Check Meshes","Find dense, crossing, folded and stretched faces of the final MID meshes; writes MeshCheck/*.json and returns a score per mesh (0 = clean).",
          {{"objects",names},{"reference",stringProperty("Optional highpoly object for the inward-normal test")}},false},
-        {"meshcheck.repair","mesh.repair","Repair Meshes","Rebuild flawed MID meshes: backup, Smart Seams, Final Mesh Retopo, unwrap, automatic revert when the score does not improve, ReBake with LODs and re-export. Returns at once; poll meshcheck.status.",
+        {"meshcheck.repair","mesh.repair","Repair Meshes","Phase 3 of AI Retopo Toolkit: backup, Smart Seams, Final Mesh Retopo, cleanup and Shade Smooth, unwrap, UV overlap fixes, automatic revert when not better, ReBake with LODs and re-export of FBX / GLB / GLTF / blend / JSON. Returns at once; poll meshcheck.status.",
          {{"objects",names},{"angle",QJsonObject{{"type","number"},{"description","Smart Seams angle in degrees, default 30"}}},
           {"target",QJsonObject{{"type","integer"},{"description","Quad count; 0 keeps the current face count"}}},
           {"min_score",QJsonObject{{"type","number"},{"description","Skip meshes below this score, default 5"}}},
           {"force",QJsonObject{{"type","boolean"},{"description","Repair even clean meshes and keep results that did not improve"}}},
-          {"rebake",QJsonObject{{"type","boolean"},{"description","Run ReBake with LODs and re-export, default true"}}}},true},
+          {"rebake",QJsonObject{{"type","boolean"},{"description","Run ReBake with LODs and re-export, default true"}}},
+          {"rerender",QJsonObject{{"type","boolean"},{"description","Render the previews again after ReBake, default true"}}},
+          {"cleanup",QJsonObject{{"type","boolean"},{"description","Auto Repair and cleanup of stuck vertices, near-zero faces and floating bits after the Retopo, default true"}}},
+          {"smooth",QJsonObject{{"type","boolean"},{"description","Shade Smooth before the bake and the LODs, default true"}}},
+          {"uv_attempts",QJsonObject{{"type","integer"},{"description","Rounds of UV overlap fixing (cuts into narrow cross-sections, repack), default 3"}}},
+          {"uv_fix_only",QJsonObject{{"type","boolean"},{"description","Skip the Retopo: clean, fix UV overlaps, ReBake"}}},
+          {"reexport_only",QJsonObject{{"type","boolean"},{"description","Only ReBake with LODs and replace the outputs"}}}},true},
         {"meshcheck.status","mesh.repair_status","Repair Status","State, current step and per-mesh results (before/after score, outcome) of the repair run.",{},false},
     };
     for(const auto& tool:meshScripts) {
