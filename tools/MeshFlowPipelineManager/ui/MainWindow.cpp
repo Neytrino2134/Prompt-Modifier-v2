@@ -720,6 +720,7 @@ void MainWindow::applyPackSource(const QString& root) {
     m_mediaGallery->followPackageBuilder(root);
     m_unreal->followPackageBuilder(root);
     m_generation->followPackageBuilder(root);
+    m_meshCheck->followPackageBuilder(root);
     m_marketplace->followPackageBuilder(root);
     m_listingEditor->followPackageBuilder(root);
 }

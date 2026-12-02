@@ -18,18 +18,27 @@ class MeshCheckPage final : public QWidget {
 public:
     explicit MeshCheckPage(ToolDispatcher& dispatcher,QWidget* parent=nullptr);
     bool isBusy() const {return m_running;}
+    void followPackageBuilder(const QString& packRoot);   // the Source bar's pack: UV Check images and reports
 private:
     void check();
     void repair();
     void poll();
     void showResults(const QJsonArray& rows);
     void log(const QString& text);
+    void loadUvList();                 // meshes with a UV Check report in <pack>/UVCheck
+    void showPreview();                // stretch maps of the selected mesh: before the last repair, and current
+    QString uvFile(const QString& mesh,const QString& suffix) const;
+    QString beforeFile(const QString& mesh,const QString& suffix) const;
     ToolDispatcher& m_dispatcher;
     QPushButton* m_check=nullptr;
     QPushButton* m_repair=nullptr;
     QLabel* m_status=nullptr;
     QTableWidget* m_table=nullptr;
     QPlainTextEdit* m_log=nullptr;
+    QLabel* m_before=nullptr;
+    QLabel* m_current=nullptr;
+    QLabel* m_stats=nullptr;
+    QString m_pack;
     QTimer m_timer;
     bool m_running=false;
 };
