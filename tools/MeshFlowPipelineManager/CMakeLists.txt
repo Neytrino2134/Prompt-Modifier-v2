@@ -98,6 +98,8 @@ add_library(MeshFlowCore STATIC
     modules/BlenderProcessing/SourceAssetNaming.cpp
     modules/MediaGallery/MediaGallery.h
     modules/MediaGallery/MediaGallery.cpp
+    modules/Motion/MotionBridge.h
+    modules/Motion/MotionBridge.cpp
     modules/Marketplace/FabPublisher.h
     modules/Marketplace/FabPublisher.cpp
     modules/Marketplace/ListingPresets.h

@@ -6,6 +6,7 @@
 #include "modules/BlenderProcessing/BlenderTools.h"
 #include "modules/Cleanup/CleanupTools.h"
 #include "modules/MediaGallery/MediaGallery.h"
+#include "modules/Motion/MotionBridge.h"
 #include "modules/Marketplace/FabPublisher.h"
 #include "modules/Tripo/TripoTools.h"
 #include "modules/UnrealIntegration/UnrealPipeline.h"
@@ -102,6 +103,7 @@ int main(int argc,char** argv) {
         MeshFlow::Package::registerTools(registry);
         MeshFlow::Blender::registerTools(registry);
         MeshFlow::Media::registerTools(registry);
+        MeshFlow::Motion::registerTools(registry);
         MeshFlow::Market::registerTools(registry);
         MeshFlow::Unreal::registerTools(registry);
         MeshFlow::Projects::registerTools(registry);
@@ -143,6 +145,7 @@ int main(int argc,char** argv) {
     MeshFlow::Package::registerTools(registry);
     MeshFlow::Blender::registerTools(registry);
     MeshFlow::Media::registerTools(registry);
+    MeshFlow::Motion::registerTools(registry);
     MeshFlow::Market::registerTools(registry);
     MeshFlow::Unreal::registerTools(registry);
     MeshFlow::Projects::registerTools(registry);
