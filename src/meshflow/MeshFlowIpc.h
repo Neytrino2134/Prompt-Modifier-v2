@@ -6,17 +6,18 @@
 #include <QString>
 
 // Shared by MeshFlowPipelineManager (server, one resident instance per user) and
-// PromptModifier2 (client). v0.1 only uses "activate" (bring the running window to
-// front, used for the single-instance launch). The other message types are the
-// agreed format for the future PM2 <-> MeshFlow exchange; MeshFlow logs them as
-// received but does not act on them yet.
+// PromptModifier2 / MeshFlow Motion (clients). MeshFlow acts on "activate" (bring the
+// running window to front, used for the single-instance launch), "project.open" (switch to
+// the pack folder projectPath and show page, default "media_gallery"; sent by MeshFlow
+// Motion) and job.* (agent jobs). The other types are the agreed format for the future
+// PM2 <-> MeshFlow exchange; MeshFlow logs them as received.
 //
 // Transport: QLocalSocket, one compact JSON object per line (UTF-8, '\n' terminated):
 //   {"protocol":"meshflow","version":1,"type":"<type>","payload":{...}}
 //
 // Types and payloads:
 //   activate          {}
-//   project.open      {"projectId":"...","projectPath":"D:/Art/Desert_Stones","name":"Desert Stones"}
+//   project.open      {"projectId":"...","projectPath":"D:/Art/Desert_Stones","name":"Desert Stones","page":"media_gallery"}
 //   concepts.add      {"projectId":"...","conceptPaths":["D:/.../concept_01.png"],"metadata":{...}}
 //   job.submit        {"projectId":"...","jobId":"...","tool":"package.build_archives","arguments":{...}}
 //   job.status        {"jobId":"...","state":"queued|running|done|failed|cancelled","message":"..."}
