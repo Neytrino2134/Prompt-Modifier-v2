@@ -25,6 +25,7 @@
 #include "modules/EmergencyStop/EmergencyStop.h"
 #include "modules/Projects/ProductCatalog.h"
 #include "modules/MediaGallery/MediaGallery.h"
+#include "modules/Motion/MotionBridge.h"
 #include "modules/Marketplace/FabPublisher.h"
 #include "modules/Marketplace/ListingEditor.h"
 #include "modules/Marketplace/ListingPresets.h"
@@ -1058,6 +1059,14 @@ private slots:
         QCOMPARE(mediaArguments(plan,"gallery",false).value("assetCount").toInt(),12);
         QVERIFY(!mediaArguments(plan,"thumbnail",true).contains("assetCount"));
         QVERIFY(mediaArguments(plan,"thumbnail",true).value("replace").toBool());
+        // The Photoshop folder is what the pack inspector, the thumbnail lookup and the listing facts see.
+        const auto photoshopMedia=MeshFlow::Projects::inspectPack(pack).value("stages").toObject().value("media").toObject();
+        QVERIFY(photoshopMedia.value("detail").toString().startsWith("Photoshop gallery: 1 thumbnail, 1 gallery"));
+        QCOMPARE(MeshFlow::Projects::referenceImages(pack),QStringList{QDir::cleanPath(old+"01_Thumbnail_A.jpg")});
+        const auto photoshopFacts=packFacts(pack).value("media").toObject();
+        QCOMPARE(photoshopFacts.value("source").toString(),QStringLiteral("photoshop"));
+        QCOMPARE(photoshopFacts.value("folder").toString(),QDir::toNativeSeparators(QDir::cleanPath(pack+"/MediaGallery/FAB")));
+        QCOMPARE(photoshopFacts.value("gallery").toInt(),1);
 
         writeFile(motion+"gallery.manifest.json","{}");
         QCOMPARE(fabGallery(pack).path,QDir::cleanPath(pack+"/Output/MediaGallery/FAB"));
@@ -1070,8 +1079,17 @@ private slots:
         QCOMPARE(inspectOutput(pack).value("media_gallery").toObject().value("images").toInt(),pages.size()+1);
         const auto media=MeshFlow::Projects::inspectPack(pack).value("stages").toObject().value("media").toObject();
         QCOMPARE(media.value("state").toString(),QStringLiteral("done"));
-        QVERIFY(media.value("detail").toString().contains("MeshFlow Motion"));
+        QVERIFY(media.value("detail").toString().startsWith("Motion gallery: 1 thumbnail"));
         QCOMPARE(MeshFlow::Projects::referenceImages(pack),QStringList{QDir::cleanPath(motion+"01_Thumbnail_A.jpg")});
+        const auto motionFacts=packFacts(pack).value("media").toObject();
+        QCOMPARE(motionFacts.value("source").toString(),QStringLiteral("motion"));
+        QCOMPARE(motionFacts.value("folder").toString(),QDir::toNativeSeparators(QDir::cleanPath(pack+"/Output/MediaGallery/FAB")));
+        QCOMPARE(motionFacts.value("gallery").toInt(),pages.size());
+        // The 3D preview is the Photoshop one when Motion's folder has no .glb.
+        writeFile(old+"Preview.glb","glb");
+        QCOMPARE(previewModel(pack),QDir::cleanPath(old+"Preview.glb"));
+        writeFile(motion+"Motion.glb","glb");
+        QCOMPARE(previewModel(pack),QDir::cleanPath(motion+"Motion.glb"));
     }
 
     // No bridge answers: the launcher is called once and the new bridge is used.
@@ -1915,6 +1933,19 @@ private slots:
             return ToolResult::success({});
         });
         add("unreal.run_uefn",[&](const QJsonObject&,ToolContext&){note("uefn");return ToolResult::success({});}); // leaves no report
+        // The media stage renders with Motion when Motion is found (checked at the end of this test).
+        add("motion.gallery_render",[&](const QJsonObject& a,ToolContext&){
+            const QString root=a.value("pack_root").toString();
+            writeFile(root+"/Output/MediaGallery/FAB/gallery.manifest.json","{}");
+            writeFile(root+"/Output/MediaGallery/FAB/01_Thumbnail.jpg","jpg");
+            writeFile(root+"/Output/MediaGallery/FAB/02_A.jpg","jpg");
+            return ToolResult::success({});
+        });
+        // Pin "Motion not found" (a configured exe that does not exist never falls back to an installed one).
+        QCoreApplication::setOrganizationName("MeshFlow");
+        QCoreApplication::setApplicationName("MeshFlowTests");
+        QSettings().setValue("motion/executable",temp.path()+"/missing/MeshFlow Motion.exe");
+        QVERIFY(!Motion::motionStatus().value("available").toBool());
         PathPolicy paths;
         ToolDispatcher dispatcher(tools,paths);
         const QString state=temp.path()+"/queue.json";
@@ -1933,7 +1964,9 @@ private slots:
             QCOMPARE(a.steps.at(0).status,StepStatus::Done);
             QCOMPARE(a.steps.at(1).status,StepStatus::Done);   // blender followed to completion
             QCOMPARE(a.steps.at(2).status,StepStatus::Done);   // unreal verified by its report
-            QCOMPARE(a.steps.at(3).status,StepStatus::Waiting); // photoshop is manual
+            // Motion renders the gallery; without Motion the step waits for the manual Photoshop work.
+            QCOMPARE(a.steps.at(3).status,StepStatus::Waiting);
+            QVERIFY(a.steps.at(3).message.contains("MeshFlow Motion is not installed"));
             QCOMPARE(b.steps.at(1).status,StepStatus::Failed);
             QCOMPARE(b.steps.at(2).status,StepStatus::Pending); // blocked behind the failure
             QCOMPARE(calls,(QStringList{"prepare 01_First","options ok 01_First","blender 01_First","unreal 01_First",
@@ -1961,6 +1994,22 @@ private slots:
             QCOMPARE(queue.items().at(0).steps.at(0).message,QStringLiteral("Already done"));
             QCOMPARE(queue.items().at(0).steps.at(1).status,StepStatus::Failed);
         }
+        // With Motion found, the media stage renders the gallery through motion.gallery_render.
+        {
+            writeFile(temp.path()+"/Motion/MeshFlow Motion.exe","exe");
+            QSettings().setValue("motion/executable",temp.path()+"/Motion/MeshFlow Motion.exe");
+            const QString third=temp.path()+"/03_Third";
+            writeFile(third+"/!SourceFiles/a.glb","glb");
+            TaskQueue queue(dispatcher,temp.path()+"/queue-motion.json");
+            queue.setPollInterval(20);
+            QCOMPARE(queue.add({third},{"media"}),1);
+            QSignalSpy stopped(&queue,&TaskQueue::stopped);
+            queue.start();
+            QVERIFY(stopped.wait(10000));
+            QCOMPARE(queue.items().at(0).steps.at(0).status,StepStatus::Done);
+            QVERIFY(QFileInfo::exists(third+"/Output/MediaGallery/FAB/gallery.manifest.json"));
+        }
+        QSettings().remove("motion/executable");
         // The queue survives a restart.
         TaskQueue again(dispatcher,state);
         QCOMPARE(again.items().size(),1);
