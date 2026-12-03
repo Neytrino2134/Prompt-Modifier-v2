@@ -1,4 +1,5 @@
 #include "MediaGalleryPage.h"
+#include "MotionGalleryPanel.h"
 #include <QDateTime>
 #include <QLocale>
 #include "MeshFlowTheme.h"
@@ -6,6 +7,7 @@
 #include "app/UiDesign.h"
 #include "core/ToolDispatcher.h"
 #include "modules/MediaGallery/MediaGallery.h"
+#include "modules/Marketplace/FabPublisher.h"
 #include "modules/PackageBuilder/PackageTypes.h"
 #include <QCheckBox>
 #include <QComboBox>
@@ -33,6 +35,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSettings>
+#include <QTabWidget>
 #include <QTime>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -87,29 +90,50 @@ MediaGalleryPage::MediaGalleryPage(ToolDispatcher& dispatcher,QWidget* parent):Q
     layout->setContentsMargins(0,0,0,0);
     layout->setSpacing(0);
     layout->addWidget(makePageHeader("eye","Media Gallery",
-        "Prepares the FAB media gallery of a finished pack: renders into the Photoshop templates, manual gallery work, "
-        "and the exported gallery back into the pack.",&m_chip));
+        "Prepares the FAB media gallery of a finished pack: rendered by MeshFlow Motion, or the legacy manual Photoshop flow.",&m_chip));
     setChip(m_chip,"Ready",ChipState::Ready);
     auto* body=new QWidget(this);
     auto* bodyLayout=new QVBoxLayout(body);
     bodyLayout->setContentsMargins(14,10,14,12);
     bodyLayout->setSpacing(8);
     bodyLayout->addWidget(createPackBox());
-    // Steps | Environment, then the results preview across the page, then progress at the bottom.
-    auto* columns=new QHBoxLayout;
-    columns->setSpacing(8);
-    columns->addWidget(createStepsBox(),3);
-    columns->addWidget(createEnvironmentBox(),2);
-    bodyLayout->addLayout(columns);
-    bodyLayout->addWidget(createResultsBox());
-    bodyLayout->addWidget(createProgressBox(),1);
+    m_tabs=new QTabWidget(body);
+    m_motion=new MotionGalleryPanel(dispatcher,m_tabs);
+    connect(m_motion,&MotionGalleryPanel::settingsRequested,this,&MediaGalleryPage::settingsRequested);
+    m_tabs->addTab(m_motion,"MeshFlow Motion");
+    m_tabs->addTab(createManualTab(),"Manual (Photoshop)");
+    m_tabs->setCurrentIndex(qBound(0,QSettings().value("media_gallery/tab",0).toInt(),m_tabs->count()-1));
+    connect(m_tabs,&QTabWidget::currentChanged,this,[](int index){QSettings().setValue("media_gallery/tab",index);});
+    bodyLayout->addWidget(m_tabs,1);
     layout->addWidget(body,1);
 
     QSettings s;
     QString pack=s.value("media_gallery/pack_root").toString();
     if(pack.isEmpty())pack=s.value("package_builder/project_root").toString();
     m_pack->setText(QDir::toNativeSeparators(pack));
+    m_motion->setPack(packRoot());
     setBusy(false);
+}
+
+bool MediaGalleryPage::isBusy() const {return m_call!=nullptr || (m_motion && m_motion->isBusy());}
+
+QWidget* MediaGalleryPage::createManualTab() {
+    auto* tab=new QWidget(this);
+    auto* layout=new QVBoxLayout(tab);
+    layout->setContentsMargins(0,6,0,0);
+    layout->setSpacing(8);
+    auto* note=makeMutedLabel("Legacy flow. Fab uploads the MeshFlow Motion gallery (Output\\MediaGallery\\FAB) when it exists, otherwise this Photoshop gallery.",tab);
+    note->setWordWrap(true);
+    layout->addWidget(note);
+    // Steps | Environment, then the results preview across the page, then progress at the bottom.
+    auto* columns=new QHBoxLayout;
+    columns->setSpacing(8);
+    columns->addWidget(createStepsBox(),3);
+    columns->addWidget(createEnvironmentBox(),2);
+    layout->addLayout(columns);
+    layout->addWidget(createResultsBox());
+    layout->addWidget(createProgressBox(),1);
+    return tab;
 }
 
 QWidget* MediaGalleryPage::createPackBox() {
@@ -139,7 +163,7 @@ QWidget* MediaGalleryPage::createPackBox() {
     grid->addWidget(m_renders,1,1,1,3);
     grid->addWidget(new QLabel("Unreal renders",box),2,0);
     grid->addWidget(m_unrealRenders,2,1,1,3);
-    grid->addWidget(new QLabel("MediaGallery\\FAB",box),3,0);
+    grid->addWidget(new QLabel("Fab gallery",box),3,0);
     grid->addWidget(m_galleryFolder,3,1,1,3);
     grid->setColumnStretch(1,1);
     return box;
@@ -396,6 +420,7 @@ void MediaGalleryPage::followPackageBuilder(const QString& root) {
 void MediaGalleryPage::setPack(const QString& root) {
     m_pack->setText(QDir::toNativeSeparators(QDir::cleanPath(root.trimmed())));
     QSettings().setValue("media_gallery/pack_root",packRoot());
+    m_motion->setPack(packRoot());
     refresh();
 }
 void MediaGalleryPage::choosePack() {
@@ -403,11 +428,11 @@ void MediaGalleryPage::choosePack() {
 }
 void MediaGalleryPage::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
-    if(!isBusy())refresh();
+    if(!m_call)refresh();
 }
 
 void MediaGalleryPage::refresh() {
-    if(isBusy())return;
+    if(m_call)return;
     const auto result=m_dispatcher.invokeSync("media.inspect_pack",{{"pack_root",packRoot()}},Caller::Ui);
     m_state=result.data;
     const auto config=m_state.value("config").toObject();
@@ -418,7 +443,15 @@ void MediaGalleryPage::refresh() {
     if(!unreal.value("folder").toString().isEmpty())
         m_unrealRenders->setText(QStringLiteral("%1  —  %2").arg(QFileInfo(m_state.value("unreal_export").toString()).fileName()+"\\"+
                                                                 QFileInfo(unreal.value("folder").toString()).fileName(),filesText(unreal)));
-    showFolder(m_galleryFolder,m_state.value("gallery_folder").toObject(),"not created yet");
+    // The gallery Fab gets: Motion's Output\MediaGallery\FAB (with its manifest), else the Photoshop one.
+    if(hasPack) {
+        const auto gallery=Market::fabGallery(packRoot());
+        const auto s=Media::folderStats(gallery.path);
+        showFolder(m_galleryFolder,{{"folder",QDir::toNativeSeparators(gallery.path)},{"files",double(s.files)},{"bytes",double(s.bytes)}},
+                   "no gallery yet: Render with Motion");
+        if(QFileInfo(gallery.path).isDir())
+            m_galleryFolder->setText(m_galleryFolder->text()+(gallery.motion?QStringLiteral("  ·  MeshFlow Motion"):QStringLiteral("  ·  Photoshop (manual)")));
+    } else showFolder(m_galleryFolder,{},"choose a pack");
     showFile(m_photoshop,config.value("photoshop").toString());
     showFile(m_galleryTemplate,config.value("gallery_template").toString());
     showFile(m_assetsTemplate,config.value("assets_template").toString());

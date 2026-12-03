@@ -185,6 +185,8 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/BlenderProcessingPage.cpp
     ui/MediaGalleryPage.h
     ui/MediaGalleryPage.cpp
+    ui/MotionGalleryPanel.h
+    ui/MotionGalleryPanel.cpp
     ui/MarketplacePage.h
     ui/MarketplacePage.cpp
     ui/UnrealIntegrationPage.h
