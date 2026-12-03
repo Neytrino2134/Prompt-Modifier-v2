@@ -90,8 +90,9 @@ const QList<UploadStep>& uploadSteps();
 QString uploadStatePath(const QString& packRoot);
 // The listing data of the pack (product manifest of the extension): <pack>/Marketplace/FabListing.json.
 QString listingDataPath(const QString& packRoot);
-// The 3D preview of the Media gallery: the one .glb in <pack>/MediaGallery/FAB, otherwise the first
-// asset of <pack>/!Unreal/GLB. Empty when the pack has none (or several in MediaGallery/FAB).
+// The 3D preview of the Media gallery: the one .glb in the Motion gallery folder (if Motion made it),
+// else in the Photoshop folder <pack>/MediaGallery/FAB (Motion does not make GLBs), otherwise the first
+// asset of <pack>/!Unreal/GLB. Empty when the pack has none (or several in the chosen folder).
 QString previewModel(const QString& packRoot);
 // Unique assets of the pack from its reports (UE project info, else the final Blend report); 0 unknown.
 int packAssetCount(const QString& packRoot);

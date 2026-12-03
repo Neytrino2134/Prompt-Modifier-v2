@@ -215,9 +215,8 @@ Stage mediaStage(const QString& root) {
     const int gallery=plan.value("gallery").toArray().size();
     if(!thumbnails && !gallery)return stage;
     stage.state=thumbnails==1 && gallery>0?QStringLiteral("done"):QStringLiteral("partial");
-    stage.detail=QStringLiteral("%1 thumbnail, %2 gallery image(s)").arg(thumbnails).arg(gallery);
     const auto folder=Market::fabGallery(root);
-    if(folder.motion)stage.detail+=QStringLiteral(", MeshFlow Motion");
+    stage.detail=QStringLiteral("%1: %2 thumbnail, %3 gallery image(s)").arg(folder.motion?QStringLiteral("Motion gallery"):QStringLiteral("Photoshop gallery")).arg(thumbnails).arg(gallery);
     stage.seen(newest(folder.path,{"*.jpg","*.jpeg","*.png"}).lastModified());
     return stage;
 }

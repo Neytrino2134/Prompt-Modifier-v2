@@ -177,7 +177,8 @@ QJsonObject packFacts(const QString& packRoot) {
     }
     facts.insert("formats",formats);
     const auto media=mediaPlan(root);
-    facts.insert("media",QJsonObject{{"thumbnails",media.value("thumbnails").toArray().size()},{"gallery",media.value("gallery").toArray().size()}});
+    facts.insert("media",QJsonObject{{"thumbnails",media.value("thumbnails").toArray().size()},{"gallery",media.value("gallery").toArray().size()},
+                                     {"source",media.value("source")},{"folder",media.value("folder")}});
     if(!missing.isEmpty())facts.insert("missing_reports",QJsonArray::fromStringList(missing));
     return facts;
 }

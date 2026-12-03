@@ -379,9 +379,15 @@ QString listingDataPath(const QString& packRoot) {
 QString previewModel(const QString& packRoot) {
     const QString pack=clean(packRoot);
     if(pack.isEmpty())return {};
-    const QDir chosen(pack+QStringLiteral("/MediaGallery/FAB"));
-    const auto own=chosen.entryList({"*.glb"},QDir::Files,QDir::Name);
-    if(!own.isEmpty())return own.size()==1?chosen.filePath(own.first()):QString();
+    // Motion makes no GLB: the Motion folder is looked at first, the Photoshop folder keeps the chosen one.
+    QStringList folders;
+    if(const auto gallery=fabGallery(pack);gallery.motion)folders<<gallery.path;
+    folders<<pack+QStringLiteral("/MediaGallery/FAB");
+    for(const auto& folder:folders) {
+        const QDir chosen(folder);
+        const auto own=chosen.entryList({"*.glb"},QDir::Files,QDir::Name);
+        if(!own.isEmpty())return own.size()==1?chosen.filePath(own.first()):QString();
+    }
     const QDir exports(pack+QStringLiteral("/!Unreal/GLB"));
     const auto assets=exports.entryList({"*.glb"},QDir::Files,QDir::Name);
     return assets.isEmpty()?QString():exports.filePath(assets.first());

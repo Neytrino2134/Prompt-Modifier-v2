@@ -263,7 +263,7 @@ void ProjectsPage::reload() {
         QString image;
         const QIcon preview=thumbnail(root,&image);
         auto* picture=cell(preview.isNull()?QStringLiteral("—"):QString(),
-                           preview.isNull()?QStringLiteral("No 01_Thumbnail image in the pack's media gallery"):QDir::toNativeSeparators(image),{},preview.isNull());
+                           preview.isNull()?QStringLiteral("No 01_Thumbnail image in the pack's gallery (Output\\MediaGallery\\FAB or MediaGallery\\FAB)"):QDir::toNativeSeparators(image),{},preview.isNull());
         picture->setIcon(preview);
         const double seconds=pack.value("machine_seconds").toDouble();
         cell(seconds>0?Projects::durationText(seconds):QStringLiteral("—"),"Measured machine time of all stages");

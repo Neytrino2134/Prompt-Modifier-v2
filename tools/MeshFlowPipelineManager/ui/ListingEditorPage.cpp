@@ -539,7 +539,9 @@ void ListingEditorPage::updateFacts() {
     const auto fm=f.value("formats").toObject();
     for(auto it=fm.begin();it!=fm.end();++it)formats<<it.key();
     lines<<QStringLiteral("Formats in Output: %1").arg(formats.isEmpty()?QStringLiteral("none"):formats.join(", "));
-    lines<<QStringLiteral("Media: %1 thumbnail, %2 gallery images").arg(f.value("media").toObject().value("thumbnails").toInt()).arg(f.value("media").toObject().value("gallery").toInt());
+    const auto mediaFacts=f.value("media").toObject();
+    lines<<QStringLiteral("Media: %1 thumbnail, %2 gallery images (%3)").arg(mediaFacts.value("thumbnails").toInt()).arg(mediaFacts.value("gallery").toInt())
+               .arg(mediaFacts.value("source").toString()==QLatin1String("motion")?QStringLiteral("MeshFlow Motion"):QStringLiteral("Photoshop"));
     if(f.contains("missing_reports")) {
         QStringList missing;
         for(const auto& m:f.value("missing_reports").toArray())missing<<m.toString();
