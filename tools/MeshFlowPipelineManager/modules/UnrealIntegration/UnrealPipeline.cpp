@@ -18,6 +18,7 @@
 #include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
 #include <QUrl>
@@ -68,6 +69,14 @@ UnrealConfig UnrealConfig::load() {
     c.diagnosticTargets=listSetting(s,"diagnostic_targets",c.diagnosticTargets);
     c.finalize=s.value("finalize",c.finalize).toBool();
     c.smartNormals=s.value("smart_normals",c.smartNormals).toBool();
+    c.video=s.value("video",c.video).toBool();
+    c.videoVariants=listSetting(s,"video_variants",c.videoVariants);
+    c.videoAspect=s.value("video_aspect",c.videoAspect).toString();
+    c.videoResolution=s.value("video_resolution",c.videoResolution).toString();
+    c.videoFps=qBound(12,s.value("video_fps",c.videoFps).toInt(),60);
+    c.videoSeconds=qBound(2,s.value("video_seconds",c.videoSeconds).toInt(),30);
+    c.videoDirection=s.value("video_direction",c.videoDirection).toString();
+    c.ffmpeg=QDir::fromNativeSeparators(s.value("ffmpeg").toString().trimmed());
     if(c.uePort<1 || c.uePort>65535)c.uePort=8008;
     if(c.uefnPort<1 || c.uefnPort>65535)c.uefnPort=8001;
     return c;
@@ -87,6 +96,27 @@ void UnrealConfig::save() const {
     s.setValue("diagnostic_targets",diagnosticTargets.isEmpty()?QStringList{QString()}:diagnosticTargets);
     s.setValue("finalize",finalize);
     s.setValue("smart_normals",smartNormals);
+    s.setValue("video",video);
+    s.setValue("video_variants",videoVariants.isEmpty()?QStringList{QString()}:videoVariants);
+    s.setValue("video_aspect",videoAspect);
+    s.setValue("video_resolution",videoResolution);
+    s.setValue("video_fps",videoFps);
+    s.setValue("video_seconds",videoSeconds);
+    s.setValue("video_direction",videoDirection);
+    s.setValue("ffmpeg",ffmpeg);
+}
+QString UnrealConfig::resolvedFfmpeg() const {
+    if(!ffmpeg.isEmpty() && QFileInfo(ffmpeg).isFile())return ffmpeg;
+    if(const QString onPath=QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));!onPath.isEmpty())return QDir::fromNativeSeparators(onPath);
+    for(const auto* known:{"C:/pinokio/bin/miniforge/Library/bin/ffmpeg.exe",
+                           "C:/Program Files/MeshFlow Motion/resources/app/node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe",
+                           "C:/ffmpeg/bin/ffmpeg.exe"})
+        if(QFileInfo(QLatin1String(known)).isFile())return QLatin1String(known);
+    return {};
+}
+QJsonObject UnrealConfig::videoOptions() const {
+    return {{"variants",QJsonArray::fromStringList(videoVariants)},{"aspect",videoAspect},{"resolution",videoResolution},
+            {"fps",videoFps},{"seconds",videoSeconds},{"direction",videoDirection},{"ffmpeg",QDir::toNativeSeparators(resolvedFfmpeg())}};
 }
 QJsonObject UnrealConfig::ueOptions(const QString& packRoot,const QString& operation) const {
     QJsonObject o{{"source",QDir::fromNativeSeparators(clean(packRoot))},{"format",format},{"variants",variants},
@@ -466,8 +496,81 @@ ToolResult runWorkflow(McpClient& ue,const QString& startTool,const QJsonObject&
     }
 }
 
+// Video · Turntable 360°: the plugin's start_turntables for the profiles of a finished UE job, MP4s
+// next to its ZIP (or in the plugin's animation folder), followed with get_job_status to the end.
+ToolResult runTurntables(McpClient& ue,const UnrealConfig& config,const QJsonObject& job,ToolContext& context) {
+    const auto profiles=job.value("profile_paths").toObject();
+    QJsonArray paths;
+    for(const auto& variant:config.videoVariants) {
+        const QString key=variant==QLatin1String("MID")?QStringLiteral("Nanite"):QStringLiteral("LOD");
+        if(profiles.contains(key))paths.append(profiles.value(key).toString());
+    }
+    if(paths.isEmpty())return ToolResult::failure(QStringLiteral("Video: the UE job has no %1 profile.").arg(config.videoVariants.join(QStringLiteral(" / "))));
+    const QString ffmpeg=config.resolvedFfmpeg();
+    if(ffmpeg.isEmpty())return ToolResult::failure(QStringLiteral("Video: no ffmpeg.exe with libx264 found; set it in Unreal Integration → Video."));
+    const QString zip=job.value("result").toObject().value("zip_path").toString();
+    QJsonObject args{{"profile_paths",QString::fromUtf8(QJsonDocument(paths).toJson(QJsonDocument::Compact))},
+                     {"aspect",config.videoAspect},{"resolution",config.videoResolution},{"ffmpeg",QDir::toNativeSeparators(ffmpeg)},
+                     {"direction",config.videoDirection},{"fps",config.videoFps},{"seconds",config.videoSeconds}};
+    if(!zip.isEmpty())args.insert("delivery_directory",QFileInfo(zip).absolutePath());
+    context.info(QStringLiteral("Video · Turntable 360°: %1, %2 %3, %4 fps, %5 s, %6").arg(config.videoVariants.join(QStringLiteral(" + ")),config.videoAspect,
+                     config.videoResolution).arg(config.videoFps).arg(config.videoSeconds).arg(config.videoDirection));
+    QString error;
+    const auto started=ue.pipeline(QStringLiteral("start_turntables"),args,120000,&error);
+    if(!error.isEmpty())return ToolResult::failure(QStringLiteral("Video: %1").arg(error),{{"video_options",config.videoOptions()}});
+    const QString runId=started.isString()?started.toString():started.toObject().value("run_id").toString();
+    if(runId.isEmpty())return ToolResult::failure(QStringLiteral("Video: the plugin did not start the turntable."));
+    context.info(QStringLiteral("Turntable run %1").arg(runId));
+    QJsonObject report;
+    QElapsedTimer sinceAnswer;sinceAnswer.start();
+    bool cancelSent=false;
+    while(true) {
+        if(context.isCancelled() && !cancelSent) {
+            QString e;ue.pipeline(QStringLiteral("cancel_job"),{{"run_id",runId}},30000,&e);
+            context.warning(QStringLiteral("Video cancel requested; Unreal stops after the current clip."));
+            cancelSent=true;
+        }
+        QThread::msleep(3000);
+        QString e;
+        const auto value=ue.pipeline(QStringLiteral("get_job_status"),{{"run_id",runId}},20000,&e);
+        if(!e.isEmpty()) {
+            if(sinceAnswer.elapsed()>15*60*1000)return ToolResult::failure(QStringLiteral("Video: Unreal has not answered for 15 min (%1).").arg(e),report);
+            continue;
+        }
+        sinceAnswer.restart();
+        report=value.isString()?QJsonDocument::fromJson(value.toString().toUtf8()).object():value.toObject();
+        const auto rows=report.value("assets").toArray();
+        int done=0;QString current;
+        for(const auto& row:rows) {
+            const QString st=row.toObject().value("status").toString();
+            if(st==QLatin1String("passed") || st==QLatin1String("failed") || st==QLatin1String("cancelled"))++done;
+            else if(st==QLatin1String("running"))current=row.toObject().value("id").toString();
+        }
+        ToolProgress p;
+        p.overall=rows.isEmpty()?0:qMin(0.99,double(done)/rows.size());
+        p.current=QStringLiteral("Video %1/%2%3").arg(done).arg(rows.size()).arg(current.isEmpty()?QString():QStringLiteral(" · ")+current);
+        p.filesDone=done;p.filesTotal=rows.size();
+        context.progress(p);
+        const QString status=report.value("status").toString();
+        if(status==QLatin1String("running"))continue;
+        QJsonArray videos;int failed=0;
+        for(const auto& row:rows) {
+            const auto o=row.toObject();
+            if(o.value("status").toString()==QLatin1String("passed"))videos.append(o.value("output_path"));
+            else ++failed;
+        }
+        QJsonObject data{{"run_id",runId},{"status",status},{"videos",videos},{"output_directory",report.value("output_directory")},{"video_options",config.videoOptions()}};
+        context.info(QStringLiteral("Video: %1 MP4 in %2").arg(videos.size()).arg(QDir::toNativeSeparators(report.value("output_directory").toString())));
+        if(status==QLatin1String("cancelled"))return ToolResult::cancel(data);
+        if(status!=QLatin1String("passed") || failed)
+            return ToolResult::failure(QStringLiteral("Video: %1 (%2 of %3 clips failed).").arg(report.value("error").toString(status)).arg(failed).arg(rows.size()),data);
+        return ToolResult::success(data);
+    }
+}
+
 ToolResult runUeTool(const QJsonObject& args,ToolContext& context) {
-    const auto config=UnrealConfig::load();
+    auto config=UnrealConfig::load();
+    if(args.contains("video"))config.video=args.value("video").toBool();
     const QString pack=args.value("pack_root").toString();
     if(pack.isEmpty() || !QFileInfo(pack).isDir())return ToolResult::failure(QStringLiteral("Pack folder not found: %1").arg(pack));
     const QString operation=args.value("operation").toString(QStringLiteral("prepare"));
@@ -476,8 +579,31 @@ ToolResult runUeTool(const QJsonObject& args,ToolContext& context) {
     QString error;
     if(!connectUe(ue,context,&error))return ToolResult::failure(error);
     auto result=runWorkflow(ue,QStringLiteral("start_ue_workflow"),config.ueOptions(pack,operation),true,context);
+    if(result.ok)QSettings().setValue(QStringLiteral("unreal/last_ue_job/%1").arg(QFileInfo(pack).fileName()),result.data.value("job_id").toString());
+    // Video after a passed prepare/render (the meshes are still imported in the host project).
+    if(result.ok && config.video && operation!=QLatin1String("delivery") && !context.isCancelled()) {
+        const auto video=runTurntables(ue,config,result.data,context);
+        result.data.insert("video",video.ok?video.data:QJsonObject{{"error",video.error},{"data",video.data}});
+        if(!video.ok)context.warning(video.error.isEmpty()?QStringLiteral("Video was not rendered."):video.error);
+    }
     result.data.insert("exports",inspectExports(pack));
     return result;
+}
+
+// Renders the turntable videos of the pack's last UE job (or job_id) without running the workflow again.
+ToolResult renderVideoTool(const QJsonObject& args,ToolContext& context) {
+    const auto config=UnrealConfig::load();
+    const QString pack=args.value("pack_root").toString();
+    if(pack.isEmpty() || !QFileInfo(pack).isDir())return ToolResult::failure(QStringLiteral("Pack folder not found: %1").arg(pack));
+    const QString jobId=args.value("job_id").toString(QSettings().value(QStringLiteral("unreal/last_ue_job/%1").arg(QFileInfo(pack).fileName())).toString());
+    if(jobId.isEmpty())return ToolResult::failure(QStringLiteral("No UE job of %1 known yet: run the UE workflow first or pass job_id.").arg(QFileInfo(pack).fileName()));
+    McpClient ue(config.uePort);
+    QString error;
+    if(!connectUe(ue,context,&error))return ToolResult::failure(error);
+    const auto job=ue.pipeline(QStringLiteral("workflow_status"),{{"job_id",jobId}},20000,&error).toObject();
+    if(!error.isEmpty())return ToolResult::failure(error);
+    if(job.value("status").toString()!=QLatin1String("passed"))return ToolResult::failure(QStringLiteral("UE job %1 is %2, not passed.").arg(jobId,job.value("status").toString()));
+    return runTurntables(ue,config,job,context);
 }
 
 ToolResult clearHub(const UnrealConfig& config,ToolContext& context);
@@ -849,13 +975,26 @@ void registerTools(ToolRegistry& registry) {
     auto runProperties=pack;
     runProperties.insert("operation",QJsonObject{{"type","string"},{"enum",QJsonArray{"prepare","render","delivery"}},
         {"description","prepare: import, scenes, renders and (finalize) the verified UE project ZIP + ProjectInfoUE; render: PNGs from prepared meshes; delivery: UE ZIP from prepared meshes"}});
+    runProperties.insert("video",QJsonObject{{"type","boolean"},{"description","Render the Turntable 360° MP4s after a passed prepare/render (default: the Video setting, on)"}});
     ToolDescriptor run;
     run.id="unreal.run_ue";run.module="unreal";run.title="Run UE Workflow";
-    run.description="Runs the UE workflow in the open Unreal project and waits for it; output goes to <pack>/!Unreal/FinalProject."+settingsNote;
+    run.description="Runs the UE workflow in the open Unreal project and waits for it; output goes to <pack>/!Unreal/FinalProject. "
+                    "Then, with Video on (default), renders one Turntable 360° MP4 per model and variant next to the ZIP."+settingsNote;
     run.inputSchema={{"type","object"},{"properties",runProperties},{"required",QJsonArray{"pack_root"}}};
     run.pathArguments={"pack_root"};
     run.writesFiles=true;run.requiresConfirmation=true;
     registry.registerTool(run,runUeTool);
+
+    auto videoProperties=pack;
+    videoProperties.insert("job_id",QJsonObject{{"type","string"},{"description","UE workflow job (default: the pack's last passed UE job in MeshFlow)"}});
+    ToolDescriptor video;
+    video.id="unreal.render_video";video.module="unreal";video.title="Render Turntable Video";
+    video.description="Video · Turntable 360°: one MP4 per imported model and selected variant (MID / LOW) of a passed UE job, next to its ZIP. "
+                      "Uses the Video settings (aspect, resolution, fps, seconds, direction, ffmpeg)."+settingsNote;
+    video.inputSchema={{"type","object"},{"properties",videoProperties},{"required",QJsonArray{"pack_root"}}};
+    video.pathArguments={"pack_root"};
+    video.writesFiles=true;video.requiresConfirmation=true;
+    registry.registerTool(video,renderVideoTool);
 
     ToolDescriptor uefn;
     uefn.id="unreal.run_uefn";uefn.module="unreal";uefn.title="Export UEFN Source";

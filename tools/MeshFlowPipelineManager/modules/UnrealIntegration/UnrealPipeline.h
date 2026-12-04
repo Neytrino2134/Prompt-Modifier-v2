@@ -36,6 +36,19 @@ struct UnrealConfig {
     QStringList diagnosticTargets{"overview"};  // overview MID LOW
     bool finalize=true;                         // separate verified UE project + ZIP + PNG + ProjectInfoUE
     bool smartNormals=true;
+    // Video · Turntable 360° (plugin start_turntables): one MP4 per model and variant, rendered
+    // after a passed UE workflow next to its ZIP. On by default.
+    bool video=true;
+    QStringList videoVariants{"MID"};           // MID (Nanite) and/or LOW (LOD0)
+    QString videoAspect=QStringLiteral("16:9"); // 16:9 | 1:1
+    QString videoResolution=QStringLiteral("1K");// 1K | 2K | 4K
+    int videoFps=60;                            // 12..60
+    int videoSeconds=5;                         // 2..30
+    QString videoDirection=QStringLiteral("counterclockwise"); // counterclockwise | clockwise
+    QString ffmpeg;                             // ffmpeg.exe with libx264; empty: found automatically
+    // The ffmpeg MeshFlow passes: the setting, else ffmpeg on PATH, else a known local build.
+    QString resolvedFfmpeg() const;
+    QJsonObject videoOptions() const;
     static UnrealConfig load();
     void save() const;
     // plan_ue_workflow options for a pack and an operation (prepare | render | delivery).

@@ -276,6 +276,63 @@ QWidget* UnrealIntegrationPage::createQuickStartBox() {
     connect(m_lod,&QSpinBox::valueChanged,this,changed);
     layout->addWidget(images);
 
+    // Video · Turntable 360° (the plugin's video panel): after a passed UE prepare/render.
+    auto* video=new QGroupBox("Video · Turntable 360°",box);
+    auto* videoForm=new QFormLayout(video);
+    m_video=new QCheckBox("Render turntable videos after the UE workflow (one MP4 per model, next to the ZIP)",video);
+    connect(m_video,&QCheckBox::toggled,this,changed);
+    videoForm->addRow(m_video);
+    auto* variantsRow=new QHBoxLayout;
+    m_videoMid=new QCheckBox("MID / Nanite",video);
+    m_videoLow=new QCheckBox("LOW / LOD0",video);
+    for(auto* check:{m_videoMid,m_videoLow}){connect(check,&QCheckBox::toggled,this,changed);variantsRow->addWidget(check);}
+    variantsRow->addStretch(1);
+    videoForm->addRow("Variants",variantsRow);
+    auto* formatRow=new QHBoxLayout;
+    m_videoAspect=new QComboBox(video);
+    m_videoAspect->addItems({"16:9","1:1"});
+    m_videoResolution=new QComboBox(video);
+    m_videoResolution->addItems({"1K","2K","4K"});
+    m_videoFps=new QSpinBox(video);
+    m_videoFps->setRange(12,60);
+    m_videoFps->setSuffix(" FPS");
+    m_videoSeconds=new QSpinBox(video);
+    m_videoSeconds->setRange(2,30);
+    m_videoSeconds->setSuffix(" s");
+    m_videoDirection=new QComboBox(video);
+    m_videoDirection->addItem("Counterclockwise","counterclockwise");
+    m_videoDirection->addItem("Clockwise","clockwise");
+    for(auto* combo:{m_videoAspect,m_videoResolution,m_videoDirection})connect(combo,&QComboBox::activated,this,changed);
+    for(auto* spin:{m_videoFps,m_videoSeconds})connect(spin,&QSpinBox::valueChanged,this,changed);
+    formatRow->addWidget(m_videoAspect);
+    formatRow->addWidget(m_videoResolution);
+    formatRow->addWidget(m_videoFps);
+    formatRow->addWidget(m_videoSeconds);
+    formatRow->addWidget(m_videoDirection);
+    formatRow->addStretch(1);
+    videoForm->addRow("Format",formatRow);
+    auto* ffmpegRow=new QHBoxLayout;
+    m_ffmpeg=new QLineEdit(video);
+    m_ffmpeg->setClearButtonEnabled(true);
+    connect(m_ffmpeg,&QLineEdit::editingFinished,this,changed);
+    ffmpegRow->addWidget(m_ffmpeg,1);
+    auto* ffmpegBrowse=actionButton("FFmpeg…","folder",video);
+    connect(ffmpegBrowse,&QPushButton::clicked,this,[this]{
+        const QString file=QFileDialog::getOpenFileName(this,"ffmpeg.exe with libx264",QFileInfo(m_ffmpeg->text()).absolutePath(),"ffmpeg.exe (ffmpeg.exe)");
+        if(file.isEmpty())return;
+        m_ffmpeg->setText(QDir::toNativeSeparators(file));
+        saveSettings();
+    });
+    ffmpegRow->addWidget(ffmpegBrowse);
+    videoForm->addRow("FFmpeg",ffmpegRow);
+    m_renderVideo=actionButton("Render Video","play",video);
+    m_renderVideo->setToolTip("Turntable 360° for the pack's last passed UE job, without running the workflow again");
+    connect(m_renderVideo,&QPushButton::clicked,this,[this]{
+        runSteps({"video"});
+    });
+    videoForm->addRow(m_renderVideo);
+    layout->addWidget(video);
+
     auto* delivery=new QGroupBox("Final delivery",box);
     auto* deliveryForm=new QFormLayout(delivery);
     m_finalize=new QCheckBox("After preparing: clean project → check in a separate Unreal → ZIP + PNG + ProjectInfoUE",delivery);
@@ -473,6 +530,17 @@ void UnrealIntegrationPage::loadSettings() {
     m_diagMid->setChecked(c.diagnosticTargets.contains("MID"));
     m_diagLow->setChecked(c.diagnosticTargets.contains("LOW"));
     m_finalize->setChecked(c.finalize);
+    m_video->setChecked(c.video);
+    m_videoMid->setChecked(c.videoVariants.contains("MID"));
+    m_videoLow->setChecked(c.videoVariants.contains("LOW"));
+    m_videoAspect->setCurrentText(c.videoAspect);
+    m_videoResolution->setCurrentText(c.videoResolution);
+    m_videoFps->setValue(c.videoFps);
+    m_videoSeconds->setValue(c.videoSeconds);
+    m_videoDirection->setCurrentIndex(qMax(0,m_videoDirection->findData(c.videoDirection)));
+    m_ffmpeg->setText(QDir::toNativeSeparators(c.ffmpeg));
+    m_ffmpeg->setPlaceholderText(c.resolvedFfmpeg().isEmpty()?QStringLiteral("ffmpeg.exe with libx264 (none found)")
+                                                             :QStringLiteral("Auto: %1").arg(QDir::toNativeSeparators(c.resolvedFfmpeg())));
     m_uefnProject->setText(QDir::toNativeSeparators(c.uefnProject));
     m_uePort->setValue(c.uePort);
     m_uefnPort->setValue(c.uefnPort);
@@ -499,6 +567,17 @@ void UnrealIntegrationPage::saveSettings() {
     if(m_diagMid->isChecked())c.diagnosticTargets<<"MID";
     if(m_diagLow->isChecked())c.diagnosticTargets<<"LOW";
     c.finalize=m_finalize->isChecked();
+    c.video=m_video->isChecked();
+    c.videoVariants.clear();
+    if(m_videoMid->isChecked())c.videoVariants<<"MID";
+    if(m_videoLow->isChecked())c.videoVariants<<"LOW";
+    c.videoAspect=m_videoAspect->currentText();
+    c.videoResolution=m_videoResolution->currentText();
+    c.videoFps=m_videoFps->value();
+    c.videoSeconds=m_videoSeconds->value();
+    c.videoDirection=m_videoDirection->currentData().toString();
+    c.ffmpeg=QDir::fromNativeSeparators(m_ffmpeg->text().trimmed());
+    for(auto* w:std::initializer_list<QWidget*>{m_videoMid,m_videoLow,m_videoAspect,m_videoResolution,m_videoFps,m_videoSeconds,m_videoDirection})w->setEnabled(c.video);
     c.uefnProject=QDir::fromNativeSeparators(m_uefnProject->text().trimmed());
     c.uePort=m_uePort->value();
     c.uefnPort=m_uefnPort->value();
@@ -639,7 +718,9 @@ bool UnrealIntegrationPage::confirm(const QString& step) {
     const QString project=QDir::toNativeSeparators(m_readiness.value("readiness").toObject().value("project").toString());
     if(step=="prepare")
         text=QStringLiteral("Prepare imports the pack into the open Unreal project%1, builds scenes and renders%2. Output goes to\n%3\\!Unreal\\FinalProject.\n\nThis can take a long time. Continue?")
-            .arg(project.isEmpty()?QString():QStringLiteral(" (%1)").arg(project),c.finalize?QStringLiteral(", then creates and verifies the final UE project ZIP"):QString(),
+            .arg(project.isEmpty()?QString():QStringLiteral(" (%1)").arg(project),
+                 (c.finalize?QStringLiteral(", then creates and verifies the final UE project ZIP"):QString())+
+                 (c.video?QStringLiteral(" and renders the turntable videos (%1)").arg(c.videoVariants.join(QStringLiteral(" + "))):QString()),
                  QDir::toNativeSeparators(packRoot()));
     else if(step=="render")text=QStringLiteral("Render PNGs from the meshes already prepared in Unreal? Output goes to the pack's !Unreal\\FinalProject.");
     else if(step=="delivery")text=QStringLiteral("Build and verify the UE ZIP from the meshes and scenes already prepared in Unreal?");
@@ -658,7 +739,7 @@ bool UnrealIntegrationPage::confirm(const QString& step) {
 
 void UnrealIntegrationPage::runSteps(const QStringList& steps) {
     if(isBusy() || steps.isEmpty())return;
-    const bool needsPack=steps.contains("plan") || steps.contains("prepare") || steps.contains("render") || steps.contains("delivery") || steps.contains("uefn");
+    const bool needsPack=steps.contains("plan") || steps.contains("prepare") || steps.contains("render") || steps.contains("delivery") || steps.contains("uefn") || steps.contains("video");
     if(needsPack && (packRoot().isEmpty() || !QFileInfo(packRoot()).isDir())) {choosePack();return;}
     saveSettings();
     if((steps.contains("uefn") || steps.contains("fortnite") || steps.contains("clear_hub")) && !QFileInfo(Unreal::UnrealConfig::load().uefnProject).isFile()) {
@@ -680,6 +761,7 @@ void UnrealIntegrationPage::runNext() {
     else if(step=="plan") {tool="unreal.plan";title="Preflight";args.insert("operation","prepare");}
     else if(step=="prepare"||step=="render"||step=="delivery") {tool="unreal.run_ue";title=step=="prepare"?"Preparing in Unreal":step=="render"?"Rendering":"Building the UE delivery";args.insert("operation",step);}
     else if(step=="uefn") {tool="unreal.run_uefn";title="Exporting UEFN Source";}
+    else if(step=="video") {tool="unreal.render_video";title="Rendering turntable videos";}
     else if(step=="clear_hub") {tool="unreal.clear_uefn_hub";title="Clearing the UEFN hub";args={};}
     else if(step=="window") {tool="unreal.open_window";title="Opening the plugin window";args={};}
     else if(step=="fortnite") {tool="unreal.fortnite_session";title="Launching in Fortnite";args={{"action","start"}};}

@@ -89,6 +89,16 @@ private:
     QCheckBox* m_diagMid=nullptr;
     QCheckBox* m_diagLow=nullptr;
     QCheckBox* m_finalize=nullptr;
+    QCheckBox* m_video=nullptr;
+    QCheckBox* m_videoMid=nullptr;
+    QCheckBox* m_videoLow=nullptr;
+    QComboBox* m_videoAspect=nullptr;
+    QComboBox* m_videoResolution=nullptr;
+    QSpinBox* m_videoFps=nullptr;
+    QSpinBox* m_videoSeconds=nullptr;
+    QComboBox* m_videoDirection=nullptr;
+    QLineEdit* m_ffmpeg=nullptr;
+    QPushButton* m_renderVideo=nullptr;
     QLineEdit* m_uefnProject=nullptr;
     // Connection
     QSpinBox* m_uePort=nullptr;
