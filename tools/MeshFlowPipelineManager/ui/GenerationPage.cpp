@@ -1,5 +1,6 @@
 #include "GenerationPage.h"
 #include "MeshFlowTheme.h"
+#include "SourceAssetPreview.h"
 #include "TripoViewTile.h"
 #include "Widgets.h"
 #include "app/UiDesign.h"
@@ -103,7 +104,14 @@ GenerationPage::GenerationPage(ToolDispatcher& dispatcher,QWidget* parent):QWidg
     split->setMinimumHeight(620);
     bodyLayout->addWidget(split,1);
     bodyLayout->addWidget(createProgress());
-    layout->addWidget(body,1);
+    // Generation | 3D media: the same asset viewer as Blender Processing's Source assets tab
+    // (asset folders of !SourceFiles with their views, covers and generated GLB models).
+    auto* sections=new QTabWidget(this);
+    sections->addTab(body,tr("Generation"));
+    m_media=new SourceAssetPreview(sections);
+    m_media->setMinimumHeight(620);
+    sections->addTab(m_media,tr("3D media"));
+    layout->addWidget(sections,1);
 
     QSettings s;
     m_model->setCurrentText(s.value("generation/model","H3.1").toString());
@@ -429,6 +437,7 @@ void GenerationPage::followPackageBuilder(const QString& packRoot) {
     const QString root=packRoot.trimmed().isEmpty()?QString():QDir::cleanPath(packRoot);
     if(root==m_pack)return;
     m_pack=root;
+    if(m_media)m_media->setPackRoot(root);
     m_data={};
     m_currentFolder.clear();
     m_stale=true;

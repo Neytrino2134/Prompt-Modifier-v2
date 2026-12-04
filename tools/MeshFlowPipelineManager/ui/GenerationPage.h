@@ -21,6 +21,7 @@ namespace ModelViewer { class GlbViewport; }
 
 namespace MeshFlow::Ui {
 class TripoViewTile;
+class SourceAssetPreview;
 
 // AI 3D Generation: the Publisher Assistant's Tripo AI tab inside MeshFlow, working on the
 // pipeline's Source pack. Queue: the pack preset (assets, four views, previews). Single: any
@@ -94,6 +95,7 @@ private:
     QImage m_picture;
     QTabWidget* m_preview=nullptr;
     ModelViewer::GlbViewport* m_viewport=nullptr;
+    SourceAssetPreview* m_media=nullptr;   // "3D media" tab, shared with Blender Processing
     QProgressBar* m_progress=nullptr;
     QLabel* m_current=nullptr;
     QLabel* m_tasks=nullptr;
