@@ -389,6 +389,9 @@ set(SOURCES
     src/services/FrameExport.cpp
     src/services/TripoClient.h
     src/services/TripoClient.cpp
+    src/services/TokenHub3DClient.h
+    src/services/TokenHub3DClient.cpp
+    src/services/TokenHub3DModels.h
     src/services/GlbModelLoader.h
     src/app/ImageEditorSettingsDialog.h
     src/app/ImageEditorSettingsDialog.cpp
