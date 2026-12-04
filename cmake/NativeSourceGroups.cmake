@@ -396,6 +396,8 @@ set(SOURCES
     src/services/TokenHub3DClient.h
     src/services/TokenHub3DClient.cpp
     src/services/TokenHub3DModels.h
+    src/services/TokenHub3DProvider.h
+    src/services/TokenHub3DProvider.cpp
     src/services/GlbModelLoader.h
     src/app/ImageEditorSettingsDialog.h
     src/app/ImageEditorSettingsDialog.cpp

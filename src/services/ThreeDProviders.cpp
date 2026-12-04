@@ -1,11 +1,16 @@
 #include "ThreeDProvider.h"
 #include "TripoProvider.h"
+#include "TokenHub3DProvider.h"
 
 namespace Services::ThreeDProviders {
 
 namespace {
 ThreeDProvider &tripo() {
     static TripoProvider provider(TripoClient::instance());
+    return provider;
+}
+ThreeDProvider &hy3d() {
+    static TokenHub3DProvider provider(TokenHub3DClient::instance());
     return provider;
 }
 } // namespace
@@ -16,11 +21,10 @@ QString normalizeId(const QString &id) {
 }
 
 ThreeDProvider &get(const QString &id) {
-    Q_UNUSED(id);
-    return tripo();
+    return normalizeId(id) == QLatin1String("hy3d") ? hy3d() : tripo();
 }
 
-QStringList ids() { return {QStringLiteral("tripo")}; }
+QStringList ids() { return {QStringLiteral("tripo"), QStringLiteral("hy3d")}; }
 
 void cancel(const QString &id) {
     if (id.isEmpty()) return;

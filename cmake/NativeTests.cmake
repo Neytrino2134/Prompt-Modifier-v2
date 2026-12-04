@@ -122,7 +122,7 @@ if(BUILD_TESTING)
         src/services/Batch3DExecutionService.h src/services/Batch3DExecutionService.cpp
         src/services/GeminiChatService.h src/services/GeminiChatService.cpp
         src/services/TripoClient.cpp src/services/TripoClient.h
-        src/services/ThreeDProvider.h src/services/ThreeDProviders.cpp src/services/TripoProvider.h src/services/TripoProvider.cpp
+        src/services/ThreeDProvider.h src/services/ThreeDProviders.cpp src/services/TripoProvider.h src/services/TripoProvider.cpp src/services/TokenHub3DClient.h src/services/TokenHub3DClient.cpp src/services/TokenHub3DProvider.h src/services/TokenHub3DProvider.cpp
 
         ${GRAPH_EXECUTION_ENGINE_REFACTOR_SOURCES} src/services/GraphExecutionEngine.h
         src/services/AudioService.cpp src/services/AudioService.h
@@ -166,7 +166,7 @@ if(BUILD_TESTING)
         src/core/batch/BatchPrepareNodeState.h src/core/batch/BatchPrepareNodeState.cpp
         src/services/Batch3DExecutionService.h src/services/Batch3DExecutionService.cpp
         src/services/TripoClient.cpp src/services/TripoClient.h
-        src/services/ThreeDProvider.h src/services/ThreeDProviders.cpp src/services/TripoProvider.h src/services/TripoProvider.cpp
+        src/services/ThreeDProvider.h src/services/ThreeDProviders.cpp src/services/TripoProvider.h src/services/TripoProvider.cpp src/services/TokenHub3DClient.h src/services/TokenHub3DClient.cpp src/services/TokenHub3DProvider.h src/services/TokenHub3DProvider.cpp
         ${BATCH_IMAGE_SERVICE_REFACTOR_SOURCES} src/services/BatchImageService.h
         ${GEMINI_CLIENT_REFACTOR_SOURCES} src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h
