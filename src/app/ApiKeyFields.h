@@ -1,5 +1,8 @@
 #pragma once
 #include "app/Localization.h"
+#include "services/TokenHub3DClient.h"
+#include "services/TokenHub3DModels.h"
+#include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -28,9 +31,10 @@ private:
 };
 
 struct ApiKeyFields {
-    QLineEdit *gemini{nullptr}, *openai{nullptr}, *tripo{nullptr};
-    QLabel *geminiStatus{nullptr};
-    QPushButton *test{nullptr};
+    QLineEdit *gemini{nullptr}, *openai{nullptr}, *tripo{nullptr}, *tokenhub{nullptr};
+    QComboBox *tokenhubRegion{nullptr};
+    QLabel *geminiStatus{nullptr}, *tokenhubStatus{nullptr};
+    QPushButton *test{nullptr}, *tokenhubTest{nullptr};
 
     void reload() const {
         QSettings settings("PromptModifier2", "PromptModifierApp");
@@ -44,6 +48,14 @@ struct ApiKeyFields {
         apply(gemini, "gemini_api_key");
         apply(openai, "openai_api_key");
         apply(tripo, "tripo_api_key");
+        apply(tokenhub, "tokenhub_api_key");
+        if (tokenhubRegion) {
+            const int index = tokenhubRegion->findData(Services::TokenHub3DClient::instance().getRegion());
+            if (index >= 0 && index != tokenhubRegion->currentIndex()) {
+                const QSignalBlocker blocker(tokenhubRegion);
+                tokenhubRegion->setCurrentIndex(index);
+            }
+        }
     }
 
     // Provider blocks: title and "get a key" link on one row, description, then the key field.
@@ -98,6 +110,59 @@ struct ApiKeyFields {
                  "Used by 3D nodes to turn images and prompts into 3D models.",
                  "Get a Tripo3D Key", "https://platform.tripo3d.ai/api-keys", fields.tripo, "tsk_...")
             ->addWidget(fields.tripo);
+
+        // Tencent Hy3D: key and region are stored as soon as they change, in both editors.
+        fields.tokenhub = new QLineEdit(parent);
+        auto* tokenhubBlock = provider("Tencent Hy3D API Key (TokenHub, 3D Generation)",
+                                       "Tencent LLM Service TokenHub key for Hy3D 3.6 in the 3D Generation node. The region must match the key.",
+                                       "How to get a TokenHub key", "https://www.tencentcloud.com/document/product/1300/78941",
+                                       fields.tokenhub, "TokenHub API key");
+        auto* tokenhubRow = new QHBoxLayout;
+        tokenhubRow->addWidget(fields.tokenhub, 1);
+        fields.tokenhubRegion = new QComboBox(parent);
+        for (const auto& region : Services::TokenHub3D::regions())
+            fields.tokenhubRegion->addItem(QString::fromLatin1(region.label), QString::fromLatin1(region.id));
+        fields.tokenhubRegion->setToolTip("TokenHub region (API host). Singapore is the global default.");
+        tokenhubRow->addWidget(fields.tokenhubRegion);
+        fields.tokenhubTest = new QPushButton("Check", parent);
+        fields.tokenhubTest->setObjectName("secondaryBtn");
+        fields.tokenhubTest->setToolTip("Free check: asks TokenHub for a task that does not exist. No credits are spent.");
+        tokenhubRow->addWidget(fields.tokenhubTest);
+        tokenhubBlock->addLayout(tokenhubRow);
+        fields.tokenhubStatus = new QLabel("Key stored securely in system settings.", parent);
+        fields.tokenhubStatus->setWordWrap(true);
+        fields.tokenhubStatus->setStyleSheet("color: #64748b; font-size: 11px;");
+        tokenhubBlock->addWidget(fields.tokenhubStatus);
+        fields.reload();
+
+        QLineEdit* key = fields.tokenhub;
+        QComboBox* region = fields.tokenhubRegion;
+        QLabel* status = fields.tokenhubStatus;
+        QObject::connect(key, &QLineEdit::textChanged, key, [key](const QString& text) {
+            Services::TokenHub3DClient::instance().setApiKey(text.trimmed());
+            ApiKeyStore::instance().publish(key->window());
+        });
+        QObject::connect(region, &QComboBox::currentIndexChanged, region, [region] {
+            Services::TokenHub3DClient::instance().setRegion(region->currentData().toString());
+            ApiKeyStore::instance().publish(region->window());
+        });
+        ApiKeyStore::instance().subscribe(key, [key, region] {
+            ApiKeyFields mirror;
+            mirror.tokenhub = key;
+            mirror.tokenhubRegion = region;
+            mirror.reload();
+        });
+        QObject::connect(fields.tokenhubTest, &QPushButton::clicked, status, [key, region, status] {
+            status->setStyleSheet("color: #38bdf8; font-size: 11px;");
+            status->setText("Checking the key...");
+            QPointer<QLabel> target(status);
+            Services::TokenHub3DClient::instance().verifyKey(key->text(), region->currentData().toString(),
+                                                             [target](bool ok, const QString& message) {
+                if (!target) return;
+                target->setStyleSheet(ok ? "color: #4ade80; font-size: 11px;" : "color: #f87171; font-size: 11px;");
+                target->setText((ok ? "✅ " : "❌ ") + message);
+            });
+        });
         return fields;
     }
 };
