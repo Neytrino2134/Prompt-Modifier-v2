@@ -333,6 +333,32 @@ QNetworkReply* TripoClient::getTaskStatus(
     return reply;
 }
 
+QNetworkReply* TripoClient::downloadFile(const QString& url, const QString& path, std::function<void(bool, const QString&, const QString&)> callback) {
+    if (url.isEmpty() || path.isEmpty()) {
+        if (callback) callback(false, path, "Nothing to download");
+        return nullptr;
+    }
+    QNetworkRequest request{QUrl(url)};
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setTransferTimeout(std::max(m_timeoutMs, 120000));
+    QNetworkReply* reply = m_net->get(request);
+    connect(reply, &QNetworkReply::finished, this, [reply, path, callback]() {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            if (callback) callback(false, path, reply->errorString());
+            return;
+        }
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly) || file.write(reply->readAll()) < 0) {
+            if (callback) callback(false, path, "Cannot write " + path);
+            return;
+        }
+        file.close();
+        if (callback) callback(true, path, "");
+    });
+    return reply;
+}
+
 QNetworkReply* TripoClient::fetchBalance(std::function<void(bool success, double balance, const QString& error)> callback) {
     if (!hasApiKey()) {
         if (callback) callback(false, 0, "Tripo API key is missing. Add it in Settings > API keys.");

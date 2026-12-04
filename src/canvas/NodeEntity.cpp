@@ -80,6 +80,7 @@ Point2D NodeEntity::minimumSize() const {
     case NodeKind::Note: return {640.f, 780.f};
     case NodeKind::GeminiChat: return {640.f, 960.f}; // AI Chat
     case NodeKind::PromptProcessor: return {540.f, 480.f};
+    case NodeKind::ThreeDGenerator: return {440.f, 620.f};
     default: return {220.f, getHeaderHeight() + 70.f};
     }
 }

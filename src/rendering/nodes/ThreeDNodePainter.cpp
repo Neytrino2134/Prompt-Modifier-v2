@@ -5,6 +5,12 @@
 #include "NodePaintPrimitives.h"
 #include "services/GlbModelLoader.h"
 #include "services/TripoModels.h"
+#include "services/TripoClient.h"
+#include "app/VectorIcons.h"
+#include "NodeButtonText.h"
+#include "canvas/ThreeDGeneratorLayout.h"
+#include <QFontMetricsF>
+#include <QSvgRenderer>
 #include <QPainterPath>
 #include <QFile>
 #include <QFileInfo>
@@ -12,328 +18,274 @@
 namespace Rendering::Nodes {
 
 void paintThreeDGenerator(const NodePaintContext &context) {
+    using L = Canvas::ThreeDGeneratorLayout;
+    using Icon = UI::IconType;
     auto &p = context.painter;
     const auto &node = context.node;
-    const auto *textController = context.textController;
-    const float nh = context.height;
-    const float contentY = context.contentY;
-    const float contentW = context.contentWidth;
+    const auto &tripo = Services::TripoClient::instance();
+    const L layout(node, !tripo.isEnabled() || !tripo.hasApiKey());
+    const int hovered = node.getHoveredEditorControl();
+    const bool busy = layout.busy;
 
-    std::string mode = node.getProperty("threed_mode", "multiview_to_3d");
-    const QString version = Services::Tripo::normalizeModel(QString::fromStdString(node.getProperty("threed_model_version", Services::Tripo::kDefaultModel)));
-    std::string activeTab = node.getProperty("threed_tab", "preview3d");
-    std::string status = node.getProperty("threed_status", "idle");
-    int progress = std::atoi(node.getProperty("threed_progress", "0").c_str());
-    std::string modelUrl = node.getProperty("threed_model_url", "");
+    const QColor accent = UI::Theme::color(0, 126, 174), proAccent = UI::Theme::secondary().darker(130);
+    const QColor ink = UI::Theme::color(222, 238, 255), label = UI::Theme::color(128, 203, 225);
+    const QColor dimmed = UI::Theme::color(78, 94, 113), white = UI::Theme::color(255, 255, 255);
+    const QColor rest = UI::Theme::color(24, 36, 52), over = UI::Theme::color(29, 77, 101);
+    const QColor panelFill = UI::Theme::color(11, 19, 30), well = UI::Theme::color(18, 29, 43);
+    const QColor danger = UI::Theme::color(239, 68, 68), warning = UI::Theme::color(245, 158, 11);
 
-    // 1. Top Controls Bar: Mode Pills & Model Version Pill
-    float topBarH = 26.0f;
-    float modeW = 90.0f;
-
-    // Multiview Pill
-    QRectF multiRect(10, contentY, modeW, topBarH);
-    bool isMulti = (mode == "multiview_to_3d");
-    p.setPen(isMulti ? Qt::NoPen : QPen(UI::Theme::color(51, 65, 85), 1.0));
-    p.setBrush(isMulti ? UI::Theme::color(2, 132, 199) : UI::Theme::color(30, 41, 59));
-    p.drawRoundedRect(multiRect, 4.0, 4.0);
-    p.setFont(makeNodeFont(7.5f, isMulti ? QFont::Bold : QFont::Normal));
-    p.setPen(isMulti ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(multiRect, Qt::AlignCenter, UI::I18n::text("⬚ Multiview"));
-
-    // Single Pill
-    QRectF singleRect(multiRect.right() + 4.0f, contentY, 74.0f, topBarH);
-    bool isSingle = !isMulti;
-    p.setPen(isSingle ? Qt::NoPen : QPen(UI::Theme::color(51, 65, 85), 1.0));
-    p.setBrush(isSingle ? UI::Theme::color(2, 132, 199) : UI::Theme::color(30, 41, 59));
-    p.drawRoundedRect(singleRect, 4.0, 4.0);
-    p.setFont(makeNodeFont(7.5f, isSingle ? QFont::Bold : QFont::Normal));
-    p.setPen(isSingle ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(singleRect, Qt::AlignCenter, UI::I18n::text("🖼️ Single"));
-
-    // Version Pill
-    float verW = 60.0f;
-    QRectF verRect(10 + contentW - verW, contentY, verW, topBarH);
-    p.setPen(QPen(UI::Theme::color(71, 85, 105), 1.0));
-    p.setBrush(UI::Theme::color(15, 23, 42));
-    p.drawRoundedRect(verRect, 4.0, 4.0);
-    p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-    p.setPen(UI::Theme::color(56, 189, 248));
-    p.drawText(verRect, Qt::AlignCenter, Services::Tripo::modelLabel(version));
-
-    // 2. Navigation Tabs (3D Preview / Rendered / Settings)
-    float tabY = contentY + topBarH + 6.0f;
-    float tabH = 24.0f;
-    float tabW = (contentW - 8.0f) / 3.0f;
-
-    struct TabItem {
-        std::string id;
-        QString label;
-    };
-    TabItem tabs[3] = {
-        {"preview3d", "📦 3D Preview"}, {"rendered", "🎬 Rendered"}, {"settings", "⚙️ Settings"}};
-
-    for (int t = 0; t < 3; ++t) {
-        QRectF tr(10 + t * (tabW + 4.0f), tabY, tabW, tabH);
-        bool isActive = (activeTab == tabs[t].id);
-        p.setPen(isActive ? Qt::NoPen : QPen(UI::Theme::color(43, 58, 80), 1.0));
-        p.setBrush(isActive ? UI::Theme::color(14, 165, 233) : UI::Theme::color(19, 27, 41));
-        p.drawRoundedRect(tr, 4.0, 4.0);
-        p.setFont(makeNodeFont(7.5f, isActive ? QFont::Bold : QFont::Normal));
-        p.setPen(isActive ? Qt::white : UI::Theme::color(148, 163, 184));
-        p.drawText(tr, Qt::AlignCenter, UI::I18n::text(tabs[t].label));
-    }
-
-    // 3. Tab Body
-    float bodyY = tabY + tabH + 6.0f;
-    float bottomH = 76.0f; // Status & buttons area
-    float tabBodyH = nh - bodyY - bottomH - 8.0f;
-
-    if (activeTab == "preview3d") {
-        // View Slots
-        float slotsH = 150.0f;
-        QRectF slotsArea(10, bodyY, contentW, slotsH);
-
-        if (isMulti) {
-            float slotW = (contentW - 6.0f) * 0.5f;
-            float slotH = (slotsH - 6.0f) * 0.5f;
-
-            struct SlotInfo {
-                std::string key;
-                QString title;
-                int row;
-                int col;
-                bool required;
-            };
-            SlotInfo slotInfos[4] = {{"front", "FRONT (Req)", 0, 0, true},
-                                     {"left", "LEFT", 0, 1, false},
-                                     {"back", "BACK", 1, 0, false},
-                                     {"right", "RIGHT", 1, 1, false}};
-
-            for (const auto &s : slotInfos) {
-                float sx = 10 + s.col * (slotW + 6.0f);
-                float sy = bodyY + s.row * (slotH + 6.0f);
-                QRectF sr(sx, sy, slotW, slotH);
-
-                p.setPen(QPen(s.required ? UI::Theme::color(2, 132, 199, 120) : UI::Theme::color(51, 65, 85), 1.0,
-                              s.required ? Qt::SolidLine : Qt::DashLine));
-                p.setBrush(UI::Theme::color(15, 23, 42));
-                p.drawRoundedRect(sr, 4.0, 4.0);
-
-                // Slot badge
-                QRectF badgeR(sx + 4.0f, sy + 3.0f, slotW - 8.0f, 14.0f);
-                p.setFont(makeNodeFont(6.5f, QFont::Bold));
-                p.setPen(s.required ? UI::Theme::color(56, 189, 248) : UI::Theme::color(148, 163, 184));
-                p.drawText(badgeR, Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text(s.title));
-
-                std::string path = node.getProperty("threed_" + s.key + "_path", "");
-                if (path.empty() && s.key == "front") {
-                    path = node.getImagePathA();
-                }
-
-                if (!path.empty() && QFile::exists(QString::fromStdString(path))) {
-                    QImage thumb =
-                        Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(path));
-                    if (!thumb.isNull()) {
-                        QRectF thumbR(sx + 4.0f, sy + 18.0f, slotW - 8.0f, slotH - 22.0f);
-                        p.save();
-                        QPainterPath clip;
-                        clip.addRoundedRect(thumbR, 3.0, 3.0);
-                        p.setClipPath(clip);
-                        QImage scaled = thumb.scaled(thumbR.size().toSize(), Qt::KeepAspectRatio,
-                                                     Qt::SmoothTransformation);
-                        QRectF tr(thumbR.x() + (thumbR.width() - scaled.width()) * 0.5f,
-                                  thumbR.y() + (thumbR.height() - scaled.height()) * 0.5f, scaled.width(),
-                                  scaled.height());
-                        p.drawImage(tr, scaled);
-                        p.restore();
-
-                        // Clear button [x]
-                        QRectF clrR(sx + slotW - 16.0f, sy + 3.0f, 13.0f, 13.0f);
-                        p.setPen(Qt::NoPen);
-                        p.setBrush(UI::Theme::color(239, 68, 68, 160));
-                        p.drawRoundedRect(clrR, 2.0, 2.0);
-                        p.setPen(Qt::white);
-                        p.setFont(makeNodeFont(6.0f, QFont::Bold));
-                        p.drawText(clrR, Qt::AlignCenter, UI::I18n::text("×"));
-                    }
-                } else {
-                    p.setFont(makeNodeFont(7.0f));
-                    p.setPen(UI::Theme::color(100, 116, 139));
-                    p.drawText(QRectF(sx, sy + 16.0f, slotW, slotH - 16.0f), Qt::AlignCenter, UI::I18n::text("+ Click / Drop"));
-                }
-            }
-        } else {
-            // Single Image Slot
-            p.setPen(QPen(UI::Theme::color(2, 132, 199, 120), 1.0));
-            p.setBrush(UI::Theme::color(15, 23, 42));
-            p.drawRoundedRect(slotsArea, 5.0, 5.0);
-
-            std::string path = node.getProperty("threed_front_path", node.getImagePathA());
-            if (!path.empty() && QFile::exists(QString::fromStdString(path))) {
-                QImage thumb =
-                    Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(path));
-                if (!thumb.isNull()) {
-                    QRectF thumbR = slotsArea.adjusted(6, 6, -6, -6);
-                    p.save();
-                    QPainterPath clip;
-                    clip.addRoundedRect(thumbR, 4.0, 4.0);
-                    p.setClipPath(clip);
-                    QImage scaled =
-                        thumb.scaled(thumbR.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                    QRectF tr(thumbR.x() + (thumbR.width() - scaled.width()) * 0.5f,
-                              thumbR.y() + (thumbR.height() - scaled.height()) * 0.5f, scaled.width(),
-                              scaled.height());
-                    p.drawImage(tr, scaled);
-                    p.restore();
-                }
-            } else {
-                p.setFont(makeNodeFont(8.0f));
-                p.setPen(UI::Theme::color(100, 116, 139));
-                p.drawText(slotsArea, Qt::AlignCenter, UI::I18n::text("📷 Primary Input Image\nDrop image file or connect upstream Image port"));
-            }
-        }
-
-        // Prompt Box Area (renderNodeTextField)
-        renderNodeTextField(p, node, "threed_prompt", textController);
-    } else if (activeTab == "rendered") {
-        // Turntable rendered image preview
-        QRectF renderArea(10, bodyY, contentW, tabBodyH);
-        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
-        p.setBrush(UI::Theme::color(15, 23, 42));
-        p.drawRoundedRect(renderArea, 5.0, 5.0);
-
-        std::string outImg = node.getOutputImagePath();
-        if (!outImg.empty() && QFile::exists(QString::fromStdString(outImg))) {
-            QImage img = Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(outImg));
-            if (!img.isNull()) {
-                p.save();
-                QPainterPath clip;
-                clip.addRoundedRect(renderArea.adjusted(2, 2, -2, -2), 4.0, 4.0);
-                p.setClipPath(clip);
-                QImage scaled =
-                    img.scaled(renderArea.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                QRectF tr(renderArea.x() + (renderArea.width() - scaled.width()) * 0.5f,
-                          renderArea.y() + (renderArea.height() - scaled.height()) * 0.5f, scaled.width(),
-                          scaled.height());
-                p.drawImage(tr, scaled);
-                p.restore();
-            }
-        } else {
-            p.setFont(makeNodeFont(8.0f));
-            p.setPen(UI::Theme::color(100, 116, 139));
-            p.drawText(renderArea, Qt::AlignCenter, UI::I18n::text("🎬 Turntable Render\nGenerates along with 3D mesh"));
-        }
-    } else if (activeTab == "settings") {
-        // Settings parameters panel
-        QRectF setArea(10, bodyY, contentW, tabBodyH);
-        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
-        p.setBrush(UI::Theme::color(15, 23, 42));
-        p.drawRoundedRect(setArea, 5.0, 5.0);
-
-        float rowY = bodyY + 8.0f;
-        float rowH = 22.0f;
-        float marginX = 18.0f;
-
-        // Row 1: Texture & PBR
-        bool texture = node.getProperty("threed_texture", "true") == "true";
-        bool pbr = node.getProperty("threed_pbr", "true") == "true";
-
-        QRectF texPill(marginX, rowY, 110, rowH);
-        p.setPen(texture ? Qt::NoPen : QPen(UI::Theme::color(51, 65, 85), 1.0));
-        p.setBrush(texture ? UI::Theme::color(16, 185, 129, 180) : UI::Theme::color(30, 41, 59));
-        p.drawRoundedRect(texPill, 4.0, 4.0);
-        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-        p.setPen(texture ? Qt::white : UI::Theme::color(148, 163, 184));
-        p.drawText(texPill, Qt::AlignCenter, UI::I18n::text(texture ? "✓ Texture: ON" : "○ Texture: OFF"));
-
-        QRectF pbrPill(texPill.right() + 8.0f, rowY, 110, rowH);
-        p.setPen(pbr ? Qt::NoPen : QPen(UI::Theme::color(51, 65, 85), 1.0));
-        p.setBrush(pbr ? UI::Theme::color(16, 185, 129, 180) : UI::Theme::color(30, 41, 59));
-        p.drawRoundedRect(pbrPill, 4.0, 4.0);
-        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-        p.setPen(pbr ? Qt::white : UI::Theme::color(148, 163, 184));
-        p.drawText(pbrPill, Qt::AlignCenter, UI::I18n::text(pbr ? "✓ PBR: ON" : "○ PBR: OFF"));
-
-        // Row 2: Texture Quality
-        rowY += rowH + 8.0f;
-        std::string quality = node.getProperty("threed_texture_quality", "standard");
-        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-        p.setPen(UI::Theme::color(56, 189, 248));
-        p.drawText(QRectF(marginX, rowY, 80, rowH), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text("Quality:"));
-
-        float qx = marginX + 85.0f;
-        for (const auto &q : {std::string("standard"), std::string("detailed")}) {
-            QRectF qr(qx, rowY, 70, rowH);
-            bool isQ = (quality == q);
-            p.setPen(isQ ? Qt::NoPen : QPen(UI::Theme::color(51, 65, 85), 1.0));
-            p.setBrush(isQ ? UI::Theme::color(2, 132, 199) : UI::Theme::color(30, 41, 59));
-            p.drawRoundedRect(qr, 3.0, 3.0);
-            p.setFont(makeNodeFont(7.0f, isQ ? QFont::Bold : QFont::Normal));
-            p.setPen(isQ ? Qt::white : UI::Theme::color(148, 163, 184));
-            p.drawText(qr, Qt::AlignCenter, UI::I18n::text(QString::fromStdString(q)));
-            qx += 74.0f;
-        }
-
-        // Row 3: Quad Mesh & Face Limit
-        rowY += rowH + 8.0f;
-        bool quad = node.getProperty("threed_quad_mesh", "false") == "true";
-        QRectF quadPill(marginX, rowY, 110, rowH);
-        p.setPen(quad ? Qt::NoPen : QPen(UI::Theme::color(51, 65, 85), 1.0));
-        p.setBrush(quad ? UI::Theme::color(2, 132, 199) : UI::Theme::color(30, 41, 59));
-        p.drawRoundedRect(quadPill, 4.0, 4.0);
-        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-        p.setPen(quad ? Qt::white : UI::Theme::color(148, 163, 184));
-        p.drawText(quadPill, Qt::AlignCenter, UI::I18n::text(quad ? "✓ Quad Mesh" : "△ Triangles"));
-    }
-
-    // 4. Status Bar & Action Buttons (Bottom)
-    float btmY = nh - bottomH - 8.0f;
-
-    // Status & Progress row
-    float progH = 18.0f;
-    QRectF progR(10, btmY, contentW, progH);
-    p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
-    p.setBrush(UI::Theme::color(15, 23, 42));
-    p.drawRoundedRect(progR, 3.0, 3.0);
-
-    bool isBusy = (status == "uploading" || status == "queued" || status == "running");
-    if (isBusy && progress > 0) {
-        QRectF fillR(11, btmY + 1.0f, (contentW - 2.0f) * std::clamp(progress / 100.0f, 0.05f, 1.0f),
-                     progH - 2.0f);
+    const auto panel = [&](const QRectF &rect, const QColor &fill) {
         p.setPen(Qt::NoPen);
-        p.setBrush(UI::Theme::color(2, 132, 199));
-        p.drawRoundedRect(fillR, 2.0, 2.0);
-    }
-    p.setFont(makeNodeFont(7.0f, QFont::Bold));
-    p.setPen(Qt::white);
-    QString statusStr =
-        isBusy ? QString("⏳ %1 (%2%)").arg(QString::fromStdString(status)).arg(progress)
-               : (status == "success" ? "✓ 3D Model Ready"
-                                      : (status == "failed" ? "⚠ Generation Failed" : "IDLE / Ready"));
-    p.drawText(progR, Qt::AlignCenter, UI::I18n::text(statusStr));
-
-    // Buttons Row
-    float btnY = btmY + progH + 6.0f;
-    float btnH = 28.0f;
-
-    float genW = modelUrl.empty() ? contentW : (contentW - 8.0f) * 0.5f;
-    QRectF genBtn(10, btnY, genW, btnH);
-    p.setPen(Qt::NoPen);
-    p.setBrush(isBusy ? UI::Theme::color(239, 68, 68) : UI::Theme::color(16, 185, 129));
-    p.drawRoundedRect(genBtn, 5.0, 5.0);
-    p.setFont(makeNodeFont(8.5f, QFont::Bold));
-    p.setPen(Qt::white);
-    p.drawText(genBtn, Qt::AlignCenter, UI::I18n::text(isBusy ? "⏹ Cancel" : "✨ Generate 3D"));
-
-    if (!modelUrl.empty()) {
-        float inspectW = contentW - genW - 8.0f;
-        QRectF inspectBtn(genBtn.right() + 8.0f, btnY, inspectW, btnH);
-        p.setPen(QPen(UI::Theme::color(56, 189, 248), 1.0));
-        p.setBrush(UI::Theme::color(30, 41, 59));
-        p.drawRoundedRect(inspectBtn, 5.0, 5.0);
+        p.setBrush(fill);
+        p.drawRoundedRect(rect, 8.0, 8.0);
+    };
+    const auto face = [&](const QRectF &rect, int id, bool checked, bool enabled, const QColor &active) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(checked ? active : (hovered == id && enabled) ? over : rest);
+        p.drawRoundedRect(rect, 6.0, 6.0);
+    };
+    const auto glyph = [&](const QRectF &rect, Icon type, double size, const QColor &color) {
+        auto svg = UI::VectorIcons::getSvgTemplate(type);
+        svg.replace("COLOR", color.name());
+        QSvgRenderer vector(svg.toUtf8());
+        vector.render(&p, QRectF(rect.center() - QPointF(size / 2, size / 2), QSizeF(size, size)));
+    };
+    const auto textButton = [&](const QRectF &rect, const QString &text, int id, bool checked, bool enabled, const QColor &active) {
+        face(rect, id, checked, enabled, active);
+        p.setPen(!enabled ? dimmed : checked ? white : ink);
         p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
-        p.setPen(UI::Theme::color(56, 189, 248));
-        p.drawText(inspectBtn, Qt::AlignCenter, UI::I18n::text("🔍 3D Inspector"));
+        drawButtonText(p, rect.adjusted(6, 0, -6, 0), text, hovered == id && enabled);
+    };
+    const auto iconButton = [&](const QRectF &rect, Icon type, int id, bool enabled = true, const QColor &tint = QColor()) {
+        face(rect, id, false, enabled, accent);
+        glyph(rect, type, 14, !enabled ? dimmed : tint.isValid() ? tint : UI::Theme::primary());
+    };
+    const auto panelTitle = [&](const QRectF &rect, const QString &text, double reservedRight) {
+        p.setPen(label);
+        p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
+        p.drawText(QRectF(rect.x() + 10, rect.y(), rect.width() - 10 - reservedRight, L::kPanelHeader), Qt::AlignVCenter | Qt::AlignLeft,
+                   QFontMetricsF(p.font()).elidedText(text, Qt::ElideRight, rect.width() - 10 - reservedRight));
+    };
+    const auto checkbox = [&](int i, const QString &text, bool checked, bool enabled) {
+        const auto rect = layout.option(i);
+        if (hovered == L::OptTexture + i && enabled) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(over);
+            p.drawRoundedRect(rect, 6.0, 6.0);
+        }
+        const QRectF box(rect.left() + 8, rect.center().y() - 7, 14, 14);
+        p.setPen(QPen(enabled ? UI::Theme::color(160, 196, 218) : dimmed, 1));
+        p.setBrush(checked ? (enabled ? UI::Theme::primary() : dimmed) : UI::Theme::color(15, 23, 37));
+        p.drawRoundedRect(box, 3, 3);
+        if (checked) {
+            p.setPen(QPen(UI::Theme::color(245, 252, 255), 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            QPainterPath tick;
+            tick.moveTo(box.left() + 3, box.top() + 7);
+            tick.lineTo(box.left() + 6, box.top() + 10);
+            tick.lineTo(box.right() - 3, box.top() + 4);
+            p.drawPath(tick);
+        }
+        p.setPen(enabled ? ink : dimmed);
+        p.setFont(makeNodeFont(8.0f, QFont::Normal));
+        p.drawText(rect.adjusted(30, 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft,
+                   QFontMetricsF(p.font()).elidedText(text, Qt::ElideRight, rect.width() - 36));
+    };
+    const auto picture = [&](const QRectF &area, const std::string &path) {
+        const QImage image = Services::PreviewImageCache::instance().get(QString::fromStdString(path), 512);
+        if (image.isNull()) return false;
+        panel(area, well);
+        const auto size = image.size().scaled(area.adjusted(4, 4, -4, -4).size().toSize(), Qt::KeepAspectRatio);
+        p.drawImage(QRectF(area.center() - QPointF(size.width() / 2., size.height() / 2.), QSizeF(size)), image);
+        return true;
+    };
+    const auto emptyWell = [&](const QRectF &area, bool hover, bool strong, const QString &caption) {
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(hover ? UI::Theme::primary() : strong ? UI::Theme::color(2, 132, 199, 150) : UI::Theme::color(51, 65, 85),
+                      hover ? 1.6 : 1.0, Qt::DashLine));
+        p.drawRoundedRect(area, 6.0, 6.0);
+        const bool small = area.height() < 90;
+        glyph(QRectF(area.x(), area.center().y() - (small ? 20 : 26), area.width(), small ? 18 : 26), Icon::Image, small ? 16 : 22,
+              UI::Theme::color(120, 146, 169));
+        p.setPen(UI::Theme::color(139, 170, 190));
+        p.setFont(makeNodeFont(7.5f, QFont::Normal));
+        p.drawText(QRectF(area.x() + 8, area.center().y() + 2, area.width() - 16, 34), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, caption);
+    };
+
+    // Mode tabs
+    for (int i = 0; i < 2; ++i) {
+        const auto rect = layout.tab(i);
+        const int id = L::TabMultiview + i;
+        const bool checked = layout.multiview == (i == 0);
+        face(rect, id, checked, !busy, accent);
+        const QColor color = checked ? white : busy ? dimmed : ink;
+        glyph(QRectF(rect.left() + 8, rect.top(), 18, rect.height()), i ? Icon::Image : Icon::Grid2x2, 14, color);
+        p.setPen(color);
+        p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
+        drawButtonText(p, rect.adjusted(30, 0, -8, 0),
+                       i ? L::text("Image to 3D", "Изображение в 3D") : L::text("Multiview to 3D", "Мультивью в 3D"), hovered == id && !busy);
+    }
+
+    if (layout.keyMissing) {
+        const auto rect = layout.banner();
+        auto fill = warning;
+        fill.setAlpha(hovered == L::KeyBanner ? 60 : 38);
+        p.setPen(Qt::NoPen);
+        p.setBrush(fill);
+        p.drawRoundedRect(rect, 6.0, 6.0);
+        glyph(QRectF(rect.left() + 6, rect.top(), 20, rect.height()), Icon::SettingsGear, 14, warning);
+        p.setPen(warning);
+        p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
+        drawButtonText(p, rect.adjusted(30, 0, -8, 0),
+                       tripo.isEnabled() ? L::text("Tripo API key is missing. Click to open API keys", "Нет ключа Tripo API. Нажмите, чтобы открыть ключи API")
+                                         : L::text("Tripo is turned off in Settings", "Tripo отключён в настройках"),
+                       hovered == L::KeyBanner);
+    }
+
+    // Inputs / rendered preview
+    const auto imagePanel = layout.imagePanel();
+    panel(imagePanel, panelFill);
+    if (node.getProperty("image_drop_hover", "0") == "1") {
+        p.setPen(QPen(UI::Theme::primary(), 1.6));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(imagePanel.adjusted(1, 1, -1, -1), 8.0, 8.0);
+    }
+    textButton(layout.view(0), L::text("Inputs", "Входы"), L::ViewInputs, !layout.render, true, accent);
+    textButton(layout.view(1), L::text("Render", "Рендер"), L::ViewRender, layout.render, true, accent);
+    if (!layout.render) {
+        const bool any = layout.anyImage();
+        iconButton(L::icon(imagePanel, any ? 2 : 1), Icon::Folder, L::Upload, !busy);
+        iconButton(L::icon(imagePanel, any ? 1 : 0), Icon::ClipboardPaste, L::Paste, !busy);
+        if (any) iconButton(L::icon(imagePanel, 0), Icon::TrashCan, L::ClearAll, !busy);
+        static const char *names[4][2] = {{"Front (required)", "Спереди (обязательно)"}, {"Left", "Слева"}, {"Back", "Сзади"}, {"Right", "Справа"}};
+        for (int i = 0; i < layout.slotCount(); ++i) {
+            const auto rect = layout.slot(i);
+            const auto &path = layout.images[size_t(i)];
+            const bool hover = hovered == L::Slot0 + i || hovered == L::SlotClear0 + i;
+            const QString name = layout.multiview ? L::text(names[i][0], names[i][1]) : L::text("Source image", "Исходное изображение");
+            if (!path.empty() && QFile::exists(QString::fromStdString(path)) && picture(rect, path)) {
+                const QRectF tag(rect.left() + 4, rect.top() + 4, std::min(rect.width() - 34, 130.0), 18);
+                auto fill = panelFill;
+                fill.setAlpha(200);
+                p.setPen(Qt::NoPen);
+                p.setBrush(fill);
+                p.drawRoundedRect(tag, 4, 4);
+                p.setPen(label);
+                p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
+                p.drawText(tag.adjusted(6, 0, -4, 0), Qt::AlignVCenter | Qt::AlignLeft, QFontMetricsF(p.font()).elidedText(name, Qt::ElideRight, tag.width() - 10));
+                if (hover && !busy) iconButton(layout.slotClear(i), Icon::WinClose, L::SlotClear0 + i);
+            } else {
+                emptyWell(rect, hover && !busy, i == 0,
+                          name + "\n" + L::text("Click, drop or paste an image", "Клик, перетаскивание или вставка"));
+            }
+        }
+    } else {
+        const auto area = layout.imageArea();
+        const auto rendered = node.getOutputImagePath();
+        if (rendered.empty() || !QFile::exists(QString::fromStdString(rendered)) || !picture(area, rendered))
+            emptyWell(area, false, false, L::text("The turntable render appears here after generation", "Здесь появится рендер модели после генерации"));
+    }
+
+    // Asset description (used to name the saved files)
+    const auto promptPanel = layout.promptPanel();
+    panel(promptPanel, panelFill);
+    panelTitle(promptPanel, L::text("Asset name / description", "Название / описание ассета"), 10);
+    renderNodeTextField(p, node, "threed_prompt", context.textController);
+
+    // Settings
+    const auto settings = layout.settingsPanel();
+    panel(settings, panelFill);
+    panelTitle(settings, L::text("Tripo generation", "Генерация Tripo"), 104);
+    {
+        const QString balance = QString::fromStdString(node.getProperty("threed_balance", ""));
+        face(layout.balance(), L::Balance, false, true, accent);
+        glyph(QRectF(layout.balance().left() + 4, layout.balance().top(), 18, layout.balance().height()), Icon::GenerationBolt, 12, warning);
+        p.setPen(ink);
+        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+        drawButtonText(p, layout.balance().adjusted(22, 0, -4, 0), balance.isEmpty() ? L::text("Credits", "Кредиты") : balance + " cr",
+                       hovered == L::Balance);
+    }
+    const QString model = Services::Tripo::normalizeModel(QString::fromStdString(node.getProperty("threed_model_version", Services::Tripo::kDefaultModel)));
+    const auto *option = Services::Tripo::findModel(model);
+    const auto &models = Services::Tripo::models();
+    const bool first = option == &models.front(), last = option == &models.back();
+    iconButton(layout.modelPrev(), Icon::ChevronLeft, L::ModelPrev, !busy && !first, ink);
+    face(layout.modelName(), L::ModelName, false, !busy, accent);
+    glyph(QRectF(layout.modelName().left() + 6, layout.modelName().top(), 18, 30), Icon::Cube3D, 14, busy ? dimmed : UI::Theme::primary());
+    p.setPen(busy ? dimmed : ink);
+    p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
+    {
+        const QString text = option ? QString("%1  ·  %2").arg(QString::fromLatin1(option->label), QString::fromLatin1(option->badge)) : model;
+        drawButtonText(p, layout.modelName().adjusted(28, 0, -6, 0), text, hovered == L::ModelName && !busy);
+    }
+    iconButton(layout.modelNext(), Icon::ChevronRight, L::ModelNext, !busy && !last, ink);
+    {
+        const int faces = std::atoi(node.getProperty("threed_face_limit", "0").c_str());
+        const QString value = faces <= 0 ? L::text("Auto", "Авто")
+                              : faces >= 1000000 ? QString::number(faces / 1000000.0, 'g', 2) + "M"
+                                                 : QString::number(faces / 1000) + "K";
+        textButton(layout.faceLimit(), L::text("Faces: ", "Полигоны: ") + value + "  ▾", L::FaceLimit, false, !busy, accent);
+    }
+    const bool texture = node.getProperty("threed_texture", "true") == "true";
+    const std::string quality = node.getProperty("threed_texture_quality", "standard");
+    static const char *qualities[3][3] = {{"standard", "Standard", "Стандарт"}, {"detailed", "Detailed", "Детально"}, {"extreme", "Extreme 8K", "Экстрим 8K"}};
+    for (int i = 0; i < 3; ++i)
+        textButton(layout.quality(i), L::text(qualities[i][1], qualities[i][2]), L::Quality0 + i, quality == qualities[i][0], texture && !busy, accent);
+    const bool quadSupported = option && option->maxQuadFaces > 0;
+    checkbox(0, L::text("Textures", "Текстуры"), texture, !busy);
+    checkbox(1, L::text("PBR materials", "PBR-материалы"), texture && node.getProperty("threed_pbr", "true") == "true", texture && !busy);
+    checkbox(2, quadSupported ? L::text("Quad mesh (FBX)", "Квады (FBX)") : L::text("Quad mesh: not on this model", "Квады: нет у модели"),
+             quadSupported && node.getProperty("threed_quad_mesh", "false") == "true", quadSupported && !busy);
+    checkbox(3, L::text("Auto-save .GLB", "Автосохранение .GLB"), node.getProperty("threed_auto_save", "true") == "true", true);
+
+    // Status: progress, error, task id
+    {
+        const auto rect = layout.status();
+        const std::string status = node.getProperty("threed_status", "idle");
+        const int progress = std::clamp(std::atoi(node.getProperty("threed_progress", "0").c_str()), 0, 100);
+        const QString error = QString::fromStdString(node.getProperty("threed_error", ""));
+        const QString task = QString::fromStdString(node.getProperty("threed_task_id", ""));
+        panel(rect, panelFill);
+        if (busy) {
+            auto fill = UI::Theme::primary();
+            fill.setAlpha(70);
+            p.setPen(Qt::NoPen);
+            p.setBrush(fill);
+            p.drawRoundedRect(QRectF(rect.left(), rect.top(), rect.width() * std::max(progress, 3) / 100.0, rect.height()), 8.0, 8.0);
+        }
+        int icons = 0;
+        if (layout.hasError && !busy) iconButton(layout.statusIcon(icons++), Icon::WinClose, L::DismissError, true, ink);
+        if (layout.hasTask) iconButton(layout.statusIcon(icons++), Icon::Copy, L::CopyTask);
+        if (!busy) iconButton(layout.statusIcon(icons++), Icon::ReloadArrow, L::LoadTask);
+        QString text;
+        QColor color = ink;
+        if (busy) text = L::text("Tripo: ", "Tripo: ") + QString::fromStdString(status) + QString(" · %1%").arg(progress);
+        else if (layout.hasError) { text = error; color = danger; }
+        else if (status == "success") { text = L::text("3D model ready", "3D-модель готова"); color = UI::Theme::emerald(); }
+        else if (status == "cancelled" || status == "interrupted") text = L::text("Stopped. The task may still finish on Tripo", "Остановлено. Задача на Tripo может завершиться");
+        else text = L::text("Ready", "Готово к генерации");
+        if (!task.isEmpty() && !layout.hasError) text += "  ·  " + task.left(14) + (task.size() > 14 ? "…" : "");
+        p.setPen(color);
+        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+        const QRectF textRect = rect.adjusted(10, 0, -(icons * 28 + 6), 0);
+        p.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, QFontMetricsF(p.font()).elidedText(text, Qt::ElideRight, textRect.width()));
+    }
+
+    // Action bar
+    {
+        const bool canRun = !layout.keyMissing && (busy || !layout.images[0].empty());
+        const auto rect = layout.generate();
+        p.setPen(Qt::NoPen);
+        p.setBrush(!canRun ? rest : busy ? (hovered == L::Generate ? danger : danger.darker(130)) : hovered == L::Generate ? accent.lighter(125) : accent);
+        p.drawRoundedRect(rect, 6.0, 6.0);
+        const QColor color = canRun ? white : dimmed;
+        glyph(QRectF(rect.left() + 10, rect.top(), 20, rect.height()), busy ? Icon::MediaStop : Icon::Cube3D, 15, color);
+        p.setPen(color);
+        p.setFont(makeNodeFont(8.5f, QFont::DemiBold));
+        drawButtonText(p, rect.adjusted(34, 0, -8, 0),
+                       busy ? L::text("Stop monitoring", "Остановить") : L::text("Generate 3D model", "Сгенерировать 3D-модель"),
+                       hovered == L::Generate && canRun);
+        iconButton(layout.saveGlb(), Icon::Save, L::SaveGlb, layout.hasModel);
+        iconButton(layout.openViewer(), Icon::Eye, L::OpenViewer, layout.hasModel);
     }
 }
 

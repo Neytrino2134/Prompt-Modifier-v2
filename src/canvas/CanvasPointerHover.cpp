@@ -1,5 +1,14 @@
 ﻿#include "TextInputLayout.h"
 #include "PromptProcessorLayout.h"
+#include "ThreeDGeneratorLayout.h"
+#include "services/TripoClient.h"
+#include "services/TripoModels.h"
+namespace {
+bool threeDKeyMissing() {
+    const auto &tripo = Services::TripoClient::instance();
+    return !tripo.isEnabled() || !tripo.hasApiKey();
+}
+} // namespace
 #include "TextFieldScroll.h"
 #include "MediaViewerLayout.h"
 #include "app/Localization.h"
@@ -209,6 +218,16 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     requestFrame();
                 }
             }
+            if (node->getKind() == Canvas::NodeKind::ThreeDGenerator) {
+                const int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
+                                        ? -1
+                                        : Canvas::ThreeDGeneratorLayout(*node, threeDKeyMissing()).hit(QPointF(localX, localY));
+                if (node->getHoveredEditorControl() != control) {
+                    node->setHoveredEditorControl(control);
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                    requestFrame();
+                }
+            }
             if (node->getKind() == Canvas::NodeKind::TextInput) {
                 const int control =
                     (node->isCollapsed() || Canvas::NodePresentation::simple()) ? -1 : Canvas::TextInputLayout(*node).hit(QPointF(localX, localY));
@@ -332,6 +351,11 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     setCursor(layout.hit(QPointF(localX, localY)) >= 0           ? Qt::PointingHandCursor
                               : layout.field().contains(QPointF(localX, localY)) ? Qt::IBeamCursor
                                                                                  : Qt::ArrowCursor);
+                } else if (node->getKind() == Canvas::NodeKind::ThreeDGenerator) {
+                    const QPointF local(localX, localY);
+                    setCursor(Canvas::ThreeDGeneratorLayout(*node, threeDKeyMissing()).hit(local) >= 0 ? Qt::PointingHandCursor
+                              : Canvas::NodeLayout::hitTestTextField(*node, local)                        ? Qt::IBeamCursor
+                                                                                                          : Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::PromptProcessor) {
                     const QPointF local(localX, localY);
                     setCursor(Canvas::PromptProcessorLayout(*node).hit(local) >= 0  ? Qt::PointingHandCursor
@@ -505,6 +529,53 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             if(c>=1000){const int index=(c-1000)/10,a=(c-1000)%10;rect=a==1?noteLayout.remove(index):a==2?noteLayout.copy(index):a==3?noteLayout.order(index):a==4?noteLayout.caption(index):noteLayout.card(index);}
             const auto bounds=textHover->getBounds();
             if(!caption.isEmpty())StyledTooltip::showTooltip(caption,rect.isNull()?QPoint(QCursor::pos()):globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::AboveCursor);
+        } else if (textHover->getKind() == Canvas::NodeKind::ThreeDGenerator) {
+            using L = Canvas::ThreeDGeneratorLayout;
+            const int control = textHover->getHoveredEditorControl();
+            const L layout(*textHover, threeDKeyMissing());
+            QString title, description;
+            switch (control) {
+            case L::TabMultiview: title = L::text("Multiview to 3D", "Мультивью в 3D"); description = L::text("Front view is required; left, back and right are optional.", "Нужен вид спереди; слева, сзади и справа — по желанию."); break;
+            case L::TabImage: title = L::text("Image to 3D", "Изображение в 3D"); description = L::text("One source image.", "Одно исходное изображение."); break;
+            case L::KeyBanner: title = L::text("Open API keys", "Открыть ключи API"); break;
+            case L::ViewInputs: title = L::text("Input images", "Входные изображения"); break;
+            case L::ViewRender: title = L::text("Turntable render from Tripo", "Рендер модели от Tripo"); break;
+            case L::Upload: title = L::text("Upload image file", "Загрузить файл изображения"); break;
+            case L::Paste: title = L::text("Paste image from clipboard", "Вставить изображение из буфера"); break;
+            case L::ClearAll: title = L::text("Clear all images", "Очистить все изображения"); break;
+            case L::Slot0: case L::Slot1: case L::Slot2: case L::Slot3: title = L::text("Choose image", "Выбрать изображение"); break;
+            case L::SlotClear0: case L::SlotClear1: case L::SlotClear2: case L::SlotClear3: title = L::text("Remove image", "Убрать изображение"); break;
+            case L::ModelPrev: title = L::text("Previous model", "Предыдущая модель"); break;
+            case L::ModelNext: title = L::text("Next model", "Следующая модель"); break;
+            case L::ModelName:
+                title = L::text("Tripo model", "Модель Tripo");
+                description = QString::fromStdString(textHover->getProperty("threed_model_version", Services::Tripo::kDefaultModel)) + "\n" +
+                              L::text("H3.5 is a preview id; it is not in Tripo's public model table yet.", "H3.5 — превью-идентификатор, в публичной таблице моделей Tripo его пока нет.");
+                break;
+            case L::FaceLimit: title = L::text("Face limit", "Лимит полигонов"); description = L::text("Auto lets Tripo decide. The list stops at the model's ceiling.", "«Авто» — решает Tripo. Список ограничен максимумом модели."); break;
+            case L::Quality0: case L::Quality1: case L::Quality2: title = L::text("Texture quality", "Качество текстур"); break;
+            case L::OptTexture: title = L::text("Generate textures", "Генерировать текстуры"); break;
+            case L::OptPbr: title = L::text("PBR materials (roughness, metallic)", "PBR-материалы (шероховатость, металличность)"); break;
+            case L::OptQuad: title = L::text("Quad topology; Tripo returns FBX", "Четырёхугольная сетка; Tripo вернёт FBX"); break;
+            case L::OptAutoSave: title = L::text("Save the .GLB to the 3D Models folder when done", "Сохранять .GLB в папку 3D Models по готовности"); break;
+            case L::Balance: title = L::text("Refresh Tripo credit balance", "Обновить баланс кредитов Tripo"); break;
+            case L::LoadTask: title = L::text("Load a task by ID", "Загрузить задачу по ID"); description = L::text("Reads an existing task; spends no credits.", "Читает существующую задачу; кредиты не тратит."); break;
+            case L::CopyTask: title = L::text("Copy task ID", "Копировать ID задачи"); break;
+            case L::DismissError: title = L::text("Dismiss", "Скрыть"); break;
+            case L::Generate: title = layout.busy ? L::text("Stop watching the task", "Остановить отслеживание") : L::text("Generate 3D model", "Сгенерировать 3D-модель");
+                description = layout.busy ? L::text("Tripo has no cancel call; the task may still finish and use credits.", "У Tripo нет отмены: задача может завершиться и списать кредиты.")
+                                          : L::text("Spends Tripo credits.", "Тратит кредиты Tripo.");
+                break;
+            case L::SaveGlb: title = L::text("Save .GLB as...", "Сохранить .GLB как..."); break;
+            case L::OpenViewer: title = L::text("Open 3D viewer", "Открыть 3D-просмотр"); break;
+            default: break;
+            }
+            if (!title.isEmpty()) {
+                const auto rect = layout.rect(control);
+                const auto bounds = textHover->getBounds();
+                StyledTooltip::showTooltip(title, globalAnchor(bounds.x + float(rect.center().x()), bounds.y + float(rect.top())),
+                                           TooltipPlacement::Top, "", description);
+            }
         } else if (textHover->getKind() == Canvas::NodeKind::PromptProcessor) {
             using L = Canvas::PromptProcessorLayout;
             const int control = textHover->getHoveredEditorControl();

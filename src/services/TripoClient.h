@@ -105,6 +105,9 @@ public:
     // Credit balance (GET /account/balance). Free; called only when the user asks for it.
     QNetworkReply* fetchBalance(std::function<void(bool success, double balance, const QString& error)> callback);
 
+    // Saves a result file (signed CDN link, no API key) to `path`.
+    QNetworkReply* downloadFile(const QString& url, const QString& path, std::function<void(bool success, const QString& path, const QString& error)> callback);
+
     QNetworkReply* getTaskStatus(
         const QString& taskId,
         std::function<void(bool success, const TripoTaskResult& result)> callback

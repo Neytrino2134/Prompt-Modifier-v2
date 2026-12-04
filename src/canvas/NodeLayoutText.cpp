@@ -4,6 +4,7 @@
 #include "NoteLayout.h"
 #include "ChatNodeLayout.h"
 #include "PromptProcessorLayout.h"
+#include "ThreeDGeneratorLayout.h"
 #include "core/text/TextNodeStates.h"
 #include <algorithm>
 
@@ -304,24 +305,21 @@ void appendGeminiChatFields(const Context &context) {
 }
 
 void appendThreeDGeneratorFields(const Context &context) {
-    const auto &node = context.node;
-    auto &fields = context.fields;
-    const float contentY = context.contentY;
-    const float contentW = context.contentWidth;
-    if (node.getProperty("threed_tab", "preview3d") == "preview3d") {
-        float promptY = contentY + 224.0f;
-        float promptH = 44.0f;
-        NodeTextFieldSpec spec;
-        spec.fieldKey = "threed_prompt";
-        spec.bounds = QRectF(10.0f, promptY, contentW, promptH);
-        spec.font = makeNodeFont(8.0f, QFont::Normal);
-        spec.padding = QMarginsF(6.0, 6.0, 6.0, 6.0);
-        spec.placeholder = "Prompt / instructions for 3D generation...";
-        spec.focusedBorderColor = QColor(0, 210, 255);
-        spec.borderColor = QColor(47, 59, 82);
-        spec.borderRadius = 4.0f;
-        fields.push_back(spec);
-    }
+    using L = ThreeDGeneratorLayout;
+    const L layout(context.node, false);
+    NodeTextFieldSpec spec;
+    spec.fieldKey = "threed_prompt";
+    spec.bounds = L::field(layout.promptPanel());
+    spec.font = makeNodeFont(8.5f, QFont::Normal);
+    spec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
+    spec.placeholder = L::text("Name or short description; used for the saved file names", "Название или краткое описание; из него строится имя файла");
+    spec.textColor = QColor(222, 238, 255);
+    spec.placeholderColor = QColor(120, 146, 169);
+    spec.focusedBorderColor = QColor(0, 197, 230);
+    spec.borderColor = QColor(35, 54, 71);
+    spec.borderRadius = 6.0f;
+    spec.backgroundColor = QColor(18, 29, 43);
+    context.fields.push_back(spec);
 }
 
 } // namespace Canvas::Layout

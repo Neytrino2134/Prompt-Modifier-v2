@@ -51,7 +51,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createPoseCreatorNode(EntityId id, floa
 
 std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, float x, float y) {
     auto node = std::make_shared<NodeEntity>(id, NodeKind::ThreeDGenerator, "3D Generation",
-                                             Rect{x, y, 420.0f, 480.0f},
+                                             Rect{x, y, 460.0f, 680.0f},
                                              NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDGenerator));
     node->setContentText("Generate 3D Meshes (.glb) from multiview or image");
     node->setProperty("threed_mode", "multiview_to_3d");
@@ -60,6 +60,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, 
     node->setProperty("threed_texture_quality", "standard");
     node->setProperty("threed_texture_alignment", "original_image");
     node->setProperty("threed_pbr", "true");
+    node->setProperty("threed_auto_save", "true");
     node->setProperty("threed_quad_mesh", "false");
     node->setProperty("threed_face_limit", "0");
     node->setProperty("threed_status", "idle");

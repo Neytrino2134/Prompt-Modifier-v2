@@ -1,13 +1,20 @@
 #include "modelviewer/GlbPreviewSession.h"
 #include "CanvasWidgetSupport.h"
 #include "services/TripoModels.h"
+#include "ThreeDGeneratorLayout.h"
+#include "app/ApiKeysWindow.h"
+#include "app/UnifiedMenuStyle.h"
+#include <QInputDialog>
 
 namespace UI {
 
 void CanvasWidget::openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> node) {
     if (!node)
         return;
-    QString modelUrl = QString::fromStdString(node->getProperty("threed_model_url", ""));
+    // The saved copy first: Tripo links expire after 7 days.
+    QString modelUrl = QString::fromStdString(node->getProperty("threed_model_path", ""));
+    if (modelUrl.isEmpty() || !QFile::exists(modelUrl))
+        modelUrl = QString::fromStdString(node->getProperty("threed_model_url", ""));
     if (modelUrl.isEmpty()) {
         modelUrl = QString::fromStdString(node->getProperty("output_mesh_path", ""));
     }
@@ -22,245 +29,353 @@ void CanvasWidget::openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> n
     dlg->activateWindow();
 }
 
+namespace {
+using ThreeDLayout = Canvas::ThreeDGeneratorLayout;
+bool tripoKeyMissing() {
+    const auto &tripo = Services::TripoClient::instance();
+    return !tripo.isEnabled() || !tripo.hasApiKey();
+}
+QString assetPrefix(const Canvas::NodeEntity &node) {
+    auto name = QString::fromStdString(node.getProperty("threed_prompt", "")).simplified().left(40);
+    return name.isEmpty() ? QString("3D_Model") : name;
+}
+} // namespace
+
+void CanvasWidget::refreshThreeDNode(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
+}
+
+void CanvasWidget::setThreeDSlotImage(const std::shared_ptr<Canvas::NodeEntity> &node, int slot, const QString &path) {
+    slot = std::clamp(slot, 0, 3);
+    node->setProperty(std::string("threed_") + ThreeDLayout::kViews[size_t(slot)] + "_path", path.toStdString());
+    if (slot == 0) {
+        node->setImagePathA(path.toStdString());
+        if (!path.isEmpty()) m_imageLoader.queueLoad(node->getId(), path.toStdString(), true);
+    }
+    refreshThreeDNode(node);
+}
+
+// The first empty view of the current mode, or the front view when all are filled.
+static int firstFreeThreeDSlot(const ThreeDLayout &layout) {
+    for (int i = 0; i < layout.slotCount(); ++i)
+        if (layout.images[size_t(i)].empty()) return i;
+    return 0;
+}
+
 void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node,
                                                    float localX, float localY, QMouseEvent *event) {
     if (!node || node->isCollapsed())
         return;
+    using L = ThreeDLayout;
+    const L layout(*node, tripoKeyMissing());
+    const QPointF local(localX, localY);
+    const int control = layout.hit(local);
+    const auto set = [&](const char *key, const std::string &value) {
+        node->setProperty(key, value);
+        refreshThreeDNode(node);
+    };
+    const auto toggle = [&](const char *key, const char *fallback) {
+        return node->getProperty(key, fallback) == "true" ? std::string("false") : std::string("true");
+    };
+    const auto chooseImage = [&](int slot) {
+        const QString file = QFileDialog::getOpenFileName(this, L::text("Select image for 3D generation", "Выберите изображение для 3D"),
+                                                          Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
+                                                          "Images (*.png *.jpg *.jpeg *.webp)");
+        if (!file.isEmpty() && m_scene.getEntity(node->getId()) == node)
+            setThreeDSlotImage(node, slot, file);
+    };
+    const auto popup = [&](QMenu &menu) {
+        applyGlassSurface(&menu, UI::UnifiedMenuStyle::radius);
+        UI::PopupMotion::prepareMenu(&menu);
+        return menu.exec(event ? event->globalPosition().toPoint() : QCursor::pos());
+    };
+    const auto setModel = [&](const QString &id) {
+        node->setProperty("threed_model_version", id.toStdString());
+        node->setProperty("threed_face_limit", "0");
+        const auto *option = Services::Tripo::findModel(id);
+        if (!option || option->maxQuadFaces == 0) node->setProperty("threed_quad_mesh", "false");
+        refreshThreeDNode(node);
+    };
 
-    float nw = node->getBounds().width;
-    float nh = node->getBounds().height;
-    float contentY = node->getHeaderHeight() + 6.0f;
-    float contentW = nw - 20.0f;
-
-    // 1. Top Controls Bar: Mode Pills & Model Version Pill
-    float topBarH = 26.0f;
-    float modeW = 90.0f;
-    QRectF multiRect(10, contentY, modeW, topBarH);
-    QRectF singleRect(multiRect.right() + 4.0f, contentY, 74.0f, topBarH);
-    float verW = 60.0f;
-    QRectF verRect(10 + contentW - verW, contentY, verW, topBarH);
-
-    if (multiRect.contains(localX, localY)) {
-        node->setProperty("threed_mode", "multiview_to_3d");
-        node->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-        update();
+    if (control < 0) {
+        if (Canvas::NodeLayout::hitTestTextField(*node, local))
+            startInNodeTextEdit(node, "threed_prompt", local);
         return;
     }
-    if (singleRect.contains(localX, localY)) {
-        node->setProperty("threed_mode", "image_to_3d");
-        node->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-        update();
+    if (layout.busy && control != L::Generate && control != L::CopyTask && control != L::ViewInputs &&
+        control != L::ViewRender && control != L::OptAutoSave && control != L::Balance && control != L::KeyBanner)
+        return;
+
+    switch (control) {
+    case L::TabMultiview: set("threed_mode", "multiview_to_3d"); return;
+    case L::TabImage: set("threed_mode", "image_to_3d"); return;
+    case L::KeyBanner: {
+        ApiKeysWindow window(this);
+        window.exec();
+        refreshThreeDNode(node);
         return;
     }
-    if (verRect.contains(localX, localY)) {
+    case L::ViewInputs: set("threed_tab", "preview3d"); return;
+    case L::ViewRender: set("threed_tab", "rendered"); return;
+    case L::Upload: chooseImage(firstFreeThreeDSlot(layout)); return;
+    case L::Paste: {
+        const auto items = m_clipboardService.extractClipboardItems();
+        QString path;
+        if (!items.empty() && items[0].type == Services::ClipboardItem::Type::FilePath)
+            path = QString::fromStdString(items[0].filePath);
+        else if (!items.empty() && !items[0].image.isNull())
+            path = Services::StoragePaths::saveImage(items[0].image, Services::StoragePaths::Category::Images,
+                                                     Services::StoragePaths::stampedName("3D_View", "png"));
+        if (path.isEmpty()) {
+            emit statusMessageChanged("No image found on clipboard");
+            return;
+        }
+        setThreeDSlotImage(node, firstFreeThreeDSlot(layout), path);
+        return;
+    }
+    case L::ClearAll:
+        for (int i = 3; i >= 0; --i)
+            setThreeDSlotImage(node, i, {});
+        return;
+    case L::Slot0: case L::Slot1: case L::Slot2: case L::Slot3: {
+        chooseImage(control - L::Slot0);
+        return;
+    }
+    case L::SlotClear0: case L::SlotClear1: case L::SlotClear2: case L::SlotClear3:
+        setThreeDSlotImage(node, control - L::SlotClear0, {});
+        return;
+    case L::ModelPrev: case L::ModelNext: {
         const auto &list = Services::Tripo::models();
         const auto current = Services::Tripo::normalizeModel(QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel)));
-        size_t index = 0;
-        while (index < list.size() && current != QLatin1String(list[index].id)) ++index;
-        std::string nextVer = list[(index + 1) % list.size()].id;
-        node->setProperty("threed_model_version", nextVer);
-        node->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-        update();
+        int index = 0;
+        while (index < int(list.size()) && current != QLatin1String(list[size_t(index)].id)) ++index;
+        index = std::clamp(index + (control == L::ModelNext ? 1 : -1), 0, int(list.size()) - 1);
+        setModel(QString::fromLatin1(list[size_t(index)].id));
         return;
     }
-
-    // 2. Navigation Tabs (preview3d / rendered / settings)
-    float tabY = contentY + topBarH + 6.0f;
-    float tabH = 24.0f;
-    float tabW = (contentW - 8.0f) / 3.0f;
-
-    const char *tabs[3] = {"preview3d", "rendered", "settings"};
-    for (int t = 0; t < 3; ++t) {
-        QRectF tr(10 + t * (tabW + 4.0f), tabY, tabW, tabH);
-        if (tr.contains(localX, localY)) {
-            node->setProperty("threed_tab", tabs[t]);
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-            return;
+    case L::ModelName: {
+        QMenu menu(this);
+        const auto current = Services::Tripo::normalizeModel(QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel)));
+        for (const auto &option : Services::Tripo::models()) {
+            auto *action = menu.addAction(QString("%1  ·  %2   (%3)").arg(QString::fromLatin1(option.label), QString::fromLatin1(option.badge), QString::fromLatin1(option.id)));
+            action->setData(QString::fromLatin1(option.id));
+            action->setCheckable(true);
+            action->setChecked(current == QLatin1String(option.id));
         }
+        if (auto *chosen = popup(menu); chosen && m_scene.getEntity(node->getId()) == node)
+            setModel(chosen->data().toString());
+        return;
     }
-
-    // 3. Tab Body
-    std::string activeTab = node->getProperty("threed_tab", "preview3d");
-    float bodyY = tabY + tabH + 6.0f;
-    float bottomH = 76.0f;
-    bool isMulti = (node->getProperty("threed_mode", "multiview_to_3d") == "multiview_to_3d");
-
-    if (activeTab == "preview3d") {
-        float slotsH = 150.0f;
-        if (isMulti) {
-            float slotW = (contentW - 6.0f) * 0.5f;
-            float slotH = (slotsH - 6.0f) * 0.5f;
-            const char *slotKeys[4] = {"front", "left", "back", "right"};
-            int rows[4] = {0, 0, 1, 1};
-            int cols[4] = {0, 1, 0, 1};
-
-            for (int i = 0; i < 4; ++i) {
-                float sx = 10 + cols[i] * (slotW + 6.0f);
-                float sy = bodyY + rows[i] * (slotH + 6.0f);
-                QRectF sr(sx, sy, slotW, slotH);
-
-                if (sr.contains(localX, localY)) {
-                    // Check clear button [x]
-                    QRectF clrR(sx + slotW - 16.0f, sy + 3.0f, 13.0f, 13.0f);
-                    if (clrR.contains(localX, localY)) {
-                        node->setProperty(std::string("threed_") + slotKeys[i] + "_path", "");
-                        if (i == 0)
-                            node->setImagePathA("");
-                        node->markDirty();
-                        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                        update();
-                        return;
-                    }
-                    // Choose image file
-                    QString file =
-                        QFileDialog::getOpenFileName(this, QString("Select %1 View Image").arg(slotKeys[i]), Services::StoragePaths::directory(Services::StoragePaths::Category::Images), "Images (*.png *.jpg *.jpeg *.webp)");
-                    if (!file.isEmpty()) {
-                        node->setProperty(std::string("threed_") + slotKeys[i] + "_path", file.toStdString());
-                        if (i == 0)
-                            node->setImagePathA(file.toStdString());
-                        node->markDirty();
-                        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                        update();
-                    }
-                    return;
-                }
-            }
-        } else {
-            // Single slot
-            QRectF singleSlot(10, bodyY, contentW, slotsH);
-            if (singleSlot.contains(localX, localY)) {
-                QString file = QFileDialog::getOpenFileName(this, "Select Image for 3D Generation", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
-                                                            "Images (*.png *.jpg *.jpeg *.webp)");
-                if (!file.isEmpty()) {
-                    node->setProperty("threed_front_path", file.toStdString());
-                    node->setImagePathA(file.toStdString());
-                    node->markDirty();
-                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                    update();
-                }
-                return;
-            }
+    case L::FaceLimit: {
+        const auto *option = Services::Tripo::findModel(Services::Tripo::normalizeModel(QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel))));
+        const bool quad = node->getProperty("threed_quad_mesh", "false") == "true";
+        const int max = option ? (quad && option->maxQuadFaces ? option->maxQuadFaces : option->maxFaces) : 500000;
+        const int current = std::atoi(node->getProperty("threed_face_limit", "0").c_str());
+        QMenu menu(this);
+        for (const int faces : {0, 10000, 20000, 25000, 50000, 100000, 150000, 500000, 1000000, 1500000, 2000000}) {
+            if (faces > max) continue;
+            const QString text = faces == 0 ? L::text("Auto (Tripo decides)", "Авто (решает Tripo)")
+                                 : faces >= 1000000 ? QString::number(faces / 1000000.0, 'g', 2) + "M"
+                                                    : QString::number(faces / 1000) + "K";
+            auto *action = menu.addAction(text);
+            action->setData(faces);
+            action->setCheckable(true);
+            action->setChecked(faces == current);
         }
-
-        // Prompt box
-        float promptY = bodyY + slotsH + 6.0f;
-        float promptH = 44.0f;
-        QRectF promptBox(10, promptY, contentW, promptH);
-        if (promptBox.contains(localX, localY)) {
-            startInNodeTextEdit(node, "threed_prompt", QPointF(localX, localY));
-            return;
-        }
-    } else if (activeTab == "settings") {
-        float rowY = bodyY + 8.0f;
-        float rowH = 22.0f;
-        float marginX = 18.0f;
-
-        // Texture toggle
-        QRectF texPill(marginX, rowY, 110, rowH);
-        if (texPill.contains(localX, localY)) {
-            bool cur = (node->getProperty("threed_texture", "true") == "true");
-            node->setProperty("threed_texture", cur ? "false" : "true");
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-            return;
-        }
-
-        // PBR toggle
-        QRectF pbrPill(texPill.right() + 8.0f, rowY, 110, rowH);
-        if (pbrPill.contains(localX, localY)) {
-            bool cur = (node->getProperty("threed_pbr", "true") == "true");
-            node->setProperty("threed_pbr", cur ? "false" : "true");
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-            return;
-        }
-
-        // Quality
-        rowY += rowH + 8.0f;
-        float qx = marginX + 85.0f;
-        for (const auto &q : {std::string("standard"), std::string("detailed")}) {
-            QRectF qr(qx, rowY, 70, rowH);
-            if (qr.contains(localX, localY)) {
-                node->setProperty("threed_texture_quality", q);
-                node->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                update();
-                return;
-            }
-            qx += 74.0f;
-        }
-
-        // Quad Mesh
-        rowY += rowH + 8.0f;
-        QRectF quadPill(marginX, rowY, 110, rowH);
-        if (quadPill.contains(localX, localY)) {
-            bool cur = (node->getProperty("threed_quad_mesh", "false") == "true");
-            node->setProperty("threed_quad_mesh", cur ? "false" : "true");
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-            return;
-        }
+        if (auto *chosen = popup(menu); chosen && m_scene.getEntity(node->getId()) == node)
+            set("threed_face_limit", std::to_string(chosen->data().toInt()));
+        return;
     }
-
-    // 4. Bottom Controls: Generate / Cancel / 3D Inspector
-    float btmY = nh - bottomH - 8.0f;
-    float progH = 18.0f;
-    float btnY = btmY + progH + 6.0f;
-    float btnH = 28.0f;
-
-    std::string modelUrl = node->getProperty("threed_model_url", "");
-    float genW = modelUrl.empty() ? contentW : (contentW - 8.0f) * 0.5f;
-    QRectF genBtn(10, btnY, genW, btnH);
-
-    if (genBtn.contains(localX, localY)) {
-        std::string status = node->getProperty("threed_status", "idle");
-        if (status == "uploading" || status == "queued" || status == "running") {
-            std::string taskId = node->getProperty("threed_task_id", "");
-            if (!taskId.empty()) {
-                Services::TripoClient::instance().cancelTask(QString::fromStdString(taskId));
-            }
+    case L::Quality0: case L::Quality1: case L::Quality2: {
+        if (node->getProperty("threed_texture", "true") != "true") return;
+        static const char *values[] = {"standard", "detailed", "extreme"};
+        set("threed_texture_quality", values[control - L::Quality0]);
+        return;
+    }
+    case L::OptTexture: set("threed_texture", toggle("threed_texture", "true")); return;
+    case L::OptPbr:
+        if (node->getProperty("threed_texture", "true") == "true") set("threed_pbr", toggle("threed_pbr", "true"));
+        return;
+    case L::OptQuad: {
+        const auto *option = Services::Tripo::findModel(Services::Tripo::normalizeModel(QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel))));
+        if (!option || option->maxQuadFaces == 0) return;
+        node->setProperty("threed_face_limit", "0");
+        set("threed_quad_mesh", toggle("threed_quad_mesh", "false"));
+        return;
+    }
+    case L::OptAutoSave: set("threed_auto_save", toggle("threed_auto_save", "true")); return;
+    case L::Balance:
+        Services::TripoClient::instance().fetchBalance([this, weak = std::weak_ptr<Canvas::NodeEntity>(node)](bool ok, double balance, const QString &error) {
+            const auto n = weak.lock();
+            if (!n || m_scene.getEntity(n->getId()) != n) return;
+            if (ok) n->setProperty("threed_balance", QString::number(balance, 'f', 0).toStdString());
+            emit statusMessageChanged(ok ? QString("Tripo balance: %1 credits").arg(balance, 0, 'f', 0) : error);
+            refreshThreeDNode(n);
+        });
+        return;
+    case L::DismissError: set("threed_error", ""); return;
+    case L::CopyTask:
+        QGuiApplication::clipboard()->setText(QString::fromStdString(node->getProperty("threed_task_id", "")));
+        emit statusMessageChanged("Tripo task ID copied");
+        return;
+    case L::LoadTask: {
+        bool ok = false;
+        const QString id = QInputDialog::getText(this, L::text("Load Tripo task", "Загрузить задачу Tripo"),
+                                                 L::text("Task ID (reads the task status; does not spend credits):",
+                                                         "ID задачи (читает статус задачи, кредиты не тратит):"),
+                                                 QLineEdit::Normal, QString::fromStdString(node->getProperty("threed_task_id", "")), &ok).trimmed();
+        if (ok && !id.isEmpty() && m_scene.getEntity(node->getId()) == node)
+            startThreeDMonitoring(node, id);
+        return;
+    }
+    case L::Generate:
+        if (layout.busy) {
+            const std::string taskId = node->getProperty("threed_local_job", node->getProperty("threed_task_id", ""));
+            if (!taskId.empty()) Services::TripoClient::instance().cancelTask(QString::fromStdString(taskId));
             node->setProperty("threed_status", "cancelled");
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-            emit statusMessageChanged("3D generation cancelled");
+            refreshThreeDNode(node);
+            emit statusMessageChanged("Stopped watching the Tripo task; it may still finish on Tripo.");
         } else {
             triggerThreeDGenerate(node);
         }
         return;
-    }
-
-    if (!modelUrl.empty()) {
-        float inspectW = contentW - genW - 8.0f;
-        QRectF inspectBtn(genBtn.right() + 8.0f, btnY, inspectW, btnH);
-        if (inspectBtn.contains(localX, localY)) {
-            auto *modal = new UI::ThreeDViewerModal(QString::fromStdString(modelUrl),
-                                                    QString::fromStdString(node->getOutputImagePath()), this);
-            modal->show();
+    case L::SaveGlb: {
+        const auto source = QString::fromStdString(node->getProperty("threed_model_path", ""));
+        const auto url = QString::fromStdString(node->getProperty("threed_model_url", ""));
+        if (source.isEmpty() && url.isEmpty()) return;
+        const auto suggested = Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Models,
+                                                                  Services::StoragePaths::stampedName(assetPrefix(*node), "glb"));
+        const auto target = QFileDialog::getSaveFileName(this, L::text("Save 3D model", "Сохранить 3D-модель"), suggested, "GLB model (*.glb)");
+        if (target.isEmpty()) return;
+        if (!source.isEmpty() && QFile::exists(source)) {
+            QFile::remove(target);
+            emit statusMessageChanged(QFile::copy(source, target) ? "3D model saved: " + target : "Cannot save the 3D model to " + target);
             return;
         }
+        Services::TripoClient::instance().downloadFile(url, target, [this](bool ok, const QString &path, const QString &error) {
+            emit statusMessageChanged(ok ? "3D model saved: " + path : "Download failed: " + error);
+        });
+        return;
     }
+    case L::OpenViewer:
+        if (layout.hasModel) openThreeDViewerForNode(node);
+        return;
+    default: return;
+    }
+}
+
+void CanvasWidget::applyThreeDResult(Canvas::EntityId nodeId, bool success, const QString &status, const QString &taskId,
+                                     const QString &modelUrl, const QString &renderUrl, const QString &error) {
+    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
+    if (!n) return;
+    n->setProperty("threed_local_job", "");
+    if (!taskId.isEmpty()) n->setProperty("threed_task_id", taskId.toStdString());
+    if (!success) {
+        n->setProperty("threed_status", status.isEmpty() ? "failed" : status.toStdString());
+        n->setProperty("threed_error", error.toStdString());
+        refreshThreeDNode(n);
+        emit statusMessageChanged("3D generation failed: " + error);
+        return;
+    }
+    n->setProperty("threed_status", "success");
+    n->setProperty("threed_progress", "100");
+    n->setProperty("threed_error", "");
+    n->setProperty("threed_model_url", modelUrl.toStdString());
+    n->setProperty("threed_model_path", "");
+    refreshThreeDNode(n);
+    emit statusMessageChanged("3D generation completed");
+
+    // Tripo deletes outputs after 7 days, so keep local copies: the render always, the GLB when auto-save is on.
+    const auto prefix = assetPrefix(*n);
+    const auto weak = std::weak_ptr<Canvas::NodeEntity>(n);
+    if (!renderUrl.isEmpty()) {
+        const auto path = Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Images,
+                                                             Services::StoragePaths::stampedName(prefix + "_render", QFileInfo(QUrl(renderUrl).path()).suffix().isEmpty() ? QString("png") : QFileInfo(QUrl(renderUrl).path()).suffix()));
+        Services::TripoClient::instance().downloadFile(renderUrl, path, [this, weak](bool ok, const QString &file, const QString &) {
+            const auto node = weak.lock();
+            if (!ok || !node || m_scene.getEntity(node->getId()) != node) return;
+            node->setOutputImagePath(file.toStdString());
+            refreshThreeDNode(node);
+        });
+    }
+    if (n->getProperty("threed_auto_save", "true") == "true") {
+        const auto path = Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Models,
+                                                             Services::StoragePaths::stampedName(prefix, "glb"));
+        Services::TripoClient::instance().downloadFile(modelUrl, path, [this, weak, modelUrl](bool ok, const QString &file, const QString &error) {
+            const auto node = weak.lock();
+            if (!node || m_scene.getEntity(node->getId()) != node) return;
+            if (!ok) {
+                emit statusMessageChanged("Cannot save the GLB: " + error);
+                return;
+            }
+            node->setProperty("threed_model_path", file.toStdString());
+            // Connected 3D viewers show the local copy, which outlives the Tripo link.
+            for (const auto &connection : m_scene.getConnectionsForNode(node->getId())) {
+                if (connection->getFromNodeId() != node->getId() || connection->getFromPortId() != "out_mesh") continue;
+                auto viewer = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(connection->getToNodeId()));
+                if (viewer && viewer->getKind() == Canvas::NodeKind::ThreeDViewer &&
+                    QString::fromStdString(viewer->getProperty("threed_model_url", "")) == modelUrl) {
+                    viewer->setProperty("threed_model_url", file.toStdString());
+                    viewer->setProperty("threed_file_name", QFileInfo(file).fileName().toStdString());
+                    refreshThreeDNode(viewer);
+                }
+            }
+            emit statusMessageChanged("3D model saved: " + file);
+        });
+    }
+    // Hand the model to connected 3D viewers right away.
+    for (const auto &connection : m_scene.getConnectionsForNode(nodeId)) {
+        if (connection->getFromNodeId() != nodeId || connection->getFromPortId() != "out_mesh") continue;
+        auto viewer = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(connection->getToNodeId()));
+        if (!viewer || viewer->getKind() != Canvas::NodeKind::ThreeDViewer) continue;
+        viewer->setProperty("threed_model_url", modelUrl.toStdString());
+        refreshThreeDNode(viewer);
+    }
+}
+
+void CanvasWidget::startThreeDMonitoring(const std::shared_ptr<Canvas::NodeEntity> &node, const QString &remoteTaskId) {
+    const Canvas::EntityId nodeId = node->getId();
+    node->setProperty("threed_status", "queued");
+    node->setProperty("threed_progress", "0");
+    node->setProperty("threed_error", "");
+    node->setProperty("threed_task_id", remoteTaskId.toStdString());
+    const auto job = Services::TripoClient::instance().resumeGeneration(
+        remoteTaskId,
+        [this, nodeId](int progress, const QString &status) {
+            auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
+            if (!n) return;
+            n->setProperty("threed_status", status.toLower().toStdString());
+            n->setProperty("threed_progress", std::to_string(progress));
+            refreshThreeDNode(n);
+        },
+        [this, nodeId](bool success, const Services::TripoTaskResult &result) {
+            applyThreeDResult(nodeId, success, result.status, result.taskId, result.output.modelUrl, result.output.renderedImageUrl, result.errorMessage);
+        });
+    node->setProperty("threed_local_job", job.toStdString());
+    refreshThreeDNode(node);
 }
 
 void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntity> &node) {
     if (!node)
         return;
+    if (tripoKeyMissing()) {
+        node->setProperty("threed_error", Services::TripoClient::instance().isEnabled()
+                                              ? "Tripo API key is missing. Add it in Settings > API keys."
+                                              : "Tripo is turned off in Settings.");
+        refreshThreeDNode(node);
+        return;
+    }
 
     Services::TripoGenerateRequest req;
     req.mode = QString::fromStdString(node->getProperty("threed_mode", "multiview_to_3d"));
-    req.frontImagePath =
-        QString::fromStdString(node->getProperty("threed_front_path", node->getImagePathA()));
-    req.leftImagePath = QString::fromStdString(node->getProperty("threed_left_path", ""));
-    req.backImagePath = QString::fromStdString(node->getProperty("threed_back_path", ""));
-    req.rightImagePath = QString::fromStdString(node->getProperty("threed_right_path", ""));
+    req.frontImagePath = QString::fromStdString(ThreeDLayout::slotPath(*node, 0));
+    if (req.mode == "multiview_to_3d") {
+        req.leftImagePath = QString::fromStdString(node->getProperty("threed_left_path", ""));
+        req.backImagePath = QString::fromStdString(node->getProperty("threed_back_path", ""));
+        req.rightImagePath = QString::fromStdString(node->getProperty("threed_right_path", ""));
+    }
     req.modelVersion = QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel));
     req.texture = (node->getProperty("threed_texture", "true") == "true");
     req.pbr = (node->getProperty("threed_pbr", "true") == "true");
@@ -268,66 +383,49 @@ void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntit
     req.textureAlignment =
         QString::fromStdString(node->getProperty("threed_texture_alignment", "original_image"));
     req.quadMesh = (node->getProperty("threed_quad_mesh", "false") == "true");
+    req.faceLimit = std::atoi(node->getProperty("threed_face_limit", "0").c_str());
+    req.prompt = QString::fromStdString(node->getProperty("threed_prompt", ""));
 
-    std::string prompt = node->getProperty("threed_prompt", "");
-    if (prompt.empty())
-        prompt = node->getContentText();
-    req.prompt = QString::fromStdString(prompt);
-
-    if (req.mode == "multiview_to_3d" && req.frontImagePath.isEmpty()) {
-        emit statusMessageChanged("Error: Front view image is required for Multiview 3D generation");
-        return;
-    }
-    if (req.mode == "image_to_3d" && req.frontImagePath.isEmpty()) {
-        emit statusMessageChanged("Error: Input image is required for Image to 3D generation");
+    if (req.frontImagePath.isEmpty()) {
+        node->setProperty("threed_error", req.mode == "multiview_to_3d" ? "The front view is required." : "Add a source image first.");
+        refreshThreeDNode(node);
         return;
     }
 
     node->setProperty("threed_status", "uploading");
     node->setProperty("threed_progress", "5");
-    node->markDirty();
-    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-    update();
+    node->setProperty("threed_error", "");
+    node->setProperty("threed_task_id", "");
+    refreshThreeDNode(node);
     emit statusMessageChanged("Uploading images to Tripo AI for 3D generation...");
 
-    Canvas::EntityId nodeId = node->getId();
-    Services::TripoClient::instance().startGeneration(
+    const Canvas::EntityId nodeId = node->getId();
+    // Shows the Tripo task id as soon as the task is accepted, before the first status poll.
+    auto submitted = std::make_shared<QMetaObject::Connection>();
+    auto job = std::make_shared<QString>();
+    *submitted = connect(&Services::TripoClient::instance(), &Services::TripoClient::taskSubmitted, this,
+                         [this, nodeId, job](const QString &local, const QString &remote) {
+                             if (local != *job) return;
+                             if (auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId))) {
+                                 n->setProperty("threed_task_id", remote.toStdString());
+                                 refreshThreeDNode(n);
+                             }
+                         });
+    *job = Services::TripoClient::instance().startGeneration(
         req,
         [this, nodeId](int progress, const QString &statusMsg) {
             auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
             if (!n)
                 return;
-            n->setProperty("threed_status", statusMsg.toLower().toStdString());
+            n->setProperty("threed_status", statusMsg.startsWith("Uploading") ? "uploading" : statusMsg.toLower().toStdString());
             n->setProperty("threed_progress", std::to_string(progress));
-            n->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
-            update();
-            emit statusMessageChanged(QString("3D Generation: %1 (%2%)").arg(statusMsg).arg(progress));
+            refreshThreeDNode(n);
         },
-        [this, nodeId](bool success, const Services::TripoTaskResult &result) {
-            auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
-            if (!n)
-                return;
-            if (success && !result.output.modelUrl.isEmpty()) {
-                n->setProperty("threed_status", "success");
-                n->setProperty("threed_progress", "100");
-                n->setProperty("threed_model_url", result.output.modelUrl.toStdString());
-                n->setProperty("threed_task_id", result.taskId.toStdString());
-                if (!result.output.renderedImageUrl.isEmpty()) {
-                    n->setOutputImagePath(result.output.renderedImageUrl.toStdString());
-                }
-                n->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
-                update();
-                emit statusMessageChanged("3D Generation completed successfully!");
-            } else {
-                n->setProperty("threed_status", "failed");
-                n->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
-                update();
-                emit statusMessageChanged(QString("3D Generation failed: %1").arg(result.errorMessage));
-            }
+        [this, nodeId, submitted](bool success, const Services::TripoTaskResult &result) {
+            QObject::disconnect(*submitted);
+            applyThreeDResult(nodeId, success, result.status, result.taskId, result.output.modelUrl, result.output.renderedImageUrl, result.errorMessage);
         });
+    node->setProperty("threed_local_job", job->toStdString());
 }
 
 void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,

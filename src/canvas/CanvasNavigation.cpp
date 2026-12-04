@@ -76,7 +76,7 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     const auto inputWorld = m_camera.screenToWorld(screenX, screenY, w, h);
     const auto inputNode =
         std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(inputWorld.x, inputWorld.y));
-    if(inputNode&&!inputNode->isCollapsed()&&(inputNode->getKind()==Canvas::NodeKind::TextInput||inputNode->getKind()==Canvas::NodeKind::PromptProcessor||inputNode->getKind()==Canvas::NodeKind::ImageEditor||inputNode->getKind()==Canvas::NodeKind::ImageViewer)) {
+    if(inputNode&&!inputNode->isCollapsed()&&(inputNode->getKind()==Canvas::NodeKind::TextInput||inputNode->getKind()==Canvas::NodeKind::PromptProcessor||inputNode->getKind()==Canvas::NodeKind::ThreeDGenerator||inputNode->getKind()==Canvas::NodeKind::ImageEditor||inputNode->getKind()==Canvas::NodeKind::ImageViewer)) {
         const QPointF local(inputWorld.x-inputNode->getBounds().x,inputWorld.y-inputNode->getBounds().y);
         if(const auto field=Canvas::NodeLayout::hitTestTextField(*inputNode,local)) {
             QPointF movement=event->pixelDelta().isNull()?QPointF(event->angleDelta())*.5:QPointF(event->pixelDelta());
@@ -218,8 +218,7 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     }
 
     if (hitNode &&
-        (hitNode->getKind() == Canvas::NodeKind::ThreeDViewer ||
-         hitNode->getKind() == Canvas::NodeKind::ThreeDGenerator) &&
+        hitNode->getKind() == Canvas::NodeKind::ThreeDViewer &&
         !hitNode->isCollapsed()) {
         float localX = hoverWorldPos.x - hitNode->getBounds().x;
         float localY = hoverWorldPos.y - hitNode->getBounds().y;

@@ -1,4 +1,5 @@
-﻿#include "CanvasWidgetSupport.h"
+﻿#include "ThreeDGeneratorLayout.h"
+#include "CanvasWidgetSupport.h"
 #include "services/ImageDrop.h"
 #include "services/MediaFiles.h"
 #include "NoteLayout.h"
@@ -357,9 +358,22 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
                 update();
                 acceptImageDrop(event);
                 return;
+            } else if (hitNode->getKind() == Canvas::NodeKind::ThreeDGenerator) {
+                // Dropped on a view: that view; elsewhere: the first empty view of the mode.
+                const Canvas::ThreeDGeneratorLayout layout(*hitNode, false);
+                const QPointF local(dropWorld.x - hitNode->getBounds().x, dropWorld.y - hitNode->getBounds().y);
+                int slot = -1;
+                for (int i = 0; i < layout.slotCount() && slot < 0; ++i)
+                    if (layout.slot(i).contains(local)) slot = i;
+                for (int i = 0; i < layout.slotCount() && slot < 0; ++i)
+                    if (layout.images[size_t(i)].empty()) slot = i;
+                hitNode->setProperty("threed_tab", "preview3d");
+                setThreeDSlotImage(hitNode, std::max(slot, 0), QString::fromStdString(pathStd));
+                emit statusMessageChanged("Assigned image to 3D Generation");
+                acceptImageDrop(event);
+                return;
             } else if (hitNode->getKind() == Canvas::NodeKind::CharacterCard ||
-                       hitNode->getKind() == Canvas::NodeKind::CharacterAnalyzer ||
-                       hitNode->getKind() == Canvas::NodeKind::ThreeDGenerator) {
+                       hitNode->getKind() == Canvas::NodeKind::CharacterAnalyzer) {
                 hitNode->setImagePathA(pathStd);
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());

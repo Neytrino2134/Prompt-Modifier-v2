@@ -437,6 +437,11 @@ class CanvasWidget : public QWidget {
     void handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
                                          float localY, QMouseEvent *event);
     void triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void refreshThreeDNode(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void setThreeDSlotImage(const std::shared_ptr<Canvas::NodeEntity> &node, int slot, const QString &path);
+    void startThreeDMonitoring(const std::shared_ptr<Canvas::NodeEntity> &node, const QString &remoteTaskId);
+    void applyThreeDResult(Canvas::EntityId nodeId, bool success, const QString &status, const QString &taskId,
+                           const QString &modelUrl, const QString &renderUrl, const QString &error);
     void handleThreeDViewerMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
                                       float localY, QMouseEvent *event);
     void triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::NodeEntity> &node);
