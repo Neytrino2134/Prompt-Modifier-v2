@@ -276,8 +276,8 @@ mesh's `outcome` (repaired / reverted / clean / failed) with before and after sc
 running, and do not touch the scene meanwhile. Options: `objects`, `angle` (30), `target` (0 = keep face count),
 `min_score` (5), `force`, `rebake`, `rerender`, `cleanup`, `smooth`, `uv_attempts` (3), `uv_fix_only`, `reexport_only`. The same flow is Phase 3 in Blender (Batch Import); its operators sit in Mesh Finalization > Mesh Check. The worker needs the add-on's `scripts/agent/scripts/manifest.json` (the default).
 Details: AI Retopo Toolkit `docs/MESH_CHECK_PLAN.md`. Unreal import should wait for a finished repair.
-Since add-on 0.4.35.110 a repair keeps the other assets in the pack MeshInfo; a MeshInfo damaged by an older run stays
-damaged until a Reexport (below) rewrites it.
+Since add-on 0.4.35.113 a repair or a partial Reexport keeps every other asset in the pack MeshInfo and in
+MeshInfo_FBX/GLB/GLTF.json (missing files are taken from the per-format reports when they are still on disk).
 
 ## Reexport (Blender Phase 4)
 
