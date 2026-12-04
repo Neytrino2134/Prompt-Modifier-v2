@@ -4,6 +4,7 @@
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
 #include "services/GlbModelLoader.h"
+#include "services/TripoModels.h"
 #include <QPainterPath>
 #include <QFile>
 #include <QFileInfo>
@@ -19,7 +20,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
     const float contentW = context.contentWidth;
 
     std::string mode = node.getProperty("threed_mode", "multiview_to_3d");
-    std::string version = node.getProperty("threed_model_version", "v2.5-20250123");
+    const QString version = Services::Tripo::normalizeModel(QString::fromStdString(node.getProperty("threed_model_version", Services::Tripo::kDefaultModel)));
     std::string activeTab = node.getProperty("threed_tab", "preview3d");
     std::string status = node.getProperty("threed_status", "idle");
     int progress = std::atoi(node.getProperty("threed_progress", "0").c_str());
@@ -57,7 +58,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
     p.drawRoundedRect(verRect, 4.0, 4.0);
     p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
     p.setPen(UI::Theme::color(56, 189, 248));
-    p.drawText(verRect, Qt::AlignCenter, UI::I18n::text(version.find("2.5") != std::string::npos ? "v2.5" : "v2.0"));
+    p.drawText(verRect, Qt::AlignCenter, Services::Tripo::modelLabel(version));
 
     // 2. Navigation Tabs (3D Preview / Rendered / Settings)
     float tabY = contentY + topBarH + 6.0f;

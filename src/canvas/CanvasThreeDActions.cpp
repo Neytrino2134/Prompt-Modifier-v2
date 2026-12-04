@@ -1,5 +1,6 @@
 #include "modelviewer/GlbPreviewSession.h"
 #include "CanvasWidgetSupport.h"
+#include "services/TripoModels.h"
 
 namespace UI {
 
@@ -54,8 +55,11 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
         return;
     }
     if (verRect.contains(localX, localY)) {
-        std::string curVer = node->getProperty("threed_model_version", "v2.5-20250123");
-        std::string nextVer = (curVer.find("2.5") != std::string::npos) ? "v2.0-20240919" : "v2.5-20250123";
+        const auto &list = Services::Tripo::models();
+        const auto current = Services::Tripo::normalizeModel(QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel)));
+        size_t index = 0;
+        while (index < list.size() && current != QLatin1String(list[index].id)) ++index;
+        std::string nextVer = list[(index + 1) % list.size()].id;
         node->setProperty("threed_model_version", nextVer);
         node->markDirty();
         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
@@ -257,7 +261,7 @@ void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntit
     req.leftImagePath = QString::fromStdString(node->getProperty("threed_left_path", ""));
     req.backImagePath = QString::fromStdString(node->getProperty("threed_back_path", ""));
     req.rightImagePath = QString::fromStdString(node->getProperty("threed_right_path", ""));
-    req.modelVersion = QString::fromStdString(node->getProperty("threed_model_version", "v2.5-20250123"));
+    req.modelVersion = QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel));
     req.texture = (node->getProperty("threed_texture", "true") == "true");
     req.pbr = (node->getProperty("threed_pbr", "true") == "true");
     req.textureQuality = QString::fromStdString(node->getProperty("threed_texture_quality", "standard"));

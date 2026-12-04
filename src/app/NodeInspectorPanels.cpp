@@ -387,7 +387,7 @@ void NodeInspectorDialog::setupGenericUi(QVBoxLayout *layout) {
             textProperty("Left", "threed_left_path", "", true);
             textProperty("Back", "threed_back_path", "", true);
             textProperty("Right", "threed_right_path", "", true);
-            textProperty("Model version", "threed_model_version", "v2.5-20250123", false);
+            textProperty("Model version", "threed_model_version", "v3.1-20260211", false);
             choiceProperty("Texture quality", "threed_texture_quality", {"standard", "detailed", "extreme"},
                            "standard");
             choiceProperty("Texture alignment", "threed_texture_alignment", {"original_image", "geometry"},

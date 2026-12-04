@@ -55,7 +55,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, 
                                              NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDGenerator));
     node->setContentText("Generate 3D Meshes (.glb) from multiview or image");
     node->setProperty("threed_mode", "multiview_to_3d");
-    node->setProperty("threed_model_version", "v2.5-20250123");
+    node->setProperty("threed_model_version", "v3.1-20260211");
     node->setProperty("threed_texture", "true");
     node->setProperty("threed_texture_quality", "standard");
     node->setProperty("threed_texture_alignment", "original_image");

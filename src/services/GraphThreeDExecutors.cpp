@@ -131,7 +131,7 @@ void GraphExecutionEngine::executeThreeDGenerator(NodeExecutionContext &context)
     request.backImagePath = property("threed_back_path");
     request.rightImagePath = property("threed_right_path");
     request.prompt = incomingText;
-    request.modelVersion = property("threed_model_version", "v2.5-20250123");
+    request.modelVersion = property("threed_model_version", "v3.1-20260211");
     request.texture = property("threed_texture", "true") == "true";
     request.pbr = property("threed_pbr", "true") == "true";
     request.textureQuality = property("threed_texture_quality", "standard");

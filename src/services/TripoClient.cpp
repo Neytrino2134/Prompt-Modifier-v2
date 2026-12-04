@@ -1,4 +1,5 @@
 #include "TripoClient.h"
+#include "TripoModels.h"
 #include <QSettings>
 #include <QFile>
 #include <QFileInfo>
@@ -28,7 +29,7 @@ TripoClient::TripoClient(QObject* parent)
         m_apiKey = qEnvironmentVariable("TRIPO_API_KEY").trimmed();
     }
     m_enabled = s.value(KEY_TRIPO_ENABLED, true).toBool();
-    m_modelVersion = s.value(KEY_TRIPO_MODEL_VERSION, "v2.5-20250123").toString().trimmed();
+    m_modelVersion = Tripo::normalizeModel(s.value(KEY_TRIPO_MODEL_VERSION, Tripo::kDefaultModel).toString());
 }
 
 void TripoClient::setApiKey(const QString& apiKey) {
@@ -56,7 +57,7 @@ QString TripoClient::getApiBase() const {
 }
 
 void TripoClient::setModelVersion(const QString& version) {
-    m_modelVersion = version.trimmed();
+    m_modelVersion = Tripo::normalizeModel(version);
     QSettings s("PromptModifier2","PromptModifierApp");
     if(m_persistSettings)s.setValue(KEY_TRIPO_MODEL_VERSION, m_modelVersion);
     emit configChanged();
@@ -77,58 +78,62 @@ void TripoClient::setEnabled(bool enabled) {
     emit configChanged();
 }
 
+namespace {
+// Fields shared by image-to-model and multiview-to-model (API v3).
+void addGenerationOptions(QJsonObject& root, const TripoGenerateRequest& req) {
+    const QString model = Tripo::normalizeModel(req.modelVersion);
+    root["model"] = model;
+    root["texture"] = req.texture;
+    root["pbr"] = req.texture && req.pbr;
+    if (req.texture) {
+        root["texture_quality"] = req.textureQuality.isEmpty() ? "standard" : req.textureQuality;
+        root["texture_alignment"] = req.textureAlignment.isEmpty() ? "original_image" : req.textureAlignment;
+        if (req.textureSeed >= 0) root["texture_seed"] = req.textureSeed;
+    }
+    const auto* option = Tripo::findModel(model);
+    const bool quad = req.quadMesh && option && option->maxQuadFaces > 0;
+    if (quad) root["quad"] = true;
+    if (req.faceLimit > 0 && option)
+        root["face_limit"] = std::min(req.faceLimit, quad ? option->maxQuadFaces : option->maxFaces);
+    if (req.modelSeed >= 0) root["model_seed"] = req.modelSeed;
+}
+
+// Readable text for a failed request: the HTTP status, then Tripo's own message and hint.
+QString describeFailure(QNetworkReply* reply, const QByteArray& body) {
+    const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const QJsonObject root = QJsonDocument::fromJson(body).object();
+    const int code = root.value("code").toInt(-1);
+    QString message = root.value("message").toString();
+    const QString suggestion = root.value("suggestion").toString();
+    if (http == 401 || code == 2 || code == 1002)
+        return "Tripo rejected the API key (HTTP 401). Check the Tripo key in Settings > API keys.";
+    if (code == 2010)
+        return "Not enough Tripo credits (HTTP 403). Top up the Tripo balance and try again.";
+    if (code == 2015)
+        return "This Tripo model version has been retired. Pick another model in the node.";
+    if (message.isEmpty()) message = reply->errorString();
+    if (!suggestion.isEmpty()) message += " " + suggestion;
+    return http > 0 ? QString("Tripo error (HTTP %1): %2").arg(http).arg(message) : message;
+}
+} // namespace
+
 QJsonObject TripoClient::buildImageToModelPayload(const QString& fileToken, const TripoGenerateRequest& req) {
     QJsonObject root;
-    root["type"] = "image_to_model";
-
-    QJsonObject fileObj;
-    fileObj["type"] = "image";
-    fileObj["file_token"] = fileToken;
-    root["file"] = fileObj;
-
-    root["texture"] = req.texture;
-    root["texture_quality"] = req.textureQuality.isEmpty() ? "standard" : req.textureQuality;
-    root["texture_alignment"] = req.textureAlignment.isEmpty() ? "original_image" : req.textureAlignment;
-    root["pbr"] = req.pbr;
-    root["model_version"] = req.modelVersion.isEmpty() ? "v2.5-20250123" : req.modelVersion;
-
-    if (req.quadMesh) root["quad"] = true;
-    if (req.faceLimit > 0) root["face_limit"] = req.faceLimit;
-    if (req.modelSeed >= 0) root["model_seed"] = req.modelSeed;
-    if (req.textureSeed >= 0) root["texture_seed"] = req.textureSeed;
-    if (!req.prompt.trimmed().isEmpty()) root["prompt"] = req.prompt.trimmed();
-
+    root["type"] = "image_to_model"; // picks the endpoint; not sent
+    root["input"] = fileToken;
+    addGenerationOptions(root, req);
     return root;
 }
 
 QJsonObject TripoClient::buildMultiviewPayload(const QStringList& fileTokens, const TripoGenerateRequest& req) {
+    static const char* views[] = {"front", "left", "back", "right"};
     QJsonObject root;
     root["type"] = "multiview_to_model";
-
-    QJsonArray filesArray;
-    for (const QString& token : fileTokens) {
-        QJsonObject fileObj;
-        fileObj["type"] = "image";
-        if (!token.isEmpty()) {
-            fileObj["file_token"] = token;
-        }
-        filesArray.append(fileObj);
-    }
-    while(filesArray.size()>1 && filesArray.last().toObject()["file_token"].toString().isEmpty())filesArray.removeLast();
-    root["files"] = filesArray;
-
-    root["texture"] = req.texture;
-    root["texture_quality"] = req.textureQuality.isEmpty() ? "standard" : req.textureQuality;
-    root["texture_alignment"] = req.textureAlignment.isEmpty() ? "original_image" : req.textureAlignment;
-    root["pbr"] = req.pbr;
-    root["model_version"] = req.modelVersion.isEmpty() ? "v2.5-20250123" : req.modelVersion;
-
-    if (req.quadMesh) root["quad"] = true;
-    if (req.faceLimit > 0) root["face_limit"] = req.faceLimit;
-    if (req.modelSeed >= 0) root["model_seed"] = req.modelSeed;
-    if (req.textureSeed >= 0) root["texture_seed"] = req.textureSeed;
-    if (!req.prompt.trimmed().isEmpty()) root["prompt"] = req.prompt.trimmed();
-
+    QJsonArray inputs;
+    for (int i = 0; i < fileTokens.size() && i < 4; ++i)
+        if (!fileTokens[i].isEmpty()) inputs.append(QJsonObject{{views[i], fileTokens[i]}});
+    root["inputs"] = inputs;
+    addGenerationOptions(root, req);
     return root;
 }
 
@@ -152,12 +157,19 @@ TripoTaskResult TripoClient::parseTaskResponse(const QJsonObject& json, QString*
 
     QJsonObject outputObj = data.value("output").toObject();
     if (outputObj.isEmpty()) outputObj = data.value("result").toObject();
+    const auto first = [&](std::initializer_list<const char*> keys) {
+        for (const char* key : keys)
+            if (const auto value = outputObj.value(key).toString(); !value.isEmpty()) return value;
+        return QString();
+    };
+    res.output.modelUrl = first({"model_url", "pbr_model", "model"});
+    res.output.baseModelUrl = first({"base_model_url", "base_model"});
+    res.output.renderedImageUrl = first({"rendered_image_url", "rendered_image"});
+    res.output.thumbnailUrl = first({"thumbnail_url", "thumbnail"});
+    if (data.value("files_expired").toBool())
+        res.errorMessage = "Tripo has deleted the files of this task (outputs are kept for 7 days).";
 
-    res.output.modelUrl = outputObj.value("model").toString();
-    res.output.baseModelUrl = outputObj.value("base_model").toString();
-    res.output.renderedImageUrl = outputObj.value("rendered_image").toString();
-    res.output.thumbnailUrl = outputObj.value("thumbnail").toString();
-
+    res.errorMessage = data.value("error_message").toString(res.errorMessage);
     if (data.contains("error")) {
         const QJsonValue errVal = data.value("error");
         if (errVal.isObject()) {
@@ -195,7 +207,7 @@ QNetworkReply* TripoClient::uploadImage(
     imagePart.setBodyDevice(file);
     multiPart->append(imagePart);
 
-    QNetworkRequest request(QUrl(m_apiBase + "/upload"));
+    QNetworkRequest request(QUrl(m_apiBase + "/files"));
     request.setRawHeader("Authorization", ("Bearer " + m_apiKey).toUtf8());
 
     request.setTransferTimeout(m_timeoutMs);
@@ -204,12 +216,12 @@ QNetworkReply* TripoClient::uploadImage(
 
     connect(reply, &QNetworkReply::finished, this, [reply, callback]() {
         reply->deleteLater();
+        const QByteArray responseData = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
-            if (callback) callback(false, "", reply->errorString());
+            if (callback) callback(false, "", describeFailure(reply, responseData));
             return;
         }
 
-        const QByteArray responseData = reply->readAll();
         QJsonParseError parseErr;
         const QJsonDocument doc = QJsonDocument::fromJson(responseData, &parseErr);
         if (parseErr.error != QJsonParseError::NoError || !doc.isObject()) {
@@ -220,13 +232,13 @@ QNetworkReply* TripoClient::uploadImage(
         const QJsonObject root = doc.object();
         const int code = root.value("code").toInt(-1);
         if (code != 0) {
-            if (callback) callback(false, "", root.value("message").toString("Upload failed"));
+            if (callback) callback(false, "", describeFailure(reply, responseData));
             return;
         }
 
         const QJsonObject data = root.value("data").toObject();
-        QString token = data.value("image_token").toString();
-        if (token.isEmpty()) token = data.value("file_token").toString();
+        QString token = data.value("file_token").toString();
+        if (token.isEmpty()) token = data.value("image_token").toString();
 
         if (token.isEmpty()) {
             if (callback) callback(false, "", "Upload succeeded but no file_token was returned");
@@ -242,22 +254,24 @@ QNetworkReply* TripoClient::submitTask(
     const QJsonObject& payload,
     std::function<void(bool success, const QString& taskId, const QString& error)> callback
 ) {
-    QNetworkRequest request(QUrl(m_apiBase + "/task"));
+    QJsonObject body = payload;
+    const QString type = body.take("type").toString();
+    const QString endpoint = type == "multiview_to_model" ? "/generation/multiview-to-model" : "/generation/image-to-model";
+    QNetworkRequest request(QUrl(m_apiBase + endpoint));
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     request.setRawHeader("Authorization", ("Bearer " + m_apiKey).toUtf8());
 
-    const QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
     request.setTransferTimeout(m_timeoutMs);
-    QNetworkReply* reply = m_net->post(request, body);
+    QNetworkReply* reply = m_net->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
 
     connect(reply, &QNetworkReply::finished, this, [reply, callback]() {
         reply->deleteLater();
+        const QByteArray responseData = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
-            if (callback) callback(false, "", reply->errorString());
+            if (callback) callback(false, "", describeFailure(reply, responseData));
             return;
         }
 
-        const QByteArray responseData = reply->readAll();
         QJsonParseError parseErr;
         const QJsonDocument doc = QJsonDocument::fromJson(responseData, &parseErr);
         if (parseErr.error != QJsonParseError::NoError || !doc.isObject()) {
@@ -282,22 +296,22 @@ QNetworkReply* TripoClient::getTaskStatus(
     const QString& taskId,
     std::function<void(bool success, const TripoTaskResult& result)> callback
 ) {
-    QNetworkRequest request(QUrl(m_apiBase + "/task/" + taskId));
+    QNetworkRequest request(QUrl(m_apiBase + "/tasks/" + taskId));
     request.setRawHeader("Authorization", ("Bearer " + m_apiKey).toUtf8());
 
     request.setTransferTimeout(m_timeoutMs);
     QNetworkReply* reply = m_net->get(request);
     connect(reply, &QNetworkReply::finished, this, [reply, callback]() {
         reply->deleteLater();
+        const QByteArray responseData = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
             TripoTaskResult errResult;
             errResult.status = "failed";
-            errResult.errorMessage = reply->errorString();
+            errResult.errorMessage = describeFailure(reply, responseData);
             if (callback) callback(false, errResult);
             return;
         }
 
-        const QByteArray responseData = reply->readAll();
         const QJsonDocument doc = QJsonDocument::fromJson(responseData);
         if (!doc.isObject()) {
             TripoTaskResult errResult;
@@ -319,6 +333,28 @@ QNetworkReply* TripoClient::getTaskStatus(
     return reply;
 }
 
+QNetworkReply* TripoClient::fetchBalance(std::function<void(bool success, double balance, const QString& error)> callback) {
+    if (!hasApiKey()) {
+        if (callback) callback(false, 0, "Tripo API key is missing. Add it in Settings > API keys.");
+        return nullptr;
+    }
+    QNetworkRequest request(QUrl(m_apiBase + "/account/balance"));
+    request.setRawHeader("Authorization", ("Bearer " + m_apiKey).toUtf8());
+    request.setTransferTimeout(m_timeoutMs);
+    QNetworkReply* reply = m_net->get(request);
+    connect(reply, &QNetworkReply::finished, this, [reply, callback]() {
+        reply->deleteLater();
+        const QByteArray body = reply->readAll();
+        const QJsonObject root = QJsonDocument::fromJson(body).object();
+        if (reply->error() != QNetworkReply::NoError || root.value("code").toInt(-1) != 0) {
+            if (callback) callback(false, 0, describeFailure(reply, body));
+            return;
+        }
+        if (callback) callback(true, root.value("data").toObject().value("balance").toDouble(), "");
+    });
+    return reply;
+}
+
 TripoClient::TripoClient(QString base,QString key,int interval,int timeout,QObject* parent)
     : QObject(parent),m_persistSettings(false),m_pollIntervalMs(std::max(1,interval)),m_timeoutMs(std::max(1,timeout)),m_apiKey(std::move(key)),m_apiBase(std::move(base)),m_net(std::make_unique<QNetworkAccessManager>(this)) {}
 TripoClient::~TripoClient(){const auto jobs=m_generations;m_generations.clear();for(const auto& job:jobs)if(job->reply)job->reply->abort();}
@@ -327,7 +363,7 @@ QString TripoClient::startGeneration(const TripoGenerateRequest& request,std::fu
     job->paths={request.frontImagePath};if(request.mode=="multiview_to_3d")job->paths<<request.leftImagePath<<request.backImagePath<<request.rightImagePath;
     job->tokens=QStringList(job->paths.size(),QString{});m_generations.insert(id,job);
     QTimer::singleShot(0,this,[this,id]{auto job=m_generations.value(id);if(!job)return;
-        QString error;if(!m_enabled)error="Tripo integration is disabled.";else if(!hasApiKey())error="Tripo API key is missing.";
+        QString error;if(!m_enabled)error="Tripo integration is disabled.";else if(!hasApiKey())error="Tripo API key is missing. Add it in Settings > API keys.";
         else if(job->request.mode!="image_to_3d" && job->request.mode!="multiview_to_3d")error="Unsupported Tripo generation mode.";
         else if(job->paths.first().isEmpty())error="Front image is required.";
         for(const auto& path:job->paths)if(!path.isEmpty() && !QFileInfo(path).isFile())error="Input image does not exist: "+path;
@@ -355,7 +391,9 @@ void TripoClient::advance(const QString& id) {
             current->tokens[view]=token;++current->view;advance(id);
         });return;
     }
-    const auto payload=job->request.mode=="image_to_3d"?buildImageToModelPayload(job->tokens.first(),job->request):buildMultiviewPayload(job->tokens,job->request);
+    int views=0;for(const auto& token:job->tokens)views+=!token.isEmpty();
+    // Tripo needs at least two views for multiview-to-model; a lone front view goes through image-to-model.
+    const auto payload=job->request.mode=="image_to_3d"||views<2?buildImageToModelPayload(job->tokens.first(),job->request):buildMultiviewPayload(job->tokens,job->request);
     job->submitting=true;job->reply=submitTask(payload,[this,id](bool ok,const QString& remote,const QString& error){auto current=m_generations.value(id);if(!current)return;
         current->reply.clear();current->submitting=false;if(!ok){TripoTaskResult result;result.status="interrupted";result.errorMessage="Submission failed; do not resend automatically. "+error;finish(id,false,result);return;}
         current->remoteId=remote;emit taskSubmitted(id,remote);if(m_generations.contains(id))poll(id);

@@ -42,7 +42,7 @@ struct TripoGenerateRequest {
     QString backImagePath;
     QString rightImagePath;
     QString prompt;
-    QString modelVersion{"v2.5-20250123"};
+    QString modelVersion{"v3.1-20260211"};
     bool texture{true};
     QString textureQuality{"standard"}; // "standard", "detailed", "extreme"
     QString textureAlignment{"original_image"}; // "original_image", "geometry"
@@ -102,6 +102,9 @@ public:
         std::function<void(bool success, const QString& taskId, const QString& error)> callback
     );
 
+    // Credit balance (GET /account/balance). Free; called only when the user asks for it.
+    QNetworkReply* fetchBalance(std::function<void(bool success, double balance, const QString& error)> callback);
+
     QNetworkReply* getTaskStatus(
         const QString& taskId,
         std::function<void(bool success, const TripoTaskResult& result)> callback
@@ -131,8 +134,8 @@ private:
     QHash<QString,std::shared_ptr<Generation>> m_generations;
 
     QString m_apiKey;
-    QString m_apiBase{"https://api.tripo3d.ai/v2/openapi"};
-    QString m_modelVersion{"v2.5-20250123"};
+    QString m_apiBase{"https://openapi.tripo3d.ai/v3"};
+    QString m_modelVersion{"v3.1-20260211"};
     bool m_enabled{true};
     std::unique_ptr<QNetworkAccessManager> m_net;
 
