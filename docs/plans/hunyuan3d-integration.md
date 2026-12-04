@@ -1,163 +1,174 @@
-# Tencent HY 3D (Hunyuan 3D) в ноде 3D Generation — план
+# Tencent Hy3D 3.6 в ноде 3D Generation — план
 
-Статус: план, код не начат. Дата исследования: 2026-12-04.
-Начинать после того, как сессия обновления ноды 3D Generation (Flat UI, сверка с React, модели Tripo) закоммитит свою работу: обе задачи меняют одни и те же файлы.
+Статус: план готов, код не начат. Исследование: 2026-12-04.
+Нода 3D Generation уже обновлена: коммиты `d44e731` (Tripo API v3, H3.5) и `e2a1cc4` (Flat UI, функции из React). Реализацию начинать от них.
 
-## 1. Что известно об API (по документации Tencent Cloud)
+## 1. API: Tencent LLM Service TokenHub, Hy3D 3.6
 
-Источники: [SubmitHunyuanTo3DProJob](https://www.tencentcloud.com/document/product/1284/75540),
-[QueryHunyuanTo3DProJob](https://www.tencentcloud.com/document/product/1284/75541),
-[SubmitHunyuanTo3DRapidJob](https://www.tencentcloud.com/document/product/1284/75976),
-[API Category](https://www.tencentcloud.com/document/product/1284/75531),
-[Quick Start](https://www.tencentcloud.com/document/product/1284/75287),
-[Common Params](https://www.tencentcloud.com/document/api/1284/75534).
+Источники:
+- [Hy3D 3.6 API Guide](https://www.tencentcloud.com/document/product/1300/86390)
+- [API Usage Instructions](https://www.tencentcloud.com/document/product/1300/78941)
+- [Model list](https://www.tencentcloud.com/document/product/1300/78934)
+- [Pricing](https://www.tencentcloud.com/document/product/1300/78937)
 
-**Протокол** — стандартный Tencent Cloud API 3.0:
-- `POST /`, тело — JSON.
-- Заголовки: `X-TC-Action`, `X-TC-Version`, `X-TC-Region`, `X-TC-Timestamp`, `Authorization`.
-- Подпись `TC3-HMAC-SHA256`: `SignedHeaders=content-type;host`; секреты — SecretId и SecretKey.
-- Расхождение часов больше 5 минут — ошибка подписи.
+Страницы помечены как AI-Translated; спорные места сверять с китайской версией.
 
-**Два варианта эндпоинта в документации** — это главная неясность:
+> Это **не** старый Tencent Cloud API (`hunyuan.intl…`, Action/Version, подпись TC3-HMAC-SHA256, SecretId/SecretKey).
+> 3.6 работает через TokenHub: обычный REST, JSON с полями в snake_case и один API-ключ — по устройству почти как Tripo.
 
-| Продукт в доке | Host | Version | Service в подписи |
-|---|---|---|---|
-| Tencent HY (1284) | `hunyuan.intl.tencentcloudapi.com` | `2023-09-01` | `hunyuan` |
-| Tencent HY 3D Global (1281) / SDK `ai3d/v20250513` | `ai3d.intl.tencentcloudapi.com` (Китай: `ai3d.tencentcloudapi.com`) | `2025-05-13` | `ai3d` |
+**Авторизация.** Заголовки `Authorization: Bearer <API_KEY>` и `Content-Type: application/json`. Ключ выдаётся в консоли TokenHub на странице API Key.
 
-Имена Action в обоих вариантах одинаковые. Host, Version и service нужно сделать настройкой. Какой из вариантов работает с аккаунтом пользователя, проверяется бесплатным `Query…` с выдуманным JobId: ошибка авторизации означает неверные ключи, «job not found» — что ключи верные.
+**Хосты (регион задаётся хостом):**
 
-**Регион**: `ap-singapore` по умолчанию, ещё `eu-frankfurt`, `na-siliconvalley`, `ap-guangzhou` и т. д. Сделать выбором в настройках.
+| Регион | Основной | Резервный |
+|---|---|---|
+| Singapore (global) | `https://tokenhub-intl.tencentcloudmaas.com` | `…maas.tech` |
+| Guangzhou (CN) | `https://tokenhub.tencentcloudmaas.com` | `…maas.tech` |
+| Silicon Valley (US) | `https://tokenhub-us.tencentcloudmaas.com` | `…maas.tech` |
 
-**Pro: `SubmitHunyuanTo3DProJob` → `JobId`** (JobId живёт 24 ч). Лимиты: 3 параллельные задачи, 20 запросов в секунду. Параметры:
-- `Model` — документированы только `"3.0"` (по умолчанию) и `"3.1"`. **Версия 3.6 в документации не найдена** (ни на intl, ни в истории изменений). При 3.1 недоступны LowPoly и Sketch.
-- `Prompt` — до 1024 символов. Либо `Prompt`, либо `ImageBase64`/`ImageUrl`, но не оба сразу.
-- `ImageBase64` / `ImageUrl` — jpg, png, jpeg или webp; стороны 128–5000 px; до 8 МБ после кодирования (рекомендуется до ~6 МБ).
-- `MultiViewImages[]` — `{ViewType, ViewImageUrl|ViewImageBase64}`, ViewType: `left`, `right`, `back`; только в 3.1 ещё `top`, `bottom`, `left_front`, `right_front`.
-- `EnablePBR` (bool, по умолчанию false).
-- `FaceCount` — 3000–1500000, по умолчанию 500000.
-- `GenerateType` — `Normal` (с текстурой), `LowPoly`, `Geometry` (белая модель, только GLB, PBR игнорируется).
-- `PolygonType` — `triangle` / `quadrilateral`, только для LowPoly.
+**Submit** — `POST {host}/v1/api/3d/submit`:
+- `model` — `"hy-3d-3.6"`. В том же API есть `hy-3d-3.1`, `hy-3d-express` и сервисные модели: `hy-3d-component`, `-format`, `-retopology`, `-rigging`, `-texture`, `-uv`.
+- Вход: `prompt` (до 1024 символов) **или** `image_base64` / `image_url`. Prompt нельзя передать вместе с изображением.
+  - `image_base64` — не больше 6 МБ после кодирования;
+  - `image_url` — не больше 10 МБ;
+  - стороны изображения 128–5000 px, форматы jpg, png, jpeg, webp.
+- `multi_view_images[]` — `{view_type, view_image_url}`:
+  - виды: `back`, `left`, `right`, `top`, `bottom`, `left_front`, `right_front`;
+  - передний вид обязательно передаётся через `image_url`, и нужен хотя бы один вид кроме переднего;
+  - форматы только jpg и png;
+  - поле принимает **только URL**. Для мультивью с локальными файлами нужен хостинг изображений — это открытый вопрос, см. раздел 2.
+- `generate_type`: `Normal` (по умолчанию, с текстурой) или `Geometry` (белая модель).
+- `face_count`: 1 000 – 2 000 000, по умолчанию 2 000 000. `face_strict_mode` (bool) — точное число полигонов.
+- `style` (только для текстового входа): `qinghuaci`, `china_style`, `sculpture`, `cartoon`, `cyberpunk`.
+- Только для Normal:
+  - `enable_pbr`;
+  - `seam_less`;
+  - `tex_res`: `2k`, `4k` (по умолчанию) или `8k`;
+  - `tex_fmt`: png, jpeg (по умолчанию), jpg или webp;
+  - `bake_lighting`;
+  - `ao_strength` (0..1, только для мультивью).
+- `result_format` — один из `stl`, `usdz`, `fbx`. Если не задан, приходят obj (zip) и glb в Normal или только glb в Geometry. **Для нас: не передавать, брать glb.**
+- Ответ: `id` (живёт 24 ч), `request_id`, `status`.
 
-**`QueryHunyuanTo3DProJob(JobId)`** возвращает:
-- `Status`: `WAIT`, `RUN`, `FAIL`, `DONE`;
-- `ErrorCode` и `ErrorMessage`;
-- `ResultFile3Ds[]` = `{Type, Url, PreviewImageUrl}`. Url живёт 24 часа — скачивать сразу.
+**Query** — `POST {host}/v1/api/3d/query`, тело `{model, id}`:
+- `status`: `queued`, `in_progress`, `completed`, `failed`;
+- `data[]` = `{type: "glb"|"obj"…, url, preview_image_url}`;
+- `created_at`, `completed_at`;
+- срок жизни ссылок не указан — скачивать сразу;
+- схема ошибок описана на странице [кодов ошибок](https://www.tencentcloud.com/document/product/1300/82348); её прочитать при реализации.
 
-**Rapid: `SubmitHunyuanTo3DRapidJob`** — быстрый режим:
-- 1 параллельная задача;
-- Prompt до 200 символов;
-- `ResultFormat`: OBJ, GLB, STL, USDZ, FBX, MP4, GIF;
-- `EnablePBR`, `EnableGeometry`;
-- без `Model`, `FaceCount` и мультивью.
+**Ограничения:**
+- По умолчанию до 3 одновременных задач. В документации есть противоречивая фраза «следующую нельзя отправить, пока не закончена предыдущая» — проверить на практике.
+- API отмены нет.
 
-Результат читается через `QueryHunyuanTo3DRapidJob`. Его страницу не читали — поля ответа сверить при реализации.
+**Стоимость** (1 кредит = 0.02 USD, постоплата):
 
-Прогресса в процентах API не отдаёт, только статус: прогресс в ноде будет неопределённым (WAIT, потом RUN).
+| Вход | Только геометрия | Геометрия + текстура |
+|---|---|---|
+| 1 изображение | 30 кредитов (0.60 $) | 70 кредитов (1.40 $) |
+| Мультивью | 40 кредитов (0.80 $) | 100 кредитов (2.00 $) |
 
-Есть и другие задачи — Part, SmartTopology, AutoRigging, TextureEdit, UV, Convert3DFormat. В этот план они не входят.
+Цена текста в 3D для 3.6 отдельно не указана. Правило «за неудачные задачи не списывается» указано только для 3.1.
 
-## 2. Открытые вопросы к пользователю (до старта)
+Дополнительно: в TokenHub есть и модели `tripo-3d-*`. В будущем Tripo можно вызывать через тот же ключ TokenHub, но в этот план это не входит.
 
-1. **Идентификатор модели 3.6.** В доке есть только `3.0` и `3.1`. Где виден 3.6 — консоль, API Explorer, письмо? Какую строку `Model` он принимает (`"3.6"`?) и на каком host/Version. Без этого 3.6 добавляется как «неподтверждённый» пункт, который сам API может отклонить.
-2. **Аккаунт.** Международный (intl) или китайский? Какой регион?
-3. **Ключи.** У Tencent Cloud это пара SecretId + SecretKey (CAM, политика `QcloudAI3DFullAccess`), а не один ключ.
-4. **Rapid.** Нужен ли быстрый режим в первой версии, или достаточно Pro?
+## 2. Вопросы к пользователю
 
-## 3. Архитектура: одна нода, несколько провайдеров
+1. Регион или хост: Singapore (intl) по умолчанию?
+2. **Мультивью требует URL изображений**, а не base64. Варианты:
+   - (a) первая версия — только одно изображение и текст, мультивью позже;
+   - (b) загружать виды на свой хостинг или в COS;
+   - (c) проверить, не принимает ли `view_image_url` data-URI, на одном платном запросе с разрешения пользователя.
 
-Сейчас:
-- `Services::TripoClient` (`src/services/TripoClient.*`) — синглтон, который вызывают напрямую `GraphThreeDExecutors.cpp:145`, `CanvasThreeDActions.cpp:228/294`, `Batch3DExecutionService.cpp:126` и `GraphExecutionEngine.cpp:68` (отмена).
-- Список моделей лежит в `src/services/TripoModels.h`.
-- Ключи хранятся в `ApiKeyFields.h` / `SettingsPersistence.cpp` / `ApiKeysWindow.cpp` (QSettings `tripo_api_key`).
+   Рекомендация — (a).
+3. Нужны ли в первой версии `hy-3d-3.1` и `hy-3d-express`? У них могут быть другие параметры. Их страницы в TokenHub не читали.
 
-Цель:
+## 3. Архитектура: одна нода, провайдеры
+
+Что есть сейчас:
+- `Services::TripoClient` вызывается напрямую из `GraphThreeDExecutors.cpp`, `CanvasThreeDActions.cpp` (запуск и отмена), `Batch3DExecutionService.cpp` и `GraphExecutionEngine.cpp` (отмена);
+- модели Tripo — в `TripoModels.h`;
+- ключи хранятся в `ApiKeyFields.h` / `SettingsPersistence.cpp` / `ApiKeysWindow.cpp`.
+
+Номера строк могли сдвинуться после `d44e731` и `e2a1cc4`, при реализации найти места заново.
+
+Целевая схема:
 ```
 3D Generation node ──► ThreeDProvider (interface)
-                          ├── TripoProvider   (обёртка над TripoClient, поведение без изменений)
-                          └── HunyuanProvider (новый HunyuanClient)
+                          ├── TripoProvider    (обёртка над TripoClient, поведение без изменений)
+                          └── TokenHub3DProvider (новый TokenHub3DClient, модели hy-3d-*)
 ```
 
-**Интерфейс `Services::ThreeDProvider`** (`src/services/ThreeDProvider.h`):
-- `id()`, `displayName()`, `hasCredentials()`;
-- `models()` — список `{id, label, badge, caps}`;
-- `capabilities(model)` — режимы (text, image, multiview и какие виды), PBR, FaceCount min/max, типы генерации, LowPoly и Quad;
-- `startGeneration(GenerateRequest, progressCb, doneCb) -> localId`;
-- `resumeGeneration(remoteId, …)`, `cancelTask(localId)`.
+- **`ThreeDProvider`** (`src/services/ThreeDProvider.h`) объявляет:
+  - `id()`, `displayName()`, `hasCredentials()`;
+  - `models()` и `capabilities(model)`: входы (текст, изображение, мультивью), PBR, диапазон числа полигонов, типы генерации, стили, разрешение текстур;
+  - `startGeneration`, `resumeGeneration`, `cancelTask`.
+- Запрос и результат общие для всех провайдеров:
+  - запрос: изображение или виды, prompt, модель, PBR, число полигонов, тип генерации и параметры провайдера в `QVariantMap`;
+  - результат: путь к скачанному GLB и к превью.
+- Реестр `ThreeDProviders::get(id)`. Вызывающий код переходит с `TripoClient::instance()` на провайдер ноды.
+- Тип ноды не меняется. В данные ноды добавляется поле `provider`; если его нет, используется `"tripo"`, поэтому старые проекты и Batch3D работают как раньше. Для resume хранится `{provider, remoteId}`.
+- Отмены на сервере нет. «Отмена» только перестаёт опрашивать задачу; в UI предупреждение, что кредиты всё равно спишутся.
 
-Общие `GenerateRequest` и `TaskResult` нейтральны к провайдеру: путь к изображению или виды, prompt, модель, PBR, faceLimit, тип генерации; на выходе — путь к скачанному GLB и превью.
+## 4. TokenHub3DClient
 
-**Реестр** `ThreeDProviders::get(id)`. Все места, которые сейчас вызывают `TripoClient::instance()`, переходят на провайдер ноды.
+Файлы: `src/services/TokenHub3DClient.{h,cpp}`, `src/services/TokenHub3DModels.h`. Скелет как у `TripoClient`: `QNetworkAccessManager`, таблица генераций, опрос по `QTimer`.
 
-**Совместимость:**
-- Тип ноды не меняется.
-- В данные ноды добавляется поле `provider`. Если его нет, используется `"tripo"`, поэтому старые проекты и пакетные задачи открываются как раньше.
-- Для resume сохранять пару `{provider, remoteId}`.
+1. Изображение:
+   - файл → проверить стороны и размер;
+   - при необходимости уменьшить до ≤ 5000 px и пережать в JPEG так, чтобы base64 был ≤ 6 МБ;
+   - отправить как `image_base64`.
+2. Отправить `submit` → получить `id` → опрашивать `query` каждые 4–5 с.
+3. Статус `completed` → взять элемент `data` с `type == "glb"` → сразу скачать в папку результатов, как у Tripo. Превью — по `preview_image_url`.
+4. Статус `failed` или HTTP-ошибка → показать код и сообщение из тела ответа вместе с `request_id`. Ошибки 401/403 перевести в понятный текст: «проверьте ключ TokenHub и регион».
+5. Лимит одновременных задач или 429 → пауза с экспоненциальным ростом. В Batch3D для этого провайдера не больше 3 параллельных задач.
+6. Тайм-аут около 15 минут, после него ошибка с `id`, чтобы задачу можно было возобновить. Основной хост не отвечает по сети → один повтор через резервный хост `.tech`.
+7. Ключ не попадает в логи и URL.
 
-**Отмена:** у Hunyuan нет API отмены. «Отмена» перестаёт опрашивать задачу и помечает её отменённой; на сервере задача доработает и спишет кредиты. В UI предупредить об этом в подсказке.
+`TokenHub3DModels.h`: `hy-3d-3.6` — «Hy3D 3.6», Recommended, модель по умолчанию. Остальные модели добавлять после чтения их страниц.
 
-## 4. HunyuanClient
+## 5. Настройки
 
-Файлы: `src/services/HunyuanClient.{h,cpp}`, `src/services/HunyuanModels.h`, `src/services/TencentCloudSigner.{h,cpp}`.
+В `ApiKeyFields` (вкладка Settings и окно API Keys) добавить блок «Tencent Hy3D (TokenHub)»:
+- поле ключа в режиме пароля;
+- выбор региона: Singapore, Guangzhou или Silicon Valley;
+- ссылка на консоль API Key;
+- кнопка «Проверить»: `query` с несуществующим `id`. Ответ «задача не найдена» значит ключ рабочий, 401 — неверный. Кредиты не тратятся.
 
-**`TencentCloudSigner`** — чистая функция без сети:
-- на входе `(secretId, secretKey, service, host, action, version, region, timestamp, payload)`, на выходе заголовки;
-- формула TC3-HMAC-SHA256 по документации: canonical request → string to sign → `kDate=HMAC("TC3"+key, date)` → `kService` → `kSigning` → hex-подпись;
-- реализация на `QCryptographicHash` и `QMessageAuthenticationCode` (SHA256), без OpenSSL;
-- проверить на примере из документации Tencent (там есть эталонная подпись) — один маленький юнит-тест, этот тест прошу явно.
+Значения хранить в `QSettings` (`tokenhub_api_key`, `tokenhub_region`).
 
-**`HunyuanClient`** — тот же скелет, что у TripoClient (`QNetworkAccessManager`, таблица генераций, опрос по `QTimer`):
-1. Изображение: файл → проверить размер и стороны → при необходимости уменьшить до ≤ 5000 px и пережать в JPEG, чтобы влезть в ~6 МБ → `ImageBase64`. Загрузка на внешний хостинг не нужна.
-2. Мультивью: передний вид идёт в `ImageBase64`, `left`/`right`/`back` — в `MultiViewImages`. Виды `top`/`bottom`/`left_front`/`right_front` — только при модели 3.1+.
-3. `Submit…ProJob` → `JobId` → опрос `Query…ProJob` каждые 3–5 с, с учётом лимита 20 запросов в секунду и 3 параллельных задач. При ошибке лимита — экспоненциальная пауза.
-4. `DONE` → выбрать файл с `Type` GLB (если GLB нет — OBJ или ZIP и разобрать) → сразу скачать в папку результатов, как у Tripo, плюс `PreviewImageUrl` как превью.
-5. `FAIL` → показать `ErrorCode: ErrorMessage` как есть. Ошибки авторизации и подписи (`AuthFailure.*`) перевести в понятный текст: «проверьте SecretId/SecretKey и регион».
-6. Тайм-аут задачи — около 15 минут, потом ошибка с JobId, чтобы задачу можно было возобновить.
+## 6. UI ноды
 
-**`HunyuanModels.h`:**
-- `3.0` — Stable;
-- `3.1` — Recommended (больше видов, без LowPoly);
-- `3.6` — только после подтверждения id (вопрос 1); до этого отмечен «unverified» и скрыт за настройкой.
+- Вверху переключатель провайдера: Tripo или Tencent Hy3D. Стиль — Flat, как в `e2a1cc4`.
+- Параметры для Hy3D 3.6:
+  - Model;
+  - Normal или Geometry;
+  - PBR;
+  - число полигонов (1k–2M) с флажком «точно»;
+  - разрешение текстур 2k, 4k или 8k;
+  - Seamless;
+  - Bake lighting;
+  - Style — только для текстового входа.
+- Набор полей строится по capabilities провайдера. Параметры, которые к выбранному провайдеру не относятся, скрываются.
+- Входные порты общие. До отправки проверять: текст вместе с изображением — понятная ошибка; мультивью в первой версии — сообщение «пока не поддерживается для Hy3D».
+- Прогресс неопределённый, показывает статус queued или in_progress и прошедшее время.
+- Рядом с кнопкой Generate показывать ориентировочную цену: «≈70 кр. / $1.40».
 
-Ограничения моделей (LowPoly, виды) — в таблице capabilities, а не if-ами в UI.
+## 7. Шаги (по коммиту на шаг)
 
-## 5. Настройки и ключи
-
-В `ApiKeyFields` (Settings и окно API Keys) — блок «Tencent HY 3D»:
-- поля SecretId и SecretKey (оба в режиме пароля);
-- выбор региона;
-- выбор эндпоинта: `ai3d 2025-05-13` / `hunyuan 2023-09-01`;
-- ссылка на консоль CAM;
-- кнопка «Проверить»: бесплатный Query с несуществующим JobId, кредиты не тратятся.
-
-Хранение — `QSettings`, как у остальных ключей. Ключи не логировать, в URL и логах маскировать.
-
-## 6. UI ноды 3D Generation
-
-- Вверху ноды переключатель провайдера: Tripo / Tencent HY 3D. Он в том же Flat-стиле, что обновлённая нода.
-- Список моделей и параметры строятся по capabilities выбранного провайдера:
-  - Hunyuan: Model, тип генерации (Normal, LowPoly, Geometry), PBR, FaceCount (3k–1.5M), Polygon type для LowPoly, Rapid (если войдёт).
-  - Скрываются опции, которых у провайдера нет: у Tripo — texture quality и seeds; у Hunyuan их нет.
-- Входные порты (изображение, мультивью, текст) остаются общими. Если подключено то, что провайдер не поддерживает, — ясное сообщение до отправки (например, Prompt вместе с изображением в Pro).
-- Прогресс: неопределённый индикатор со статусом WAIT/RUN и прошедшим временем.
-- Без ключей кнопка Generate неактивна, а подсказка ведёт в настройки ключей.
-
-## 7. Шаги реализации (по коммиту на шаг)
-
-1. `TencentCloudSigner` + тест на эталонном примере подписи из документации.
-2. `HunyuanClient` + `HunyuanModels.h` (Pro: submit, query, download), без UI. Проверить бесплатным Query с выдуманным JobId.
-3. `ThreeDProvider` + `TripoProvider` (обёртка, поведение Tripo без изменений) и перевод вызывающего кода с `TripoClient::instance()` на провайдер. Проверка: генерация Tripo работает как раньше, но реальную генерацию запускать только с разрешения пользователя.
-4. `HunyuanProvider` + регистрация.
-5. Настройки ключей, региона и эндпоинта, кнопка «Проверить».
-6. UI ноды: переключатель провайдера и параметры по capabilities; сохранение `provider` в данных ноды; resume.
-7. Batch3D (`Batch3DExecutionService`): провайдер берётся из ноды или пакета.
-8. (Опционально) Rapid-режим.
-9. Одна реальная генерация на лёгком изображении — **только после явного согласия пользователя** (тратит кредиты).
+1. `TokenHub3DClient` + `TokenHub3DModels.h` (submit, query, download), без UI. Проверка — бесплатный запрос `query` с выдуманным `id`.
+2. `ThreeDProvider` + `TripoProvider` и перевод вызывающего кода на провайдер. Tripo должен работать как раньше.
+3. `TokenHub3DProvider` и его регистрация.
+4. Настройки: ключ, регион, кнопка «Проверить».
+5. UI ноды: переключатель провайдера, параметры по capabilities, сохранение `provider`, resume, цена.
+6. Batch3D: провайдер из ноды и лимит параллельных задач.
+7. Одна реальная генерация 3.6 на лёгком изображении (около 70 кредитов, ≈1.40 $) — **только после явного согласия пользователя**.
+8. Позже, отдельно: мультивью (после ответа на вопрос 2), `hy-3d-3.1` / `hy-3d-express`, сервисные модели (retopology, uv, rigging).
 
 ## 8. Риски
 
-- Модель 3.6 может требовать другой Version или host, чем 3.0/3.1 → host, Version и Model сделать настраиваемыми.
-- Нет отмены на сервере → честное предупреждение в UI.
-- Ссылки на результат живут 24 часа → скачивать сразу после DONE.
-- Лимит 3 параллельных задач (Rapid — 1) → в Batch3D ограничить параллельность для Hunyuan.
-- Base64 до ~6–8 МБ → уменьшать и пережимать изображение перед отправкой.
+- Мультивью принимает только URL — поэтому в первой версии его нет.
+- Противоречие в документации о параллельных задачах → обрабатывать ошибку лимита и не полагаться на ровно 3 задачи.
+- Отмены нет → кредиты списываются, в UI об этом предупреждение.
+- Срок жизни ссылок не указан → скачивать сразу.
+- Документация переведена машиной → имена полей и значения сверять с китайской страницей при первом расхождении.
