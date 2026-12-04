@@ -1,6 +1,7 @@
 #include "modelviewer/GlbPreviewSession.h"
 #include "CanvasWidgetSupport.h"
 #include "services/TripoModels.h"
+#include "services/ThreeDProvider.h"
 #include "ThreeDGeneratorLayout.h"
 #include "app/ApiKeysWindow.h"
 #include "app/UnifiedMenuStyle.h"
@@ -31,9 +32,11 @@ void CanvasWidget::openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> n
 
 namespace {
 using ThreeDLayout = Canvas::ThreeDGeneratorLayout;
-bool tripoKeyMissing() {
-    const auto &tripo = Services::TripoClient::instance();
-    return !tripo.isEnabled() || !tripo.hasApiKey();
+Services::ThreeDProvider &providerFor(const Canvas::NodeEntity &node) {
+    return Services::ThreeDProviders::get(QString::fromStdString(node.getProperty("threed_provider", Services::ThreeDProviders::kDefault)));
+}
+bool tripoKeyMissing(const Canvas::NodeEntity &node) {
+    return !providerFor(node).hasCredentials();
 }
 QString assetPrefix(const Canvas::NodeEntity &node) {
     auto name = QString::fromStdString(node.getProperty("threed_prompt", "")).simplified().left(40);
@@ -69,7 +72,7 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
     if (!node || node->isCollapsed())
         return;
     using L = ThreeDLayout;
-    const L layout(*node, tripoKeyMissing());
+    const L layout(*node, tripoKeyMissing(*node));
     const QPointF local(localX, localY);
     const int control = layout.hit(local);
     const auto set = [&](const char *key, const std::string &value) {
@@ -233,7 +236,7 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
     case L::Generate:
         if (layout.busy) {
             const std::string taskId = node->getProperty("threed_local_job", node->getProperty("threed_task_id", ""));
-            if (!taskId.empty()) Services::TripoClient::instance().cancelTask(QString::fromStdString(taskId));
+            if (!taskId.empty()) Services::ThreeDProviders::cancel(QString::fromStdString(taskId));
             node->setProperty("threed_status", "cancelled");
             refreshThreeDNode(node);
             emit statusMessageChanged("Stopped watching the Tripo task; it may still finish on Tripo.");
@@ -341,8 +344,9 @@ void CanvasWidget::startThreeDMonitoring(const std::shared_ptr<Canvas::NodeEntit
     node->setProperty("threed_progress", "0");
     node->setProperty("threed_error", "");
     node->setProperty("threed_task_id", remoteTaskId.toStdString());
-    const auto job = Services::TripoClient::instance().resumeGeneration(
-        remoteTaskId,
+    auto &provider = providerFor(*node);
+    const auto job = provider.resumeGeneration(
+        remoteTaskId, QString::fromStdString(node->getProperty("threed_model_version", "")),
         [this, nodeId](int progress, const QString &status) {
             auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
             if (!n) return;
@@ -350,8 +354,8 @@ void CanvasWidget::startThreeDMonitoring(const std::shared_ptr<Canvas::NodeEntit
             n->setProperty("threed_progress", std::to_string(progress));
             refreshThreeDNode(n);
         },
-        [this, nodeId](bool success, const Services::TripoTaskResult &result) {
-            applyThreeDResult(nodeId, success, result.status, result.taskId, result.output.modelUrl, result.output.renderedImageUrl, result.errorMessage);
+        [this, nodeId](bool success, const Services::ThreeDResult &result) {
+            applyThreeDResult(nodeId, success, result.status, result.taskId, result.modelUrl, result.renderUrl, result.errorMessage);
         });
     node->setProperty("threed_local_job", job.toStdString());
     refreshThreeDNode(node);
@@ -360,15 +364,14 @@ void CanvasWidget::startThreeDMonitoring(const std::shared_ptr<Canvas::NodeEntit
 void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntity> &node) {
     if (!node)
         return;
-    if (tripoKeyMissing()) {
-        node->setProperty("threed_error", Services::TripoClient::instance().isEnabled()
-                                              ? "Tripo API key is missing. Add it in Settings > API keys."
-                                              : "Tripo is turned off in Settings.");
+    auto &provider = providerFor(*node);
+    if (!provider.hasCredentials()) {
+        node->setProperty("threed_error", provider.credentialsError().toStdString());
         refreshThreeDNode(node);
         return;
     }
 
-    Services::TripoGenerateRequest req;
+    Services::ThreeDRequest req;
     req.mode = QString::fromStdString(node->getProperty("threed_mode", "multiview_to_3d"));
     req.frontImagePath = QString::fromStdString(ThreeDLayout::slotPath(*node, 0));
     if (req.mode == "multiview_to_3d") {
@@ -376,15 +379,14 @@ void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntit
         req.backImagePath = QString::fromStdString(node->getProperty("threed_back_path", ""));
         req.rightImagePath = QString::fromStdString(node->getProperty("threed_right_path", ""));
     }
-    req.modelVersion = QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel));
+    req.model = QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel));
     req.texture = (node->getProperty("threed_texture", "true") == "true");
     req.pbr = (node->getProperty("threed_pbr", "true") == "true");
-    req.textureQuality = QString::fromStdString(node->getProperty("threed_texture_quality", "standard"));
-    req.textureAlignment =
-        QString::fromStdString(node->getProperty("threed_texture_alignment", "original_image"));
-    req.quadMesh = (node->getProperty("threed_quad_mesh", "false") == "true");
     req.faceLimit = std::atoi(node->getProperty("threed_face_limit", "0").c_str());
     req.prompt = QString::fromStdString(node->getProperty("threed_prompt", ""));
+    req.options = {{"texture_quality", QString::fromStdString(node->getProperty("threed_texture_quality", "standard"))},
+                   {"texture_alignment", QString::fromStdString(node->getProperty("threed_texture_alignment", "original_image"))},
+                   {"quad", node->getProperty("threed_quad_mesh", "false") == "true"}};
 
     if (req.frontImagePath.isEmpty()) {
         node->setProperty("threed_error", req.mode == "multiview_to_3d" ? "The front view is required." : "Add a source image first.");
@@ -400,10 +402,10 @@ void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntit
     emit statusMessageChanged("Uploading images to Tripo AI for 3D generation...");
 
     const Canvas::EntityId nodeId = node->getId();
-    // Shows the Tripo task id as soon as the task is accepted, before the first status poll.
+    // Shows the remote task id as soon as the task is accepted, before the first status poll.
     auto submitted = std::make_shared<QMetaObject::Connection>();
     auto job = std::make_shared<QString>();
-    *submitted = connect(&Services::TripoClient::instance(), &Services::TripoClient::taskSubmitted, this,
+    *submitted = connect(&provider, &Services::ThreeDProvider::taskSubmitted, this,
                          [this, nodeId, job](const QString &local, const QString &remote) {
                              if (local != *job) return;
                              if (auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId))) {
@@ -411,7 +413,7 @@ void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntit
                                  refreshThreeDNode(n);
                              }
                          });
-    *job = Services::TripoClient::instance().startGeneration(
+    *job = provider.startGeneration(
         req,
         [this, nodeId](int progress, const QString &statusMsg) {
             auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
@@ -421,9 +423,9 @@ void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntit
             n->setProperty("threed_progress", std::to_string(progress));
             refreshThreeDNode(n);
         },
-        [this, nodeId, submitted](bool success, const Services::TripoTaskResult &result) {
+        [this, nodeId, submitted](bool success, const Services::ThreeDResult &result) {
             QObject::disconnect(*submitted);
-            applyThreeDResult(nodeId, success, result.status, result.taskId, result.output.modelUrl, result.output.renderedImageUrl, result.errorMessage);
+            applyThreeDResult(nodeId, success, result.status, result.taskId, result.modelUrl, result.renderUrl, result.errorMessage);
         });
     node->setProperty("threed_local_job", job->toStdString());
 }

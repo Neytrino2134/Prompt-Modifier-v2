@@ -389,6 +389,10 @@ set(SOURCES
     src/services/FrameExport.cpp
     src/services/TripoClient.h
     src/services/TripoClient.cpp
+    src/services/ThreeDProvider.h
+    src/services/ThreeDProviders.cpp
+    src/services/TripoProvider.h
+    src/services/TripoProvider.cpp
     src/services/TokenHub3DClient.h
     src/services/TokenHub3DClient.cpp
     src/services/TokenHub3DModels.h

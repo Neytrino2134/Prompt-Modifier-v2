@@ -1,7 +1,7 @@
 #include "GraphExecutionEngine.h"
 #include "GeminiClient.h"
 #include "AudioService.h"
-#include "TripoClient.h"
+#include "ThreeDProvider.h"
 #include "core/batch/BatchPrepareNodeState.h"
 #include "ImageEditorPlan.h"
 #include "ImageInputService.h"
@@ -119,10 +119,11 @@ void GraphExecutionEngine::executeThreeDGenerator(NodeExecutionContext &context)
             onComplete(false, message);
         return;
     }
-    TripoGenerateRequest request;
+    ThreeDRequest request;
     auto property = [&](const char *key, const char *fallback = "") {
         return QString::fromStdString(config->getProperty(key, fallback));
     };
+    auto &provider = ThreeDProviders::get(property("threed_provider", ThreeDProviders::kDefault));
     request.mode = property("threed_mode", "multiview_to_3d");
     request.frontImagePath = property("threed_front_path");
     if (request.frontImagePath.isEmpty())
@@ -131,18 +132,18 @@ void GraphExecutionEngine::executeThreeDGenerator(NodeExecutionContext &context)
     request.backImagePath = property("threed_back_path");
     request.rightImagePath = property("threed_right_path");
     request.prompt = incomingText;
-    request.modelVersion = property("threed_model_version", "v3.1-20260211");
+    request.model = property("threed_model_version", "v3.1-20260211");
     request.texture = property("threed_texture", "true") == "true";
     request.pbr = property("threed_pbr", "true") == "true";
-    request.textureQuality = property("threed_texture_quality", "standard");
-    request.textureAlignment = property("threed_texture_alignment", "original_image");
-    request.quadMesh = property("threed_quad_mesh", "false") == "true";
     request.faceLimit = property("threed_face_limit", "0").toInt();
-    request.modelSeed = property("threed_model_seed", "-1").toInt();
-    request.textureSeed = property("threed_texture_seed", "-1").toInt();
+    request.options = {{"texture_quality", property("threed_texture_quality", "standard")},
+                       {"texture_alignment", property("threed_texture_alignment", "original_image")},
+                       {"quad", property("threed_quad_mesh", "false") == "true"},
+                       {"model_seed", property("threed_model_seed", "-1").toInt()},
+                       {"texture_seed", property("threed_texture_seed", "-1").toInt()}};
     m_activeTripoNode = node;
     node->setProperty("threed_status", "uploading");
-    m_activeTripoTask = TripoClient::instance().startGeneration(
+    m_activeTripoTask = provider.startGeneration(
         request,
         [this, weak = std::weak_ptr<Canvas::NodeEntity>(node), run = m_runVersion,
          token = scene.lifetime()](int progress, const QString &status) {
@@ -154,7 +155,7 @@ void GraphExecutionEngine::executeThreeDGenerator(NodeExecutionContext &context)
             }
         },
         [this, &scene, index, nodeId, title, onComplete, weak = std::weak_ptr<Canvas::NodeEntity>(node),
-         token = scene.lifetime(), run = m_runVersion](bool success, const TripoTaskResult &result) {
+         token = scene.lifetime(), run = m_runVersion](bool success, const ThreeDResult &result) {
             if (run != m_runVersion)
                 return;
             m_activeTripoTask.clear();
@@ -179,13 +180,13 @@ void GraphExecutionEngine::executeThreeDGenerator(NodeExecutionContext &context)
                 return;
             }
             n->setProperty("threed_status", "success");
-            n->setProperty("threed_model_url", result.output.modelUrl.toStdString());
+            n->setProperty("threed_model_url", result.modelUrl.toStdString());
             n->setProperty("threed_task_id", result.taskId.toStdString());
             n->setProperty("threed_error", "");
-            n->setOutputImagePath(result.output.renderedImageUrl.toStdString());
-            m_nodeOutputs[nodeId] = result.output.modelUrl;
-            m_portOutputs[{nodeId, "out_mesh"}] = result.output.modelUrl;
-            m_portOutputs[{nodeId, "out_rendered"}] = PortValue::images({result.output.renderedImageUrl});
+            n->setOutputImagePath(result.renderUrl.toStdString());
+            m_nodeOutputs[nodeId] = result.modelUrl;
+            m_portOutputs[{nodeId, "out_mesh"}] = result.modelUrl;
+            m_portOutputs[{nodeId, "out_rendered"}] = PortValue::images({result.renderUrl});
             emit stepCompleted(title, true);
             processNextNode(scene, index + 1, onComplete);
         });

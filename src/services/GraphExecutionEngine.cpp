@@ -3,7 +3,7 @@
 #include "GraphExecutionContext.h"
 #include "GeminiClient.h"
 #include "AudioService.h"
-#include "TripoClient.h"
+#include "ThreeDProvider.h"
 #include "core/batch/BatchPrepareNodeState.h"
 #include "ImageEditorPlan.h"
 #include "ImageInputService.h"
@@ -65,7 +65,7 @@ void GraphExecutionEngine::cancelExecution() {
     if (!m_activeTripoTask.isEmpty()) {
         const auto id = m_activeTripoTask;
         m_activeTripoTask.clear();
-        TripoClient::instance().cancelTask(id);
+        ThreeDProviders::cancel(id);
     }
     auto complete = std::move(m_completion);
     m_cancelled = true;
