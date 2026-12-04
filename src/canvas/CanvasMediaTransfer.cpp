@@ -368,6 +368,7 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
                 for (int i = 0; i < layout.slotCount() && slot < 0; ++i)
                     if (layout.images[size_t(i)].empty()) slot = i;
                 hitNode->setProperty("threed_tab", "preview3d");
+                if (layout.textMode) hitNode->setProperty("threed_mode", "image_to_3d"); // a dropped image means image input
                 setThreeDSlotImage(hitNode, std::max(slot, 0), QString::fromStdString(pathStd));
                 emit statusMessageChanged("Assigned image to 3D Generation");
                 acceptImageDrop(event);

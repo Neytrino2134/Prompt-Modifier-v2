@@ -3,10 +3,10 @@
 #include "ThreeDGeneratorLayout.h"
 #include "services/TripoClient.h"
 #include "services/TripoModels.h"
+#include "services/ThreeDNodeRequest.h"
 namespace {
-bool threeDKeyMissing() {
-    const auto &tripo = Services::TripoClient::instance();
-    return !tripo.isEnabled() || !tripo.hasApiKey();
+bool threeDKeyMissing(const Canvas::NodeEntity &node) {
+    return !Services::ThreeDNode::provider(node).hasCredentials();
 }
 } // namespace
 #include "TextFieldScroll.h"
@@ -221,7 +221,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             if (node->getKind() == Canvas::NodeKind::ThreeDGenerator) {
                 const int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
                                         ? -1
-                                        : Canvas::ThreeDGeneratorLayout(*node, threeDKeyMissing()).hit(QPointF(localX, localY));
+                                        : Canvas::ThreeDGeneratorLayout(*node, threeDKeyMissing(*node)).hit(QPointF(localX, localY));
                 if (node->getHoveredEditorControl() != control) {
                     node->setHoveredEditorControl(control);
                     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
@@ -353,7 +353,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                                                                  : Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::ThreeDGenerator) {
                     const QPointF local(localX, localY);
-                    setCursor(Canvas::ThreeDGeneratorLayout(*node, threeDKeyMissing()).hit(local) >= 0 ? Qt::PointingHandCursor
+                    setCursor(Canvas::ThreeDGeneratorLayout(*node, threeDKeyMissing(*node)).hit(local) >= 0 ? Qt::PointingHandCursor
                               : Canvas::NodeLayout::hitTestTextField(*node, local)                        ? Qt::IBeamCursor
                                                                                                           : Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::PromptProcessor) {
@@ -532,10 +532,16 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         } else if (textHover->getKind() == Canvas::NodeKind::ThreeDGenerator) {
             using L = Canvas::ThreeDGeneratorLayout;
             const int control = textHover->getHoveredEditorControl();
-            const L layout(*textHover, threeDKeyMissing());
+            const L layout(*textHover, threeDKeyMissing(*textHover));
             QString title, description;
             switch (control) {
-            case L::TabMultiview: title = L::text("Multiview to 3D", "Мультивью в 3D"); description = L::text("Front view is required; left, back and right are optional.", "Нужен вид спереди; слева, сзади и справа — по желанию."); break;
+            case L::ProviderTripo: title = "Tripo"; description = L::text("Tripo API: image or multiview to 3D.", "Tripo API: изображение или мультивью в 3D."); break;
+            case L::ProviderHy3d: title = "Tencent Hy3D 3.6"; description = L::text("Through Tencent TokenHub: one image or a text prompt. About 70 credits ($1.40) per textured model.", "Через Tencent TokenHub: одно изображение или текст. Около 70 кредитов ($1.40) за модель с текстурой."); break;
+            case L::OptBake: title = L::text("Bake lighting into the texture", "Запечь освещение в текстуру"); break;
+            case L::OptStyle: title = L::text("Style (text input only)", "Стиль (только для текста)"); break;
+            case L::TabMultiview:
+                if (layout.hy3d) { title = L::text("Text to 3D", "Текст в 3D"); description = L::text("The prompt below is sent to Hy3D; no image.", "В Hy3D отправляется промпт ниже, без изображения."); break; }
+                title = L::text("Multiview to 3D", "Мультивью в 3D"); description = L::text("Front view is required; left, back and right are optional.", "Нужен вид спереди; слева, сзади и справа — по желанию."); break;
             case L::TabImage: title = L::text("Image to 3D", "Изображение в 3D"); description = L::text("One source image.", "Одно исходное изображение."); break;
             case L::KeyBanner: title = L::text("Open API keys", "Открыть ключи API"); break;
             case L::ViewInputs: title = L::text("Input images", "Входные изображения"); break;
@@ -548,23 +554,34 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             case L::ModelPrev: title = L::text("Previous model", "Предыдущая модель"); break;
             case L::ModelNext: title = L::text("Next model", "Следующая модель"); break;
             case L::ModelName:
+                if (layout.hy3d) { title = L::text("Hy3D model", "Модель Hy3D"); description = Services::ThreeDNode::model(*textHover); break; }
                 title = L::text("Tripo model", "Модель Tripo");
                 description = QString::fromStdString(textHover->getProperty("threed_model_version", Services::Tripo::kDefaultModel)) + "\n" +
                               L::text("H3.5 is a preview id; it is not in Tripo's public model table yet.", "H3.5 — превью-идентификатор, в публичной таблице моделей Tripo его пока нет.");
                 break;
-            case L::FaceLimit: title = L::text("Face limit", "Лимит полигонов"); description = L::text("Auto lets Tripo decide. The list stops at the model's ceiling.", "«Авто» — решает Tripo. Список ограничен максимумом модели."); break;
-            case L::Quality0: case L::Quality1: case L::Quality2: title = L::text("Texture quality", "Качество текстур"); break;
+            case L::FaceLimit:
+                title = L::text("Face limit", "Лимит полигонов");
+                description = layout.hy3d ? L::text("1K to 2M faces. Strict mode forces the exact count.", "От 1K до 2M полигонов. Strict задаёт точное число.")
+                                          : L::text("Auto lets Tripo decide. The list stops at the model's ceiling.", "«Авто» — решает Tripo. Список ограничен максимумом модели.");
+                break;
+            case L::Quality0: case L::Quality1: case L::Quality2: title = layout.hy3d ? L::text("Texture resolution", "Разрешение текстур") : L::text("Texture quality", "Качество текстур"); break;
             case L::OptTexture: title = L::text("Generate textures", "Генерировать текстуры"); break;
             case L::OptPbr: title = L::text("PBR materials (roughness, metallic)", "PBR-материалы (шероховатость, металличность)"); break;
-            case L::OptQuad: title = L::text("Quad topology; Tripo returns FBX", "Четырёхугольная сетка; Tripo вернёт FBX"); break;
-            case L::OptAutoSave: title = L::text("Save the .GLB to the 3D Models folder when done", "Сохранять .GLB в папку 3D Models по готовности"); break;
+            case L::OptQuad: title = layout.hy3d ? L::text("Fewer texture seams (less detail)", "Меньше швов текстуры (меньше детализации)")
+                                                 : L::text("Quad topology; Tripo returns FBX", "Четырёхугольная сетка; Tripo вернёт FBX"); break;
+            case L::OptAutoSave: title = layout.hy3d ? L::text("Hy3D results are always saved: TokenHub does not say how long its links live", "Результаты Hy3D сохраняются всегда: срок жизни ссылок TokenHub не указан")
+                                                     : L::text("Save the .GLB to the 3D Models folder when done", "Сохранять .GLB в папку 3D Models по готовности"); break;
             case L::Balance: title = L::text("Refresh Tripo credit balance", "Обновить баланс кредитов Tripo"); break;
             case L::LoadTask: title = L::text("Load a task by ID", "Загрузить задачу по ID"); description = L::text("Reads an existing task; spends no credits.", "Читает существующую задачу; кредиты не тратит."); break;
             case L::CopyTask: title = L::text("Copy task ID", "Копировать ID задачи"); break;
             case L::DismissError: title = L::text("Dismiss", "Скрыть"); break;
             case L::Generate: title = layout.busy ? L::text("Stop watching the task", "Остановить отслеживание") : L::text("Generate 3D model", "Сгенерировать 3D-модель");
-                description = layout.busy ? L::text("Tripo has no cancel call; the task may still finish and use credits.", "У Tripo нет отмены: задача может завершиться и списать кредиты.")
-                                          : L::text("Spends Tripo credits.", "Тратит кредиты Tripo.");
+                if (layout.hy3d)
+                    description = layout.busy ? L::text("TokenHub has no cancel: the task keeps running and its credits are charged.", "У TokenHub нет отмены: задача продолжится, кредиты спишутся.")
+                                              : L::text("Spends TokenHub credits: ", "Тратит кредиты TokenHub: ") + Services::ThreeDNode::priceEstimate(*textHover);
+                else
+                    description = layout.busy ? L::text("Tripo has no cancel call; the task may still finish and use credits.", "У Tripo нет отмены: задача может завершиться и списать кредиты.")
+                                              : L::text("Spends Tripo credits.", "Тратит кредиты Tripo.");
                 break;
             case L::SaveGlb: title = L::text("Save .GLB as...", "Сохранить .GLB как..."); break;
             case L::OpenViewer: title = L::text("Open 3D viewer", "Открыть 3D-просмотр"); break;

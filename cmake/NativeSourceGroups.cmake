@@ -390,6 +390,7 @@ set(SOURCES
     src/services/TripoClient.h
     src/services/TripoClient.cpp
     src/services/ThreeDProvider.h
+    src/services/ThreeDNodeRequest.h
     src/services/ThreeDProviders.cpp
     src/services/TripoProvider.h
     src/services/TripoProvider.cpp

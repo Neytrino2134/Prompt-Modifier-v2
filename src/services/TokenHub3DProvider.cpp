@@ -15,6 +15,16 @@ ThreeDResult fromTokenHub(const TokenHub3DResult &result) {
     out.errorMessage = result.errorMessage;
     return out;
 }
+
+// The node and batch know "uploading", "queued" and "running" (as Tripo reports them).
+ThreeDProvider::Progress commonProgress(ThreeDProvider::Progress progress) {
+    return [progress = std::move(progress)](int value, const QString &status) {
+        if (!progress) return;
+        if (status == "in_progress") progress(value, "running");
+        else if (status == "queued" || status.startsWith("waiting")) progress(value, "queued");
+        else progress(value, "Uploading");
+    };
+}
 } // namespace
 
 TokenHub3DProvider::TokenHub3DProvider(TokenHub3DClient &client, QObject *parent) : ThreeDProvider(parent), m_client(client) {
@@ -99,13 +109,13 @@ QString TokenHub3DProvider::startGeneration(const ThreeDRequest &request, Progre
         });
         return id;
     }
-    return m_client.startGeneration(req, std::move(progress), [done = std::move(done)](bool ok, const TokenHub3DResult &result) {
+    return m_client.startGeneration(req, commonProgress(std::move(progress)), [done = std::move(done)](bool ok, const TokenHub3DResult &result) {
         if (done) done(ok, fromTokenHub(result));
     });
 }
 
 QString TokenHub3DProvider::resumeGeneration(const QString &remoteId, const QString &model, Progress progress, Done done) {
-    return m_client.resumeGeneration(remoteId, model, std::move(progress), [done = std::move(done)](bool ok, const TokenHub3DResult &result) {
+    return m_client.resumeGeneration(remoteId, model, commonProgress(std::move(progress)), [done = std::move(done)](bool ok, const TokenHub3DResult &result) {
         if (done) done(ok, fromTokenHub(result));
     });
 }

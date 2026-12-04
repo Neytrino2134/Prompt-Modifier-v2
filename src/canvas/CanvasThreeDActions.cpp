@@ -1,7 +1,9 @@
 #include "modelviewer/GlbPreviewSession.h"
 #include "CanvasWidgetSupport.h"
 #include "services/TripoModels.h"
-#include "services/ThreeDProvider.h"
+#include "services/ThreeDNodeRequest.h"
+#include "services/TokenHub3DModels.h"
+#include <QDateTime>
 #include "ThreeDGeneratorLayout.h"
 #include "app/ApiKeysWindow.h"
 #include "app/UnifiedMenuStyle.h"
@@ -94,13 +96,22 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
         UI::PopupMotion::prepareMenu(&menu);
         return menu.exec(event ? event->globalPosition().toPoint() : QCursor::pos());
     };
+    auto &provider = providerFor(*node);
+    const bool hy3d = layout.hy3d;
     const auto setModel = [&](const QString &id) {
+        if (hy3d) {
+            node->setProperty("threed_hy_model", id.toStdString());
+            node->setProperty("threed_hy_faces", "0");
+            refreshThreeDNode(node);
+            return;
+        }
         node->setProperty("threed_model_version", id.toStdString());
         node->setProperty("threed_face_limit", "0");
         const auto *option = Services::Tripo::findModel(id);
         if (!option || option->maxQuadFaces == 0) node->setProperty("threed_quad_mesh", "false");
         refreshThreeDNode(node);
     };
+    const QString currentModel = Services::ThreeDNode::model(*node);
 
     if (control < 0) {
         if (Canvas::NodeLayout::hitTestTextField(*node, local))
@@ -112,7 +123,18 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
         return;
 
     switch (control) {
-    case L::TabMultiview: set("threed_mode", "multiview_to_3d"); return;
+    case L::ProviderTripo: case L::ProviderHy3d: {
+        const bool toHy3d = control == L::ProviderHy3d;
+        if (toHy3d == hy3d) return;
+        // Multiview has no Hy3D counterpart yet and Tripo has no text input: both fall back to one image.
+        const auto mode = node->getProperty("threed_mode", "multiview_to_3d");
+        if ((toHy3d && mode == "multiview_to_3d") || (!toHy3d && mode == "text_to_3d"))
+            node->setProperty("threed_mode", "image_to_3d");
+        node->setProperty("threed_error", "");
+        set("threed_provider", toHy3d ? "hy3d" : "tripo");
+        return;
+    }
+    case L::TabMultiview: set("threed_mode", hy3d ? "text_to_3d" : "multiview_to_3d"); return;
     case L::TabImage: set("threed_mode", "image_to_3d"); return;
     case L::KeyBanner: {
         ApiKeysWindow window(this);
@@ -150,28 +172,51 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
         setThreeDSlotImage(node, control - L::SlotClear0, {});
         return;
     case L::ModelPrev: case L::ModelNext: {
-        const auto &list = Services::Tripo::models();
-        const auto current = Services::Tripo::normalizeModel(QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel)));
+        const auto list = provider.models();
         int index = 0;
-        while (index < int(list.size()) && current != QLatin1String(list[size_t(index)].id)) ++index;
+        while (index < int(list.size()) && currentModel != list[size_t(index)].id) ++index;
         index = std::clamp(index + (control == L::ModelNext ? 1 : -1), 0, int(list.size()) - 1);
-        setModel(QString::fromLatin1(list[size_t(index)].id));
+        setModel(list[size_t(index)].id);
         return;
     }
     case L::ModelName: {
         QMenu menu(this);
-        const auto current = Services::Tripo::normalizeModel(QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel)));
-        for (const auto &option : Services::Tripo::models()) {
-            auto *action = menu.addAction(QString("%1  ·  %2   (%3)").arg(QString::fromLatin1(option.label), QString::fromLatin1(option.badge), QString::fromLatin1(option.id)));
-            action->setData(QString::fromLatin1(option.id));
+        for (const auto &option : provider.models()) {
+            auto *action = menu.addAction(QString("%1  ·  %2   (%3)").arg(option.label, option.badge, option.id));
+            action->setData(option.id);
             action->setCheckable(true);
-            action->setChecked(current == QLatin1String(option.id));
+            action->setChecked(currentModel == option.id);
         }
         if (auto *chosen = popup(menu); chosen && m_scene.getEntity(node->getId()) == node)
             setModel(chosen->data().toString());
         return;
     }
     case L::FaceLimit: {
+        if (hy3d) {
+            const auto caps = provider.capabilities(currentModel);
+            const int current = std::atoi(node->getProperty("threed_hy_faces", "0").c_str());
+            QMenu menu(this);
+            for (const int faces : {0, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000, 1500000, 2000000}) {
+                if (faces > 0 && (faces < caps.minFaces || faces > caps.maxFaces)) continue;
+                const QString text = faces == 0 ? L::text("Auto (Hy3D default, up to 2M)", "Авто (по умолчанию Hy3D, до 2M)")
+                                     : faces >= 1000000 ? QString::number(faces / 1000000.0, 'g', 2) + "M"
+                                                        : QString::number(faces / 1000) + "K";
+                auto *action = menu.addAction(text);
+                action->setData(faces);
+                action->setCheckable(true);
+                action->setChecked(faces == current);
+            }
+            menu.addSeparator();
+            auto *strict = menu.addAction(L::text("Exact face count (strict mode)", "Точное число полигонов (strict)"));
+            strict->setData(-1);
+            strict->setCheckable(true);
+            strict->setChecked(node->getProperty("threed_hy_face_strict", "false") == "true");
+            if (auto *chosen = popup(menu); chosen && m_scene.getEntity(node->getId()) == node) {
+                if (chosen->data().toInt() < 0) set("threed_hy_face_strict", toggle("threed_hy_face_strict", "false"));
+                else set("threed_hy_faces", std::to_string(chosen->data().toInt()));
+            }
+            return;
+        }
         const auto *option = Services::Tripo::findModel(Services::Tripo::normalizeModel(QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel))));
         const bool quad = node->getProperty("threed_quad_mesh", "false") == "true";
         const int max = option ? (quad && option->maxQuadFaces ? option->maxQuadFaces : option->maxFaces) : 500000;
@@ -192,23 +237,58 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
         return;
     }
     case L::Quality0: case L::Quality1: case L::Quality2: {
+        if (hy3d) {
+            if (node->getProperty("threed_hy_texture", "true") != "true") return;
+            set("threed_hy_tex_res", Services::TokenHub3D::kTextureResolutions[control - L::Quality0]);
+            return;
+        }
         if (node->getProperty("threed_texture", "true") != "true") return;
         static const char *values[] = {"standard", "detailed", "extreme"};
         set("threed_texture_quality", values[control - L::Quality0]);
         return;
     }
-    case L::OptTexture: set("threed_texture", toggle("threed_texture", "true")); return;
+    case L::OptTexture:
+        if (hy3d) set("threed_hy_texture", toggle("threed_hy_texture", "true"));
+        else set("threed_texture", toggle("threed_texture", "true"));
+        return;
     case L::OptPbr:
+        if (hy3d) {
+            if (node->getProperty("threed_hy_texture", "true") == "true") set("threed_hy_pbr", toggle("threed_hy_pbr", "false"));
+            return;
+        }
         if (node->getProperty("threed_texture", "true") == "true") set("threed_pbr", toggle("threed_pbr", "true"));
         return;
+    case L::OptBake:
+        if (node->getProperty("threed_hy_texture", "true") == "true") set("threed_hy_bake", toggle("threed_hy_bake", "false"));
+        return;
+    case L::OptStyle: {
+        if (!layout.textMode) return;
+        QMenu menu(this);
+        const auto current = node->getProperty("threed_hy_style", "");
+        for (const auto &option : Services::TokenHub3D::styles()) {
+            auto *action = menu.addAction(QString::fromLatin1(option.label));
+            action->setData(QString::fromLatin1(option.id));
+            action->setCheckable(true);
+            action->setChecked(current == option.id);
+        }
+        if (auto *chosen = popup(menu); chosen && m_scene.getEntity(node->getId()) == node)
+            set("threed_hy_style", chosen->data().toString().toStdString());
+        return;
+    }
     case L::OptQuad: {
+        if (hy3d) {
+            if (node->getProperty("threed_hy_texture", "true") == "true") set("threed_hy_seamless", toggle("threed_hy_seamless", "false"));
+            return;
+        }
         const auto *option = Services::Tripo::findModel(Services::Tripo::normalizeModel(QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel))));
         if (!option || option->maxQuadFaces == 0) return;
         node->setProperty("threed_face_limit", "0");
         set("threed_quad_mesh", toggle("threed_quad_mesh", "false"));
         return;
     }
-    case L::OptAutoSave: set("threed_auto_save", toggle("threed_auto_save", "true")); return;
+    case L::OptAutoSave:
+        if (!hy3d) set("threed_auto_save", toggle("threed_auto_save", "true"));
+        return;
     case L::Balance:
         Services::TripoClient::instance().fetchBalance([this, weak = std::weak_ptr<Canvas::NodeEntity>(node)](bool ok, double balance, const QString &error) {
             const auto n = weak.lock();
@@ -221,11 +301,11 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
     case L::DismissError: set("threed_error", ""); return;
     case L::CopyTask:
         QGuiApplication::clipboard()->setText(QString::fromStdString(node->getProperty("threed_task_id", "")));
-        emit statusMessageChanged("Tripo task ID copied");
+        emit statusMessageChanged(provider.displayName() + " task ID copied");
         return;
     case L::LoadTask: {
         bool ok = false;
-        const QString id = QInputDialog::getText(this, L::text("Load Tripo task", "Загрузить задачу Tripo"),
+        const QString id = QInputDialog::getText(this, L::text("Load %1 task", "Загрузить задачу %1").arg(provider.displayName()),
                                                  L::text("Task ID (reads the task status; does not spend credits):",
                                                          "ID задачи (читает статус задачи, кредиты не тратит):"),
                                                  QLineEdit::Normal, QString::fromStdString(node->getProperty("threed_task_id", "")), &ok).trimmed();
@@ -239,7 +319,8 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
             if (!taskId.empty()) Services::ThreeDProviders::cancel(QString::fromStdString(taskId));
             node->setProperty("threed_status", "cancelled");
             refreshThreeDNode(node);
-            emit statusMessageChanged("Stopped watching the Tripo task; it may still finish on Tripo.");
+            emit statusMessageChanged(hy3d ? "Stopped watching the Hy3D task. TokenHub has no cancel: the task keeps running and its credits are charged."
+                                           : "Stopped watching the Tripo task; it may still finish on Tripo.");
         } else {
             triggerThreeDGenerate(node);
         }
@@ -303,7 +384,8 @@ void CanvasWidget::applyThreeDResult(Canvas::EntityId nodeId, bool success, cons
             refreshThreeDNode(node);
         });
     }
-    if (n->getProperty("threed_auto_save", "true") == "true") {
+    // TokenHub does not say how long its links live: Hy3D results are always saved.
+    if (n->getProperty("threed_auto_save", "true") == "true" || Services::ThreeDNode::isHy3d(*n)) {
         const auto path = Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Models,
                                                              Services::StoragePaths::stampedName(prefix, "glb"));
         Services::TripoClient::instance().downloadFile(modelUrl, path, [this, weak, modelUrl](bool ok, const QString &file, const QString &error) {
@@ -344,9 +426,10 @@ void CanvasWidget::startThreeDMonitoring(const std::shared_ptr<Canvas::NodeEntit
     node->setProperty("threed_progress", "0");
     node->setProperty("threed_error", "");
     node->setProperty("threed_task_id", remoteTaskId.toStdString());
+    node->setProperty("threed_started_at", std::to_string(QDateTime::currentMSecsSinceEpoch()));
     auto &provider = providerFor(*node);
     const auto job = provider.resumeGeneration(
-        remoteTaskId, QString::fromStdString(node->getProperty("threed_model_version", "")),
+        remoteTaskId, Services::ThreeDNode::model(*node),
         [this, nodeId](int progress, const QString &status) {
             auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
             if (!n) return;
@@ -371,35 +454,39 @@ void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntit
         return;
     }
 
-    Services::ThreeDRequest req;
-    req.mode = QString::fromStdString(node->getProperty("threed_mode", "multiview_to_3d"));
-    req.frontImagePath = QString::fromStdString(ThreeDLayout::slotPath(*node, 0));
-    if (req.mode == "multiview_to_3d") {
-        req.leftImagePath = QString::fromStdString(node->getProperty("threed_left_path", ""));
-        req.backImagePath = QString::fromStdString(node->getProperty("threed_back_path", ""));
-        req.rightImagePath = QString::fromStdString(node->getProperty("threed_right_path", ""));
-    }
-    req.model = QString::fromStdString(node->getProperty("threed_model_version", Services::Tripo::kDefaultModel));
-    req.texture = (node->getProperty("threed_texture", "true") == "true");
-    req.pbr = (node->getProperty("threed_pbr", "true") == "true");
-    req.faceLimit = std::atoi(node->getProperty("threed_face_limit", "0").c_str());
-    req.prompt = QString::fromStdString(node->getProperty("threed_prompt", ""));
-    req.options = {{"texture_quality", QString::fromStdString(node->getProperty("threed_texture_quality", "standard"))},
-                   {"texture_alignment", QString::fromStdString(node->getProperty("threed_texture_alignment", "original_image"))},
-                   {"quad", node->getProperty("threed_quad_mesh", "false") == "true"}};
-
-    if (req.frontImagePath.isEmpty()) {
-        node->setProperty("threed_error", req.mode == "multiview_to_3d" ? "The front view is required." : "Add a source image first.");
-        refreshThreeDNode(node);
-        return;
+    Services::ThreeDRequest req = Services::ThreeDNode::settings(*node);
+    const QString prompt = QString::fromStdString(node->getProperty("threed_prompt", ""));
+    if (req.mode == "text_to_3d") {
+        req.prompt = prompt;
+        if (req.prompt.trimmed().isEmpty()) {
+            node->setProperty("threed_error", "Write a prompt for Text to 3D first.");
+            refreshThreeDNode(node);
+            return;
+        }
+    } else {
+        req.frontImagePath = QString::fromStdString(ThreeDLayout::slotPath(*node, 0));
+        if (req.mode == "multiview_to_3d") {
+            req.leftImagePath = QString::fromStdString(node->getProperty("threed_left_path", ""));
+            req.backImagePath = QString::fromStdString(node->getProperty("threed_back_path", ""));
+            req.rightImagePath = QString::fromStdString(node->getProperty("threed_right_path", ""));
+        }
+        // Tripo ignores the prompt; Hy3D would refuse image + prompt, and here the text only names the asset.
+        if (provider.id() != QLatin1String("hy3d")) req.prompt = prompt;
+        if (req.frontImagePath.isEmpty()) {
+            node->setProperty("threed_error", req.mode == "multiview_to_3d" ? "The front view is required." : "Add a source image first.");
+            refreshThreeDNode(node);
+            return;
+        }
     }
 
     node->setProperty("threed_status", "uploading");
     node->setProperty("threed_progress", "5");
     node->setProperty("threed_error", "");
     node->setProperty("threed_task_id", "");
+    node->setProperty("threed_started_at", std::to_string(QDateTime::currentMSecsSinceEpoch()));
     refreshThreeDNode(node);
-    emit statusMessageChanged("Uploading images to Tripo AI for 3D generation...");
+    emit statusMessageChanged(provider.id() == QLatin1String("hy3d") ? "Sending the request to Tencent Hy3D (TokenHub)..."
+                                                                      : "Uploading images to Tripo AI for 3D generation...");
 
     const Canvas::EntityId nodeId = node->getId();
     // Shows the remote task id as soon as the task is accepted, before the first status poll.

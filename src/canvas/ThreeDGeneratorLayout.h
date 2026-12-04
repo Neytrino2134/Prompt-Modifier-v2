@@ -19,14 +19,16 @@ struct ThreeDGeneratorLayout {
         Quality0, Quality1, Quality2,
         OptTexture, OptPbr, OptQuad, OptAutoSave,
         Balance, LoadTask, CopyTask, DismissError,
-        Generate, SaveGlb, OpenViewer
+        Generate, SaveGlb, OpenViewer,
+        ProviderTripo, ProviderHy3d, OptBake, OptStyle
     };
     static constexpr float kPanelHeader = 28.f, kBarHeight = 36.f, kStatusHeight = 26.f;
-    static constexpr float kPromptHeight = 74.f, kSettingsHeight = 166.f;
+    static constexpr float kPromptHeight = 74.f, kSettingsHeight = 166.f, kProviderHeight = 26.f;
     static constexpr std::array<const char *, 4> kViews{"front", "left", "back", "right"};
 
-    float x{16}, width, nodeH, tabsY, barY;
-    bool multiview, render, keyMissing, busy, hasModel, hasTask, hasError;
+    float x{16}, width, nodeH, providerY, tabsY, barY;
+    // hy3d: Tencent Hy3D. Its first tab is "Text to 3D" instead of "Multiview to 3D" (multiview is not supported yet).
+    bool hy3d, textMode, multiview, render, keyMissing, busy, hasModel, hasTask, hasError;
     std::array<std::string, 4> images;
 
     static QString text(const char *en, const char *ru) {
@@ -41,8 +43,11 @@ struct ThreeDGeneratorLayout {
     }
 
     ThreeDGeneratorLayout(const NodeEntity &node, bool apiKeyMissing)
-        : width(node.getBounds().width - 32), nodeH(node.getBounds().height), tabsY(node.getHeaderHeight() + 10),
-          barY(nodeH - 16 - kBarHeight), multiview(node.getProperty("threed_mode", "multiview_to_3d") == "multiview_to_3d"),
+        : width(node.getBounds().width - 32), nodeH(node.getBounds().height), providerY(node.getHeaderHeight() + 10),
+          tabsY(providerY + kProviderHeight + 6), barY(nodeH - 16 - kBarHeight),
+          hy3d(node.getProperty("threed_provider", "tripo") == "hy3d"),
+          textMode(hy3d && node.getProperty("threed_mode", "multiview_to_3d") == "text_to_3d"),
+          multiview(!hy3d && node.getProperty("threed_mode", "multiview_to_3d") == "multiview_to_3d"),
           render(node.getProperty("threed_tab", "preview3d") == "rendered"), keyMissing(apiKeyMissing),
           busy(isBusy(node.getProperty("threed_status", "idle"))),
           hasModel(!node.getProperty("threed_model_url", "").empty()), hasTask(!node.getProperty("threed_task_id", "").empty()),
@@ -50,20 +55,23 @@ struct ThreeDGeneratorLayout {
         for (int i = 0; i < 4; ++i) images[size_t(i)] = slotPath(node, i);
     }
 
-    int slotCount() const { return multiview ? 4 : 1; }
+    int slotCount() const { return textMode ? 0 : multiview ? 4 : 1; }
+    int optionCount() const { return hy3d ? 6 : 4; }
+    float settingsHeight() const { return hy3d ? kSettingsHeight + 28 : kSettingsHeight; }
     bool anyImage() const {
         for (int i = 0; i < slotCount(); ++i)
             if (!images[size_t(i)].empty()) return true;
         return false;
     }
 
+    QRectF provider(int i) const { return {x + i * (width + 6) / 2, providerY, (width - 6) / 2, kProviderHeight}; }
     QRectF tab(int i) const { return {x + i * (width + 6) / 2, tabsY, (width - 6) / 2, 34}; }
     float top() const { return tabsY + 42; }
     QRectF banner() const { return {x, top(), width, 30}; }
     float bodyTop() const { return keyMissing ? top() + 38 : top(); }
 
     float statusY() const { return barY - 8 - kStatusHeight; }
-    QRectF settingsPanel() const { return {x, statusY() - 8 - kSettingsHeight, width, kSettingsHeight}; }
+    QRectF settingsPanel() const { return {x, statusY() - 8 - settingsHeight(), width, settingsHeight()}; }
     QRectF promptPanel() const { return {x, settingsPanel().top() - 8 - kPromptHeight, width, kPromptHeight}; }
     QRectF imagePanel() const { return {x, bodyTop(), width, std::max(96.f, float(promptPanel().top()) - 8 - bodyTop())}; }
     QRectF imageArea() const { return imagePanel().adjusted(8, kPanelHeader, -8, -8); }
@@ -100,13 +108,17 @@ struct ThreeDGeneratorLayout {
     QRectF saveGlb() const { return {x + width - 2 * kBarHeight - 8, barY, kBarHeight, kBarHeight}; }
     QRectF generate() const { return {x, barY, width - 2 * kBarHeight - 16, kBarHeight}; }
 
+    int optionControl(int i) const { return i < 4 ? OptTexture + i : OptBake + (i - 4); }
+
     int hit(QPointF p) const {
+        for (int i = 0; i < 2; ++i)
+            if (provider(i).contains(p)) return ProviderTripo + i;
         for (int i = 0; i < 2; ++i)
             if (tab(i).contains(p)) return TabMultiview + i;
         if (keyMissing && banner().contains(p)) return KeyBanner;
         for (int i = 0; i < 2; ++i)
             if (view(i).contains(p)) return ViewInputs + i;
-        if (!render) {
+        if (!render && !textMode) {
             if (icon(imagePanel(), anyImage() ? 2 : 1).contains(p)) return Upload;
             if (icon(imagePanel(), anyImage() ? 1 : 0).contains(p)) return Paste;
             if (anyImage() && icon(imagePanel(), 0).contains(p)) return ClearAll;
@@ -115,15 +127,15 @@ struct ThreeDGeneratorLayout {
                 if (slot(i).contains(p)) return Slot0 + i;
             }
         }
-        if (balance().contains(p)) return Balance;
+        if (!hy3d && balance().contains(p)) return Balance;
         if (modelPrev().contains(p)) return ModelPrev;
         if (modelName().contains(p)) return ModelName;
         if (modelNext().contains(p)) return ModelNext;
         if (faceLimit().contains(p)) return FaceLimit;
         for (int i = 0; i < 3; ++i)
             if (quality(i).contains(p)) return Quality0 + i;
-        for (int i = 0; i < 4; ++i)
-            if (option(i).contains(p)) return OptTexture + i;
+        for (int i = 0; i < optionCount(); ++i)
+            if (option(i).contains(p)) return optionControl(i);
         if (hasError && !busy && statusIcon(0).contains(p)) return DismissError;
         const int shift = hasError && !busy ? 1 : 0;
         if (hasTask && statusIcon(shift).contains(p)) return CopyTask;
@@ -151,6 +163,8 @@ struct ThreeDGeneratorLayout {
         case FaceLimit: return faceLimit();
         case Quality0: case Quality1: case Quality2: return quality(c - Quality0);
         case OptTexture: case OptPbr: case OptQuad: case OptAutoSave: return option(c - OptTexture);
+        case OptBake: case OptStyle: return option(4 + c - OptBake);
+        case ProviderTripo: case ProviderHy3d: return provider(c - ProviderTripo);
         case Balance: return balance();
         case DismissError: return statusIcon(0);
         case CopyTask: return statusIcon(hasError && !busy ? 1 : 0);

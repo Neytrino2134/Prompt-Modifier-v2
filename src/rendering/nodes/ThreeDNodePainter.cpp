@@ -6,7 +6,9 @@
 #include "services/GlbModelLoader.h"
 #include "services/TripoModels.h"
 #include "services/TripoClient.h"
+#include "services/ThreeDNodeRequest.h"
 #include "app/VectorIcons.h"
+#include <QDateTime>
 #include "NodeButtonText.h"
 #include "canvas/ThreeDGeneratorLayout.h"
 #include <QFontMetricsF>
@@ -23,7 +25,11 @@ void paintThreeDGenerator(const NodePaintContext &context) {
     auto &p = context.painter;
     const auto &node = context.node;
     const auto &tripo = Services::TripoClient::instance();
-    const L layout(node, !tripo.isEnabled() || !tripo.hasApiKey());
+    auto &provider = Services::ThreeDNode::provider(node);
+    const L layout(node, !provider.hasCredentials());
+    const bool hy3d = layout.hy3d;
+    const QString modelId = Services::ThreeDNode::model(node);
+    const auto caps = provider.capabilities(modelId);
     const int hovered = node.getHoveredEditorControl();
     const bool busy = layout.busy;
 
@@ -68,7 +74,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
     };
     const auto checkbox = [&](int i, const QString &text, bool checked, bool enabled) {
         const auto rect = layout.option(i);
-        if (hovered == L::OptTexture + i && enabled) {
+        if (hovered == layout.optionControl(i) && enabled) {
             p.setPen(Qt::NoPen);
             p.setBrush(over);
             p.drawRoundedRect(rect, 6.0, 6.0);
@@ -111,18 +117,26 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         p.drawText(QRectF(area.x() + 8, area.center().y() + 2, area.width() - 16, 34), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, caption);
     };
 
-    // Mode tabs
+    // Provider switch
+    for (int i = 0; i < 2; ++i) {
+        const int id = L::ProviderTripo + i;
+        textButton(layout.provider(i), i ? QString("Tencent Hy3D") : QString("Tripo"), id, hy3d == (i == 1), !busy, proAccent);
+    }
+
+    // Mode tabs: Tripo has Multiview | Image, Hy3D has Text | Image.
     for (int i = 0; i < 2; ++i) {
         const auto rect = layout.tab(i);
         const int id = L::TabMultiview + i;
-        const bool checked = layout.multiview == (i == 0);
+        const bool checked = i == 0 ? (layout.multiview || layout.textMode) : !(layout.multiview || layout.textMode);
         face(rect, id, checked, !busy, accent);
         const QColor color = checked ? white : busy ? dimmed : ink;
-        glyph(QRectF(rect.left() + 8, rect.top(), 18, rect.height()), i ? Icon::Image : Icon::Grid2x2, 14, color);
+        glyph(QRectF(rect.left() + 8, rect.top(), 18, rect.height()), i ? Icon::Image : hy3d ? Icon::Cube3D : Icon::Grid2x2, 14, color);
         p.setPen(color);
         p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
         drawButtonText(p, rect.adjusted(30, 0, -8, 0),
-                       i ? L::text("Image to 3D", "Изображение в 3D") : L::text("Multiview to 3D", "Мультивью в 3D"), hovered == id && !busy);
+                       i ? L::text("Image to 3D", "Изображение в 3D")
+                         : hy3d ? L::text("Text to 3D", "Текст в 3D") : L::text("Multiview to 3D", "Мультивью в 3D"),
+                       hovered == id && !busy);
     }
 
     if (layout.keyMissing) {
@@ -136,8 +150,9 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         p.setPen(warning);
         p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
         drawButtonText(p, rect.adjusted(30, 0, -8, 0),
-                       tripo.isEnabled() ? L::text("Tripo API key is missing. Click to open API keys", "Нет ключа Tripo API. Нажмите, чтобы открыть ключи API")
-                                         : L::text("Tripo is turned off in Settings", "Tripo отключён в настройках"),
+                       hy3d ? L::text("TokenHub API key is missing. Click to open API keys", "Нет ключа TokenHub. Нажмите, чтобы открыть ключи API")
+                       : tripo.isEnabled() ? L::text("Tripo API key is missing. Click to open API keys", "Нет ключа Tripo API. Нажмите, чтобы открыть ключи API")
+                                           : L::text("Tripo is turned off in Settings", "Tripo отключён в настройках"),
                        hovered == L::KeyBanner);
     }
 
@@ -151,7 +166,11 @@ void paintThreeDGenerator(const NodePaintContext &context) {
     }
     textButton(layout.view(0), L::text("Inputs", "Входы"), L::ViewInputs, !layout.render, true, accent);
     textButton(layout.view(1), L::text("Render", "Рендер"), L::ViewRender, layout.render, true, accent);
-    if (!layout.render) {
+    if (!layout.render && layout.textMode) {
+        emptyWell(layout.imageArea(), false, false,
+                  L::text("Text to 3D: describe the object in the prompt below. No image is sent.",
+                          "Текст в 3D: опишите объект в промпте ниже. Изображение не отправляется."));
+    } else if (!layout.render) {
         const bool any = layout.anyImage();
         iconButton(L::icon(imagePanel, any ? 2 : 1), Icon::Folder, L::Upload, !busy);
         iconButton(L::icon(imagePanel, any ? 1 : 0), Icon::ClipboardPaste, L::Paste, !busy);
@@ -188,14 +207,16 @@ void paintThreeDGenerator(const NodePaintContext &context) {
     // Asset description (used to name the saved files)
     const auto promptPanel = layout.promptPanel();
     panel(promptPanel, panelFill);
-    panelTitle(promptPanel, L::text("Asset name / description", "Название / описание ассета"), 10);
+    panelTitle(promptPanel, layout.textMode ? L::text("Prompt for Hy3D (up to 1024 characters)", "Промпт для Hy3D (до 1024 символов)")
+                                            : L::text("Asset name / description", "Название / описание ассета"), 10);
     renderNodeTextField(p, node, "threed_prompt", context.textController);
 
     // Settings
     const auto settings = layout.settingsPanel();
     panel(settings, panelFill);
-    panelTitle(settings, L::text("Tripo generation", "Генерация Tripo"), 104);
-    {
+    panelTitle(settings, hy3d ? L::text("Hy3D generation (TokenHub)", "Генерация Hy3D (TokenHub)") : L::text("Tripo generation", "Генерация Tripo"),
+               hy3d ? 10 : 104);
+    if (!hy3d) {
         const QString balance = QString::fromStdString(node.getProperty("threed_balance", ""));
         face(layout.balance(), L::Balance, false, true, accent);
         glyph(QRectF(layout.balance().left() + 4, layout.balance().top(), 18, layout.balance().height()), Icon::GenerationBolt, 12, warning);
@@ -204,38 +225,65 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         drawButtonText(p, layout.balance().adjusted(22, 0, -4, 0), balance.isEmpty() ? L::text("Credits", "Кредиты") : balance + " cr",
                        hovered == L::Balance);
     }
-    const QString model = Services::Tripo::normalizeModel(QString::fromStdString(node.getProperty("threed_model_version", Services::Tripo::kDefaultModel)));
-    const auto *option = Services::Tripo::findModel(model);
-    const auto &models = Services::Tripo::models();
-    const bool first = option == &models.front(), last = option == &models.back();
+    const auto models = provider.models();
+    int modelIndex = 0;
+    while (modelIndex < int(models.size()) && models[size_t(modelIndex)].id != modelId) ++modelIndex;
+    const bool known = modelIndex < int(models.size());
+    const bool first = !known || modelIndex == 0, last = !known || modelIndex == int(models.size()) - 1;
     iconButton(layout.modelPrev(), Icon::ChevronLeft, L::ModelPrev, !busy && !first, ink);
     face(layout.modelName(), L::ModelName, false, !busy, accent);
     glyph(QRectF(layout.modelName().left() + 6, layout.modelName().top(), 18, 30), Icon::Cube3D, 14, busy ? dimmed : UI::Theme::primary());
     p.setPen(busy ? dimmed : ink);
     p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
     {
-        const QString text = option ? QString("%1  ·  %2").arg(QString::fromLatin1(option->label), QString::fromLatin1(option->badge)) : model;
+        const QString text = known ? QString("%1  ·  %2").arg(models[size_t(modelIndex)].label, models[size_t(modelIndex)].badge) : modelId;
         drawButtonText(p, layout.modelName().adjusted(28, 0, -6, 0), text, hovered == L::ModelName && !busy);
     }
     iconButton(layout.modelNext(), Icon::ChevronRight, L::ModelNext, !busy && !last, ink);
     {
-        const int faces = std::atoi(node.getProperty("threed_face_limit", "0").c_str());
-        const QString value = faces <= 0 ? L::text("Auto", "Авто")
-                              : faces >= 1000000 ? QString::number(faces / 1000000.0, 'g', 2) + "M"
-                                                 : QString::number(faces / 1000) + "K";
+        const int faces = std::atoi(node.getProperty(hy3d ? "threed_hy_faces" : "threed_face_limit", "0").c_str());
+        QString value = faces <= 0 ? L::text("Auto", "Авто")
+                        : faces >= 1000000 ? QString::number(faces / 1000000.0, 'g', 2) + "M"
+                                           : QString::number(faces / 1000) + "K";
+        if (hy3d && faces > 0 && node.getProperty("threed_hy_face_strict", "false") == "true") value += L::text(" exact", " точно");
         textButton(layout.faceLimit(), L::text("Faces: ", "Полигоны: ") + value + "  ▾", L::FaceLimit, false, !busy, accent);
     }
-    const bool texture = node.getProperty("threed_texture", "true") == "true";
-    const std::string quality = node.getProperty("threed_texture_quality", "standard");
-    static const char *qualities[3][3] = {{"standard", "Standard", "Стандарт"}, {"detailed", "Detailed", "Детально"}, {"extreme", "Extreme 8K", "Экстрим 8K"}};
-    for (int i = 0; i < 3; ++i)
-        textButton(layout.quality(i), L::text(qualities[i][1], qualities[i][2]), L::Quality0 + i, quality == qualities[i][0], texture && !busy, accent);
-    const bool quadSupported = option && option->maxQuadFaces > 0;
-    checkbox(0, L::text("Textures", "Текстуры"), texture, !busy);
-    checkbox(1, L::text("PBR materials", "PBR-материалы"), texture && node.getProperty("threed_pbr", "true") == "true", texture && !busy);
-    checkbox(2, quadSupported ? L::text("Quad mesh (FBX)", "Квады (FBX)") : L::text("Quad mesh: not on this model", "Квады: нет у модели"),
-             quadSupported && node.getProperty("threed_quad_mesh", "false") == "true", quadSupported && !busy);
-    checkbox(3, L::text("Auto-save .GLB", "Автосохранение .GLB"), node.getProperty("threed_auto_save", "true") == "true", true);
+    if (hy3d) {
+        const bool texture = node.getProperty("threed_hy_texture", "true") == "true";
+        const std::string resolution = node.getProperty("threed_hy_tex_res", Services::TokenHub3D::kDefaultTextureResolution);
+        for (int i = 0; i < 3; ++i) {
+            const char *res = Services::TokenHub3D::kTextureResolutions[i];
+            textButton(layout.quality(i), L::text("Texture ", "Текстура ") + QString::fromLatin1(res).toUpper(), L::Quality0 + i,
+                       resolution == res, texture && !busy, accent);
+        }
+        checkbox(0, L::text("Textures (off: white model)", "Текстуры (выкл.: белая модель)"), texture, !busy);
+        checkbox(1, L::text("PBR materials", "PBR-материалы"), texture && node.getProperty("threed_hy_pbr", "false") == "true", texture && !busy);
+        checkbox(2, L::text("Seamless texture", "Текстура без швов"), texture && node.getProperty("threed_hy_seamless", "false") == "true", texture && !busy);
+        // TokenHub does not say how long result links live, so the GLB is always saved.
+        checkbox(3, L::text("Save .GLB (always for Hy3D)", "Сохранять .GLB (всегда для Hy3D)"), true, false);
+        checkbox(4, L::text("Bake lighting", "Запечь освещение"), texture && node.getProperty("threed_hy_bake", "false") == "true", texture && !busy);
+        {
+            const QString style = QString::fromStdString(node.getProperty("threed_hy_style", ""));
+            QString name = L::text("None", "Нет");
+            for (const auto &option : Services::TokenHub3D::styles())
+                if (!style.isEmpty() && style == QLatin1String(option.id)) name = QString::fromLatin1(option.label);
+            const bool enabled = layout.textMode && !busy;
+            textButton(layout.option(5), (layout.textMode ? L::text("Style: ", "Стиль: ") + name : L::text("Style: text input only", "Стиль: только для текста")) + "  ▾",
+                       L::OptStyle, false, enabled, accent);
+        }
+    } else {
+        const bool texture = node.getProperty("threed_texture", "true") == "true";
+        const std::string quality = node.getProperty("threed_texture_quality", "standard");
+        static const char *qualities[3][3] = {{"standard", "Standard", "Стандарт"}, {"detailed", "Detailed", "Детально"}, {"extreme", "Extreme 8K", "Экстрим 8K"}};
+        for (int i = 0; i < 3; ++i)
+            textButton(layout.quality(i), L::text(qualities[i][1], qualities[i][2]), L::Quality0 + i, quality == qualities[i][0], texture && !busy, accent);
+        const bool quadSupported = caps.quad;
+        checkbox(0, L::text("Textures", "Текстуры"), texture, !busy);
+        checkbox(1, L::text("PBR materials", "PBR-материалы"), texture && node.getProperty("threed_pbr", "true") == "true", texture && !busy);
+        checkbox(2, quadSupported ? L::text("Quad mesh (FBX)", "Квады (FBX)") : L::text("Quad mesh: not on this model", "Квады: нет у модели"),
+                 quadSupported && node.getProperty("threed_quad_mesh", "false") == "true", quadSupported && !busy);
+        checkbox(3, L::text("Auto-save .GLB", "Автосохранение .GLB"), node.getProperty("threed_auto_save", "true") == "true", true);
+    }
 
     // Status: progress, error, task id
     {
@@ -258,9 +306,17 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         if (!busy) iconButton(layout.statusIcon(icons++), Icon::ReloadArrow, L::LoadTask);
         QString text;
         QColor color = ink;
-        if (busy) text = L::text("Tripo: ", "Tripo: ") + QString::fromStdString(status) + QString(" · %1%").arg(progress);
+        if (busy && hy3d) {
+            // TokenHub reports no percentage: show the state and the time since the task started.
+            const qint64 started = QString::fromStdString(node.getProperty("threed_started_at", "0")).toLongLong();
+            const qint64 seconds = started > 0 ? std::max<qint64>(0, (QDateTime::currentMSecsSinceEpoch() - started) / 1000) : 0;
+            text = "Hy3D: " + QString::fromStdString(status) + QString(" · %1:%2").arg(seconds / 60).arg(seconds % 60, 2, 10, QChar('0'));
+        }
+        else if (busy) text = L::text("Tripo: ", "Tripo: ") + QString::fromStdString(status) + QString(" · %1%").arg(progress);
         else if (layout.hasError) { text = error; color = danger; }
         else if (status == "success") { text = L::text("3D model ready", "3D-модель готова"); color = UI::Theme::emerald(); }
+        else if ((status == "cancelled" || status == "interrupted") && hy3d)
+            text = L::text("Stopped watching. Hy3D keeps running and bills the task", "Отслеживание остановлено. Hy3D продолжит задачу и спишет кредиты");
         else if (status == "cancelled" || status == "interrupted") text = L::text("Stopped. The task may still finish on Tripo", "Остановлено. Задача на Tripo может завершиться");
         else text = L::text("Ready", "Готово к генерации");
         if (!task.isEmpty() && !layout.hasError) text += "  ·  " + task.left(14) + (task.size() > 14 ? "…" : "");
@@ -272,7 +328,10 @@ void paintThreeDGenerator(const NodePaintContext &context) {
 
     // Action bar
     {
-        const bool canRun = !layout.keyMissing && (busy || !layout.images[0].empty());
+        const bool hasInput = layout.textMode ? !QString::fromStdString(node.getProperty("threed_prompt", "")).trimmed().isEmpty()
+                                              : !layout.images[0].empty();
+        const bool canRun = !layout.keyMissing && (busy || hasInput);
+        const QString price = busy ? QString() : Services::ThreeDNode::priceEstimate(node);
         const auto rect = layout.generate();
         p.setPen(Qt::NoPen);
         p.setBrush(!canRun ? rest : busy ? (hovered == L::Generate ? danger : danger.darker(130)) : hovered == L::Generate ? accent.lighter(125) : accent);
@@ -281,7 +340,16 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         glyph(QRectF(rect.left() + 10, rect.top(), 20, rect.height()), busy ? Icon::MediaStop : Icon::Cube3D, 15, color);
         p.setPen(color);
         p.setFont(makeNodeFont(8.5f, QFont::DemiBold));
-        drawButtonText(p, rect.adjusted(34, 0, -8, 0),
+        double priceWidth = 0;
+        if (!price.isEmpty()) {
+            p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+            priceWidth = QFontMetricsF(p.font()).horizontalAdvance(price) + 12;
+            p.setPen(canRun ? white : dimmed);
+            p.drawText(QRectF(rect.right() - priceWidth - 4, rect.top(), priceWidth, rect.height()), Qt::AlignVCenter | Qt::AlignRight, price);
+            p.setPen(color);
+        }
+        p.setFont(makeNodeFont(8.5f, QFont::DemiBold));
+        drawButtonText(p, rect.adjusted(34, 0, -8 - priceWidth, 0),
                        busy ? L::text("Stop monitoring", "Остановить") : L::text("Generate 3D model", "Сгенерировать 3D-модель"),
                        hovered == L::Generate && canRun);
         iconButton(layout.saveGlb(), Icon::Save, L::SaveGlb, layout.hasModel);

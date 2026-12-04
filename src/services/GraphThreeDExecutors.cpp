@@ -1,7 +1,7 @@
 #include "GraphExecutionEngine.h"
 #include "GeminiClient.h"
 #include "AudioService.h"
-#include "ThreeDProvider.h"
+#include "ThreeDNodeRequest.h"
 #include "core/batch/BatchPrepareNodeState.h"
 #include "ImageEditorPlan.h"
 #include "ImageInputService.h"
@@ -119,28 +119,23 @@ void GraphExecutionEngine::executeThreeDGenerator(NodeExecutionContext &context)
             onComplete(false, message);
         return;
     }
-    ThreeDRequest request;
     auto property = [&](const char *key, const char *fallback = "") {
         return QString::fromStdString(config->getProperty(key, fallback));
     };
-    auto &provider = ThreeDProviders::get(property("threed_provider", ThreeDProviders::kDefault));
-    request.mode = property("threed_mode", "multiview_to_3d");
-    request.frontImagePath = property("threed_front_path");
-    if (request.frontImagePath.isEmpty())
-        request.frontImagePath = incomingImage.split(';').first();
-    request.leftImagePath = property("threed_left_path");
-    request.backImagePath = property("threed_back_path");
-    request.rightImagePath = property("threed_right_path");
+    auto &provider = ThreeDNode::provider(*config);
+    ThreeDRequest request = ThreeDNode::settings(*config);
     request.prompt = incomingText;
-    request.model = property("threed_model_version", "v3.1-20260211");
-    request.texture = property("threed_texture", "true") == "true";
-    request.pbr = property("threed_pbr", "true") == "true";
-    request.faceLimit = property("threed_face_limit", "0").toInt();
-    request.options = {{"texture_quality", property("threed_texture_quality", "standard")},
-                       {"texture_alignment", property("threed_texture_alignment", "original_image")},
-                       {"quad", property("threed_quad_mesh", "false") == "true"},
-                       {"model_seed", property("threed_model_seed", "-1").toInt()},
-                       {"texture_seed", property("threed_texture_seed", "-1").toInt()}};
+    if (request.mode == "text_to_3d") {
+        // Hy3D text to 3D: the incoming text, else the node's own prompt.
+        if (request.prompt.trimmed().isEmpty()) request.prompt = property("threed_prompt");
+    } else {
+        request.frontImagePath = property("threed_front_path");
+        if (request.frontImagePath.isEmpty())
+            request.frontImagePath = incomingImage.split(';').first();
+        request.leftImagePath = property("threed_left_path");
+        request.backImagePath = property("threed_back_path");
+        request.rightImagePath = property("threed_right_path");
+    }
     m_activeTripoNode = node;
     node->setProperty("threed_status", "uploading");
     m_activeTripoTask = provider.startGeneration(
