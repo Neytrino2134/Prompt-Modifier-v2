@@ -50,7 +50,10 @@ Sequence:
 3. `unreal.run_ue`, same arguments, approved. Uses saved Unreal Integration
    settings for FBX/GLB, LOD/Nanite, image targets, diagnostics and finalization.
    Defaults are both representations, overview + MID images, overview wireframe
-   + player collision and finalization enabled. Video is not included.
+   + player collision and finalization enabled. Video · Turntable 360° is on by
+   default: after a passed prepare/render one MP4 per model (MID, 16:9 1K, 60 fps,
+   5 s) goes to `<UE export>/Pack_*_Animations` (`data.video`); `video: false`
+   skips it, `unreal.render_video` renders it again for the pack's last UE job.
 4. If requested, `unreal.run_uefn`, `pack_root`, approved. This backs up and
    clears the previous pack in the configured UEFN hub before export. Verify
    the hub identity before approving this operation. An explicit `uefn_project`
