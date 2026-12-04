@@ -518,6 +518,26 @@ void registerTools(ToolRegistry& registry,const QString& storeDir) {
          {{"asset",assetProperty()},{"options",QJsonObject{{"type","object"},{"description","Booleans: repair_mesh, create_lods, export_selected, delete_current_lods"}}}},{"asset"},true,30},
         {"blender.assets_rename","assets.rename","Rename Assets","Rename and re-export assets.",
          {{"asset",assetProperty()},{"options",QJsonObject{{"type","object"},{"description","asset_name, name_index and version_index"}}}},{"asset","options"},true,30},
+        {"blender.assets_reexport","assets.reexport","Reexport Assets",
+         "Phase 4 Reexport of AI Retopo Toolkit: export the prepared assets again in the chosen formats and rebuild MeshInfo "
+         "(pack MeshInfo.json and MeshInfo_FBX/GLB/GLTF.json) from the current scene. Optional modules run first (ReBake, ReLOD, Resize, Rerender…). "
+         "Use it after a fix in Blender, or when a MeshInfo lists fewer assets than the pack has. Omitted options keep the scene's Reexport settings. "
+         "Returns a job id; poll blender.job_status.",
+         {{"asset",assetProperty()},
+          {"options",QJsonObject{{"type","object"},{"properties",QJsonObject{
+              {"formats",QJsonObject{{"type","array"},{"items",QJsonObject{{"type","string"},{"enum",QJsonArray{"FBX","BLEND","GLTF","GLB"}}}},
+                                     {"description","Formats to export, e.g. [\"FBX\",\"GLB\",\"GLTF\"]"}}},
+              {"modules",QJsonObject{{"type","array"},{"items",QJsonObject{{"type","string"},{"enum",QJsonArray{"rebake","rename","resize","relod","emission","orm","rerender"}}}},
+                                     {"description","Stages before the export; [] = export only"}}},
+              {"json",QJsonObject{{"type","boolean"},{"description","Export / update MeshInfo JSON, default true"}}},
+              {"clear_output",QJsonObject{{"type","boolean"},{"description","Remove the previous exports of these assets and formats first"}}},
+              {"glb_mode",QJsonObject{{"type","string"},{"description","GLB layout, e.g. SEPARATE, COMBINED, ASSET_POSITIONS, SOURCE_AND_LODS"}}},
+              {"gltf_mode",QJsonObject{{"type","string"},{"description","GLTF layout, e.g. SHARED, COMBINED, ASSET_POSITIONS, SOURCE_AND_LODS"}}},
+              {"glb_embed_textures",QJsonObject{{"type","boolean"}}},{"gltf_embed_textures",QJsonObject{{"type","boolean"}}},
+              {"height",QJsonObject{{"type","number"},{"description","New height in metres for the resize module"}}},
+              {"resize_mode",QJsonObject{{"type","string"},{"enum",QJsonArray{"FIRST_FACTOR","EACH_HEIGHT"}}}},
+              {"render_passes",QJsonObject{{"type","array"},{"items",QJsonObject{{"type","string"},{"enum",QJsonArray{"assets","dimensions","lods"}}}}}}}}}}},
+         {"asset"},true,30},
         {"blender.operators_list","operators.list","Search Operators","Search AI Retopo Toolkit operators by id, label or description.",{{"query",stringProperty("Text to search for")}},{},false,60},
         {"blender.operators_describe","operators.describe","Describe Operator","Parameters, enum values and current poll result of one operator.",{{"operator",stringProperty("Operator id, e.g. object.polygroups_relod")}},{"operator"},false,60},
         {"blender.operator_run","operator.run","Run Operator","Run one toolkit operator in Blender's 3D View.",

@@ -276,3 +276,18 @@ mesh's `outcome` (repaired / reverted / clean / failed) with before and after sc
 running, and do not touch the scene meanwhile. Options: `objects`, `angle` (30), `target` (0 = keep face count),
 `min_score` (5), `force`, `rebake`, `rerender`, `cleanup`, `smooth`, `uv_attempts` (3), `uv_fix_only`, `reexport_only`. The same flow is Phase 3 in Blender (Batch Import); its operators sit in Mesh Finalization > Mesh Check. The worker needs the add-on's `scripts/agent/scripts/manifest.json` (the default).
 Details: AI Retopo Toolkit `docs/MESH_CHECK_PLAN.md`. Unreal import should wait for a finished repair.
+Since add-on 0.4.35.110 a repair keeps the other assets in the pack MeshInfo; a MeshInfo damaged by an older run stays
+damaged until a Reexport (below) rewrites it.
+
+## Reexport (Blender Phase 4)
+
+`blender.assets_reexport` (needs approved:true) exports the prepared assets of a finished pack again and rebuilds
+`MeshInfo.json` plus `MeshInfo_FBX/GLB/GLTF.json` from the scene. Pass `blend` = the pack's working `.blend` (Blender opens it)
+and `asset` = `"all"`, an asset number from `blender.assets_list`, or an exact collection. `options` (omitted keys keep the
+scene's Reexport settings): `formats` (`FBX`, `GLB`, `GLTF`, `BLEND`), `modules` (`[]` = export only; `rebake`, `rename`,
+`resize`, `relod`, `emission`, `orm`, `rerender`), `json` (true), `clear_output`, `glb_mode`, `gltf_mode`,
+`glb_embed_textures`, `gltf_embed_textures`, `height` + `resize_mode` (for `resize`), `render_passes`. It returns a job id;
+poll `blender.job_status` until `completed` or `failed`. Before an Unreal / UEFN run, check that every MeshInfo lists all assets
+of the pack; if one lists fewer, run a Reexport with `formats` `["FBX","GLB","GLTF"]` and `modules` `[]` first.
+The same action is the Reexport panel on the Blender Processing page. `blender.assets_rename` with unchanged names does not fix
+a short MeshInfo.

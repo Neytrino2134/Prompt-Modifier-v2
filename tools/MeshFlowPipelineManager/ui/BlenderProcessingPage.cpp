@@ -112,6 +112,7 @@ BlenderProcessingPage::BlenderProcessingPage(ToolDispatcher& dispatcher,QWidget*
     m_reference=new ReferencePreview(body);
     left->addWidget(m_reference);
     left->addWidget(createCleanupBox());
+    left->addWidget(createReexportBox());
     left->addWidget(createWorkerBox());
     left->addStretch(1);
     top->addLayout(left,3);
@@ -848,7 +849,139 @@ void BlenderProcessingPage::updateCheck() {
     showReadiness();
     updateCleanup(m_call || (active && !isTerminal(active->state)
         && QDir::cleanPath(active->sourceDir).compare(QDir::cleanPath(m_source->text().trimmed()),Qt::CaseInsensitive)==0));
+    updateReexport(busy);
     if(m_reference)m_reference->showPack(m_source->text().trimmed());
+}
+
+QWidget* BlenderProcessingPage::createReexportBox() {
+    auto* box=new QGroupBox("Reexport",this);
+    auto* layout=new QVBoxLayout(box);
+    layout->setSpacing(8);
+    layout->addWidget(makeMutedLabel("Phase 4 Reexport of a finished pack: Blender opens its working blend, exports every asset again "
+                                     "and rebuilds MeshInfo (pack and per format) from the scene. Use it after fixes in Blender or "
+                                     "when a MeshInfo lists fewer assets than the pack has.",box));
+    QSettings s;
+    auto* formats=new QHBoxLayout;
+    formats->setSpacing(12);
+    const QList<QPair<QString,bool>> kinds={{"FBX",true},{"GLB",true},{"GLTF",true},{"BLEND",false}};
+    for(const auto& kind:kinds) {
+        auto* check=new QCheckBox(kind.first==QLatin1String("BLEND")?QStringLiteral("Blend"):kind.first,box);
+        check->setChecked(s.value("blender/reexport_"+kind.first.toLower(),kind.second).toBool());
+        connect(check,&QCheckBox::toggled,this,[this,key=kind.first](bool on){
+            QSettings().setValue("blender/reexport_"+key.toLower(),on);
+            updateCheck();
+        });
+        formats->addWidget(check);
+        m_reexportFormats.insert(kind.first,check);
+    }
+    formats->addStretch(1);
+    layout->addLayout(formats);
+    const auto option=[&](const QString& text,const QString& key,bool fallback,const QString& tip){
+        auto* check=new QCheckBox(text,box);
+        check->setChecked(s.value("blender/"+key,fallback).toBool());
+        check->setToolTip(tip);
+        connect(check,&QCheckBox::toggled,this,[key](bool on){QSettings().setValue("blender/"+key,on);});
+        layout->addWidget(check);
+        return check;
+    };
+    m_reexportJson=option("Update MeshInfo JSON","reexport_json",true,"Rewrite MeshInfo.json and MeshInfo_FBX/GLB/GLTF.json with every asset of the scene");
+    m_reexportClear=option("Clear the old exports of these formats first","reexport_clear",true,"Remove the previous files of the re-exported assets and formats");
+    m_reexportRender=option("Render the previews again","reexport_render",false,"Phase 2 Auto Render before the export (assets, dimensions, LODs)");
+    auto* row=new QHBoxLayout;
+    m_reexport=new QPushButton(Theme::icon("reload",16),"Reexport all assets",box);
+    m_reexport->setCursor(Qt::PointingHandCursor);
+    m_reexport->setAutoDefault(false);
+    m_reexport->setMinimumHeight(30);
+    connect(m_reexport,&QPushButton::clicked,this,&BlenderProcessingPage::reexport);
+    row->addWidget(m_reexport);
+    row->addStretch(1);
+    layout->addLayout(row);
+    m_reexportText=makeMutedLabel({},box);
+    m_reexportText->setWordWrap(true);
+    layout->addWidget(m_reexportText);
+    m_reexportTimer=new QTimer(this);
+    m_reexportTimer->setInterval(2000);
+    connect(m_reexportTimer,&QTimer::timeout,this,&BlenderProcessingPage::followReexport);
+    return box;
+}
+
+void BlenderProcessingPage::updateReexport(bool busy) {
+    if(!m_reexport)return;
+    const QString blend=QDir::fromNativeSeparators(m_blend->text().trimmed());
+    bool format=false;
+    for(auto* check:m_reexportFormats)format=format||check->isChecked();
+    const QString why=!m_phases.value("finished").toBool()?QStringLiteral("Reexport needs a pack whose Phase 1 + Phase 2 are finished")
+        :!blend.endsWith(QLatin1String(".blend"),Qt::CaseInsensitive)||!QFileInfo(blend).isFile()?QStringLiteral("The pack has no working blend")
+        :busy?QStringLiteral("A job is running on this pack"):!m_reexportJob.isEmpty()?QStringLiteral("Reexport is running")
+        :!format?QStringLiteral("Choose at least one format"):QString();
+    m_reexport->setEnabled(why.isEmpty() && !m_call);
+    m_reexport->setToolTip(why.isEmpty()?QStringLiteral("Export every asset of the working blend again"):why);
+}
+
+void BlenderProcessingPage::reexport() {
+    updateCheck();
+    if(!m_reexport->isEnabled())return;
+    const QString blend=QFileInfo(QDir::fromNativeSeparators(m_blend->text().trimmed())).absoluteFilePath();
+    QJsonArray formats;
+    QStringList names;
+    for(const QString kind:{"FBX","GLB","GLTF","BLEND"})
+        if(m_reexportFormats.value(kind)->isChecked()) {formats.append(kind);names<<kind;}
+    QJsonObject options{{"formats",formats},{"json",m_reexportJson->isChecked()},{"clear_output",m_reexportClear->isChecked()},
+                        {"modules",m_reexportRender->isChecked()?QJsonArray{"rerender"}:QJsonArray{}}};
+    const auto answer=QMessageBox::question(this,"Reexport",
+        QStringLiteral("Blender opens %1 and exports every asset again: %2.%3%4\n\nThe previous exports of these formats are %5. Start?")
+            .arg(QDir::toNativeSeparators(blend),names.join(", "),
+                 m_reexportJson->isChecked()?QStringLiteral("\nMeshInfo JSON is rewritten from the scene."):QString(),
+                 m_reexportRender->isChecked()?QStringLiteral("\nThe previews are rendered again first."):QString(),
+                 m_reexportClear->isChecked()?QStringLiteral("removed first"):QStringLiteral("overwritten")));
+    if(answer!=QMessageBox::Yes)return;
+    m_reexportText->setText("Opening the working blend in Blender…");
+    appendLog(QStringLiteral("Reexport %1 (%2)").arg(QDir::toNativeSeparators(blend),names.join(", ")));
+    m_call=m_dispatcher.invokeAsync("blender.assets_reexport",{{"asset","all"},{"blend",blend},{"options",options}},Caller::Ui);
+    connect(m_call,&ToolCall::finished,this,[this](const ToolResult& result){
+        m_call=nullptr;
+        if(result.ok) {
+            const QString state=result.data.value("state").toString();
+            m_reexportJob=result.data.value("job_id").toString();
+            if(state==QLatin1String("completed")) {
+                m_reexportText->setText("Reexport finished.");
+                appendLog("Reexport finished.","#34d399");
+                m_reexportJob.clear();
+            } else {
+                m_reexportText->setText(QStringLiteral("Reexport running in Blender (job %1)…").arg(m_reexportJob.left(8)));
+                m_reexportTimer->start();
+            }
+        } else if(!result.cancelled) {
+            m_reexportText->setText(result.error);
+            appendLog(result.error,"#f0687a");
+            QMessageBox::warning(this,"Reexport",result.error);
+        }
+        updateCheck();
+    });
+    updateCheck();
+}
+
+void BlenderProcessingPage::followReexport() {
+    if(m_reexportJob.isEmpty()) {m_reexportTimer->stop();return;}
+    const auto result=m_dispatcher.invokeSync("blender.job_status",{{"job_id",m_reexportJob}},Caller::Ui);
+    const auto status=result.data;
+    const QString state=status.value("state").toString();
+    const QString message=status.value("message").toString();
+    const double percent=status.value("percent").toDouble();
+    if(!result.ok || state==QLatin1String("failed") || status.contains("note")) {
+        const QString error=!result.ok?result.error:status.value("error").toString(status.value("note").toString(message));
+        m_reexportText->setText(QStringLiteral("Reexport failed: %1").arg(error));
+        appendLog(QStringLiteral("Reexport failed: %1").arg(error),"#f0687a");
+    } else if(state==QLatin1String("completed")) {
+        m_reexportText->setText(QStringLiteral("Reexport finished. %1").arg(message));
+        appendLog(QStringLiteral("Reexport finished. %1").arg(message),"#34d399");
+    } else {
+        m_reexportText->setText(QStringLiteral("Reexport %1% · %2").arg(qRound(percent)).arg(message));
+        return;
+    }
+    m_reexportJob.clear();
+    m_reexportTimer->stop();
+    updateCheck();
 }
 
 QWidget* BlenderProcessingPage::createCleanupBox() {

@@ -1721,11 +1721,12 @@ private slots:
         PathPolicy blenderPolicy;
         ToolDispatcher blenderDispatcher(blenderRegistry,blenderPolicy);
         for(const auto* id:{"blender.pipeline_start","blender.pipeline_status","blender.job_status","blender.assets_list","blender.assets_rerender",
-                            "blender.assets_relod","blender.assets_rebake","blender.assets_rename","blender.operators_list","blender.operators_describe",
+                            "blender.assets_relod","blender.assets_rebake","blender.assets_rename","blender.assets_reexport","blender.operators_list","blender.operators_describe",
                             "blender.operator_run","blender.settings_describe","blender.settings_set","blender.scripts_list","blender.script_run"})
             QVERIFY2(blenderRegistry.contains(id) && blenderRegistry.descriptor(id)->available,id);
         QVERIFY(blenderRegistry.descriptor("blender.pipeline_start")->requiresConfirmation);
         QVERIFY(!blenderRegistry.descriptor("blender.assets_list")->requiresConfirmation);
+        QVERIFY(blenderRegistry.descriptor("blender.assets_reexport")->requiresConfirmation);
         // A bad source path is refused before any Blender is started.
         const auto bad=blenderDispatcher.invokeSync("blender.pipeline_start",{{"source_dir",temp.path()+"/no_such_pack"}},Caller::Ui);
         QVERIFY(!bad.ok);

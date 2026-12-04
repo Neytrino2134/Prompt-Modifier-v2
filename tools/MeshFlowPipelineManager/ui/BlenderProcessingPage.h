@@ -57,6 +57,19 @@ private:
     void confirmCleanup(const QString& source,const QString& mode,const QJsonObject& preview);
     QHash<QString,QPushButton*> m_cleanup;   // mode -> button
     QLabel* m_cleanupText=nullptr;
+    // Phase 4 Reexport of a finished pack (blender.assets_reexport)
+    QWidget* createReexportBox();
+    void updateReexport(bool busy);
+    void reexport();
+    void followReexport();
+    QHash<QString,QCheckBox*> m_reexportFormats;   // FBX / GLB / GLTF / BLEND
+    QCheckBox* m_reexportJson=nullptr;
+    QCheckBox* m_reexportClear=nullptr;
+    QCheckBox* m_reexportRender=nullptr;
+    QPushButton* m_reexport=nullptr;
+    QLabel* m_reexportText=nullptr;
+    QString m_reexportJob;
+    QTimer* m_reexportTimer=nullptr;
     QWidget* createPhase2Box();
     Blender::PipelineOptions options() const;
     void setOptions(const Blender::PipelineOptions& options);
