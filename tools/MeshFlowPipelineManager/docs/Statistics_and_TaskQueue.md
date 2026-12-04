@@ -26,7 +26,7 @@
 | zbrush | `.ztl` в `!ZBrush\ZTL` | `!ZBrush\job_result.json` |
 | unreal / uefn | отчёт `PipelineReportUE(FN).json` со статусом `passed` | `elapsed_seconds` всех запусков |
 | package | архивы FBX и UE в `Output` | замер MeshFlow |
-| media | `01_Thumbnail*` и картинки в `MediaGallery\FAB` | ручная работа, не измеряется |
+| media | `01_Thumbnail*` и картинки в `Output\MediaGallery\FAB` (MeshFlow Motion), иначе в `MediaGallery\FAB` | запуски `motion.*` и `media.*` из `runs`; ручная работа в Photoshop не измеряется |
 | listing | `Marketplace\FabListing.json` | замер MeshFlow |
 | draft | все шаги загрузки в `Marketplace\FabUpload.json` | замер MeshFlow |
 
@@ -59,7 +59,9 @@
 - Этапы: prepare → blender → unreal → uefn → package → media → listing → draft.
 - Один этап одного пака за раз. Готовые по артефактам этапы пропускаются.
 - Ошибка или ожидание человека останавливают только этот пак; очередь переходит к следующему.
-- **Ручные точки:** media (Photoshop) и listing (текст листинга пишет человек или агент).
+- **media** рендерит галерею через MeshFlow Motion (`motion.gallery_render`). Если Motion не
+  установлен, этап ждёт: галерею можно сделать вручную в Photoshop (Media Gallery → Manual), затем Retry.
+- **Ручные точки:** listing (текст листинга пишет человек или агент), а также media без Motion.
   После них — **Resume**.
 - **draft** пишет на Fab: создаёт черновик, заполняет информацию, медиа, GLB-превью и форматы.
   Нужны мост и открытая боковая панель; активная вкладка Chrome должна быть листингом пака.
@@ -75,5 +77,5 @@
 
 ## Дальше (не в этой версии)
 
-Автоматизация Photoshop (этап media), управление очередью агентом, автоматическая проверка
+Управление очередью агентом, автоматическая проверка
 статуса листинга на Fab.

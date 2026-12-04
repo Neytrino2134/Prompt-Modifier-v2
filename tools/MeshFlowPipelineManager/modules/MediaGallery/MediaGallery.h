@@ -11,6 +11,8 @@ class ToolRegistry;
 }
 
 // Media Gallery: the stage between Package Builder and Marketplace Publishing.
+// This is the manual / legacy Photoshop flow; MeshFlow Motion (modules/Motion) renders the gallery by default.
+// Marketplace reads the gallery through Market::fabGallery(), which prefers Motion's Output/MediaGallery/FAB.
 //  1. pack       — the finished asset pack (the folder chosen in Package Builder, or any other);
 //  2. copy       — <pack>/!Renders -> TempAssets/!Renders and the newest Unreal export's
 //                  <Asset>_Renders folder -> TempAssets/!UnrealRenders, replacing files;

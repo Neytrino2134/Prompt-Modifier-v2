@@ -124,6 +124,22 @@ the Listing Editor page shows the same data and reloads when an agent saves.
    such as `agent`. Save refuses while errors remain; files.* come from Output.
 5. Prices are the user's decision: keep the preset's prices or ask.
 
+The Fab gallery is MeshFlow Motion's `<pack>/Output/MediaGallery/FAB` when it holds
+`gallery.manifest.json`, else the Photoshop export `<pack>/MediaGallery/FAB`.
+Read it through `Market::fabGallery()` / `Market::mediaPlan()`; `listing.facts` reports it as
+`media.source` (`motion` or `photoshop`) and `media.folder`.
+
+## Media Gallery (MeshFlow Motion)
+
+MeshFlow Motion is the default gallery maker (needs MeshFlow Motion 1.5+ with `--agent-request`;
+the executable is set in Settings → Media Gallery · MeshFlow Motion, empty = find the installed one).
+Tools: `motion.status`, `motion.inspect_pack` (what is fresh, stale or missing),
+`motion.gallery_render` (`pack_root`, optional `profile`, `design` v1|v2, `only`, `force`; writes
+`<pack>/Output/MediaGallery/FAB`, reports progress, cancellable), `motion.video_render`,
+`motion.open_pack`. The Photoshop flow (`media.*`) is the Manual tab and still copies into
+`<pack>/MediaGallery/FAB`. The task queue's `media` stage runs `motion.gallery_render` when Motion
+is available; otherwise it waits (finish the gallery by hand, then Retry).
+
 Then the upload sequence: `market.create_listing`, `market.fill_info`,
 `market.upload_media` (thumbnail, gallery; the gallery is followed by one GLB as the
 3D preview, `kind: model` sends only that), `market.add_format` per step

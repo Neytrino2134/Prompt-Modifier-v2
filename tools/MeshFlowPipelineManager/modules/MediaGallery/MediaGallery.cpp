@@ -1,6 +1,7 @@
 #include "MediaGallery.h"
 #include "core/LongPath.h"
 #include "core/ToolRegistry.h"
+#include "modules/Marketplace/FabPublisher.h"
 #include "modules/PackageBuilder/ExclusionRules.h"
 #include "modules/PackageBuilder/PackageScanner.h"
 #include "modules/PackageBuilder/PackageTypes.h"
@@ -398,6 +399,9 @@ ToolResult collectResults(const QJsonObject& args,ToolContext& context) {
         return ToolResult::failure(QStringLiteral("No gallery results in %1 yet. Export the gallery from Photoshop first.").arg(QDir::toNativeSeparators(config.resultsDir)));
     const QString target=packGalleryFolder(pack);
     if(const auto problem=checkCopyPair(config.resultsDir,target);!problem.isEmpty())return ToolResult::failure(problem);
+    if(const auto gallery=Market::fabGallery(pack);gallery.motion)
+        context.warning(QStringLiteral("This pack has a MeshFlow Motion gallery (%1): Fab gets that one, not these Photoshop results.")
+                            .arg(QDir::toNativeSeparators(gallery.path)));
     // The pack data copied for Photoshop stays out of the pack's gallery (Fab uploads only its images).
     auto result=copyPairs({qMakePair(config.resultsDir,target)},{QStringLiteral("MediaGallery/FAB")},args.value("remove_stale").toBool(false),context,
                           {kMeshInfoName,kProjectInfoName});

@@ -5,6 +5,7 @@
 #include "modules/BlenderProcessing/RetopoBridge.h"
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/Marketplace/FabPublisher.h"
+#include "modules/Motion/MotionBridge.h"
 #include <QCheckBox>
 #include <QDir>
 #include <QFileDialog>
@@ -126,8 +127,24 @@ SettingsPage::SettingsPage(QWidget* parent):QWidget(parent) {
                                        "The bridge script is scripts/agent/start_bridge.py in the AI Retopo Toolkit repository.",blender));
     bodyLayout->addWidget(blender);
 
-    // Photoshop environment of the Media Gallery stage. An empty field falls back to the default.
-    auto* media=new QGroupBox("Media Gallery",body);
+    // MeshFlow Motion makes the Media Gallery (Output/MediaGallery/FAB). Empty = find the installed one.
+    auto* motion=new QGroupBox("Media Gallery · MeshFlow Motion",body);
+    auto* motionForm=new QFormLayout(motion);
+    const auto motionStatusText=[]{
+        const auto s=Motion::motionStatus();
+        return s.value("available").toBool()?QStringLiteral("Uses %1").arg(s.value("executable").toString()):s.value("reason").toString();
+    };
+    auto* motionStatus=makeMutedLabel(motionStatusText(),motion);
+    motionForm->addRow("MeshFlow Motion.exe",pathRow(Motion::MotionConfig::load().executable,"Found automatically when installed",
+        [this](const QString& current){return QFileDialog::getOpenFileName(this,"Choose MeshFlow Motion.exe",current,"Programs (*.exe)");},
+        [motionStatus,motionStatusText](const QString& v){auto c=Motion::MotionConfig::load();c.executable=v;c.save();motionStatus->setText(motionStatusText());},motion,true));
+    motionForm->addRow(motionStatus);
+    motionForm->addRow(makeMutedLabel("Render with Motion renders the Fab gallery into <pack>\Output\MediaGallery\FAB; Marketplace uploads that folder. "
+                                       "Leave the field empty to use the installed MeshFlow Motion.",motion));
+    bodyLayout->addWidget(motion);
+
+    // Photoshop environment of the Media Gallery stage (Manual tab). An empty field falls back to the default.
+    auto* media=new QGroupBox("Media Gallery · Manual (Photoshop)",body);
     auto* mediaForm=new QFormLayout(media);
     const auto gallery=Media::GalleryConfig::load();
     const auto defaults=Media::GalleryConfig::defaults();

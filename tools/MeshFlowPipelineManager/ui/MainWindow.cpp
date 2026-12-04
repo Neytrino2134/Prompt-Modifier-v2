@@ -42,6 +42,7 @@
 #include <QApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QFileInfo>
 #include <QStandardPaths>
 #include <QCloseEvent>
 #include <QGroupBox>
@@ -681,7 +682,8 @@ QWidget* MainWindow::createConnectionsExtra(bool channelListening) {
     pm2->addWidget(makeChip("Not Connected",ChipState::Idle,box));
     layout->addLayout(pm2);
     layout->addWidget(makeMutedLabel("PM2 can start MeshFlow and bring it to front. Project, concept and job messages "
-                                     "(JSON, see src/meshflow/MeshFlowIpc.h) are shown below as they arrive but are not processed in v0.1.",box));
+                                     "(JSON, see src/meshflow/MeshFlowIpc.h) are shown below as they arrive. project.open (MeshFlow Motion → Open in Pipeline Manager) "
+                                     "switches to that pack and shows its Media Gallery.",box));
     m_channelLog=new QListWidget(box);
     m_channelLog->setSelectionMode(QAbstractItemView::NoSelection);
     m_channelLog->setMinimumHeight(120);
@@ -689,6 +691,23 @@ QWidget* MainWindow::createConnectionsExtra(bool channelListening) {
     return box;
 }
 void MainWindow::onChannelMessage(const QJsonObject& message) {
+    // project.open (MeshFlow Motion "Open in Pipeline Manager"): switch to that pack folder and show
+    // the requested page (default Media Gallery). A busy stage refuses the switch as for the Source bar.
+    if(message.value("type").toString()==MeshFlowIpc::TypeProjectOpen) {
+        const auto payload=message.value("payload").toObject();
+        const QString root=QDir::cleanPath(payload.value("projectPath").toString());
+        if(!root.isEmpty() && QFileInfo(root).isDir()) {
+            bringToFront();
+            if(QDir::cleanPath(m_appliedPack)!=root) {
+                m_packBar->setRootSilently(root);
+                onPackSourceChanged(root);
+            }
+            const QString page=payload.value("page").toString(QStringLiteral("media_gallery"));
+            if(QDir::cleanPath(m_appliedPack)==root)showPage(m_pages.contains(page)?page:QStringLiteral("media_gallery"));
+        }
+        if(m_channelLog)m_channelLog->addItem(QStringLiteral("%1  project.open  %2").arg(QTime::currentTime().toString("HH:mm:ss"),QDir::toNativeSeparators(root)));
+        return;
+    }
     if(!m_channelLog)return;
     m_channelLog->addItem(QStringLiteral("%1  %2  %3 (not processed in v0.1)").arg(QTime::currentTime().toString("HH:mm:ss"),
         message.value("type").toString(),QString::fromUtf8(QJsonDocument(message.value("payload").toObject()).toJson(QJsonDocument::Compact)).left(300)));

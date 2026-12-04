@@ -38,7 +38,8 @@ const QList<ModuleInfo>& modules() {
          "Builds one ZIP per category (Blender, ZBrush, FBX, GLB, Unreal, Previews) from a finished project folder and validates every archive.",
          {},"package_builder"},
         {"media_gallery","Media Gallery","Pipeline","eye",ModuleStatus::Ready,
-         "Prepares the FAB media gallery: copies the pack's renders into the Photoshop templates' folders, opens the PSD templates, "
+         "Makes the Fab media gallery. MeshFlow Motion renders it into <pack>/Output/MediaGallery/FAB (Render with Motion, motion.* tools). "
+         "The Photoshop flow is the Manual tab: it copies the pack's renders into the PSD templates' folders, opens them, "
          "and copies the exported gallery into <pack>/MediaGallery/FAB.",
          {},"media_gallery"},
         {"listing_editor","Listing Editor","Pipeline","archive",ModuleStatus::Ready,

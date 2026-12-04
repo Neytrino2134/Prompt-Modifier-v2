@@ -98,6 +98,8 @@ add_library(MeshFlowCore STATIC
     modules/BlenderProcessing/SourceAssetNaming.cpp
     modules/MediaGallery/MediaGallery.h
     modules/MediaGallery/MediaGallery.cpp
+    modules/Motion/MotionBridge.h
+    modules/Motion/MotionBridge.cpp
     modules/Marketplace/FabPublisher.h
     modules/Marketplace/FabPublisher.cpp
     modules/Marketplace/ListingPresets.h
@@ -183,6 +185,8 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/BlenderProcessingPage.cpp
     ui/MediaGalleryPage.h
     ui/MediaGalleryPage.cpp
+    ui/MotionGalleryPanel.h
+    ui/MotionGalleryPanel.cpp
     ui/MarketplacePage.h
     ui/MarketplacePage.cpp
     ui/UnrealIntegrationPage.h

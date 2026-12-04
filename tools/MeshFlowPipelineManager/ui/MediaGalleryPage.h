@@ -12,17 +12,22 @@ class QLineEdit;
 class QPlainTextEdit;
 class QProgressBar;
 class QPushButton;
+class QTabWidget;
 
 namespace MeshFlow::Ui {
-// Media Gallery stage, between Package Builder and Marketplace Publishing:
-// pack -> copy renders into the Photoshop templates' folders -> open the PSD templates ->
-// manual gallery work in Photoshop -> copy the exported gallery into <pack>/MediaGallery/FAB.
-// Every step runs a media.* tool through the ToolDispatcher.
+class MotionGalleryPanel;
+// Media Gallery stage, between Package Builder and Marketplace Publishing. The pack box on top is
+// shared by two tabs:
+//  - "MeshFlow Motion" (default, MotionGalleryPanel): the gallery is rendered by MeshFlow Motion into
+//    <pack>/Output/MediaGallery/FAB (motion.* tools); Fab uploads it when it exists.
+//  - "Manual (Photoshop)" (legacy): pack -> copy renders into the Photoshop templates' folders -> open the
+//    PSD templates -> manual gallery work -> copy the exported gallery into <pack>/MediaGallery/FAB (media.* tools).
+// Every step runs a tool through the ToolDispatcher.
 class MediaGalleryPage final : public QWidget {
     Q_OBJECT
 public:
     explicit MediaGalleryPage(ToolDispatcher& dispatcher,QWidget* parent=nullptr);
-    bool isBusy() const {return m_call!=nullptr;}
+    bool isBusy() const;
 public slots:
     // The pack chosen in Package Builder becomes the pack here (Browse can pick another one).
     void followPackageBuilder(const QString& packRoot);
@@ -34,6 +39,7 @@ signals:
 protected:
     void showEvent(QShowEvent* event) override;
 private:
+    QWidget* createManualTab();
     QWidget* createPackBox();
     QWidget* createEnvironmentBox();
     QWidget* createStepsBox();
@@ -55,6 +61,8 @@ private:
     QPointer<ToolCall> m_call;
     QJsonObject m_state;   // last media.inspect_pack result
 
+    QTabWidget* m_tabs=nullptr;
+    MotionGalleryPanel* m_motion=nullptr;
     QLabel* m_chip=nullptr;
     QLineEdit* m_pack=nullptr;
     QPushButton* m_browse=nullptr;

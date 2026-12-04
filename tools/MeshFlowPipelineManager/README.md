@@ -73,7 +73,20 @@ Blender** сразу запускает подготовку: `!SourceFiles` и 
 
 В таблице Project Status двойной клик по паку выбирает его в **Source**; в колонке
 **Published** — отметка публикации и кнопки: копировать ссылку, открыть в браузере (ссылка из
-каталога продуктов), открыть папку пака. **Preview** — `MediaGallery/FAB/01_Thumbnail*`.
+каталога продуктов), открыть папку пака. **Preview** — `01_Thumbnail*` из галереи пака (см. ниже).
+
+Галерея пака для Fab — `Output/MediaGallery/FAB` (MeshFlow Motion), если там есть
+`gallery.manifest.json`, иначе экспорт из Photoshop в `MediaGallery/FAB`. Из этой папки берутся
+загрузка на Fab, статус этапа Media, миниатюра и данные листинга. Страницы «под несуществующие
+ассеты» отбрасываются только в галерее Photoshop.
+
+**Media Gallery.** По умолчанию галерею делает MeshFlow Motion (нужен MeshFlow Motion 1.5+ с
+`--agent-request`): страница Media Gallery → **Render with Motion**, инструменты `motion.status`,
+`motion.inspect_pack`, `motion.gallery_render`, `motion.video_render`, `motion.open_pack`. Путь к
+программе — Settings → Media Gallery · MeshFlow Motion (пусто = найти установленную). Результат —
+`<pack>/Output/MediaGallery/FAB` + `gallery.manifest.json`. Процесс через Photoshop (`media.*`)
+остался на вкладке **Manual** и копирует результат в `<pack>/MediaGallery/FAB`. Этап media очереди
+сам запускает `motion.gallery_render`; без Motion он ждёт человека (Retry после ручной работы).
 
 ## Telegram (MeshFlow Remote)
 

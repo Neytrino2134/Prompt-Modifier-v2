@@ -944,7 +944,7 @@ void MarketplacePage::refresh() {
     const auto gallery=m_inventory.value("media_gallery").toObject();
     const int images=gallery.value("images").toInt();
     m_gallery->setText(hasPack?(images>0?QStringLiteral("%1  —  %2 images (uploaded in create mode)").arg(gallery.value("folder").toString()).arg(images)
-                                        :QStringLiteral("MediaGallery\\FAB has no images yet (Media Gallery stage)")):QString());
+                                        :QStringLiteral("The pack has no gallery yet: Media Gallery → Render with Motion")):QString());
     setTone(m_gallery,images>0?nullptr:kMuted);
     updateFormats();
     updateUpload();

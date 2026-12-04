@@ -2,6 +2,7 @@
 #include "core/ToolDispatcher.h"
 #include "modules/BlenderProcessing/RetopoBridge.h"
 #include "modules/Marketplace/FabPublisher.h"
+#include "modules/Motion/MotionBridge.h"
 #include "modules/Projects/PackInspector.h"
 #include <QDir>
 #include <QFile>
@@ -231,7 +232,12 @@ void TaskQueue::run(int item,int stepIndex) {
     } else if(stage==QLatin1String("package")) {
         simple(QStringLiteral("package.build_archives"),{{"project_root",pack},{"name_prefix","Pack"},{"overwrite_existing",true}},true);
     } else if(stage==QLatin1String("media")) {
-        finishStep(StepStatus::Waiting,QStringLiteral("Manual: make the gallery in Photoshop (Media Gallery tab), copy the results to the pack, then Retry."));
+        // MeshFlow Motion renders the Fab gallery; without it the gallery is made by hand in Photoshop.
+        if(Motion::motionStatus().value("available").toBool())
+            simple(QStringLiteral("motion.gallery_render"),{{"pack_root",pack},{"approved",true}},false);
+        else
+            finishStep(StepStatus::Waiting,QStringLiteral("MeshFlow Motion is not installed (Settings → Media Gallery · MeshFlow Motion). "
+                                                          "Or make the gallery in Photoshop (Media Gallery → Manual), then Retry."));
     } else if(stage==QLatin1String("listing")) {
         finishStep(StepStatus::Waiting,QStringLiteral("Prepare the listing text (Listing Editor or an agent), save it, then Retry."));
     } else if(stage==QLatin1String("draft")) {
