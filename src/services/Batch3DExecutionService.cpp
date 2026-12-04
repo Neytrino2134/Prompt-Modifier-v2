@@ -1,6 +1,7 @@
 #include "NotificationEvents.h"
 #include "Batch3DExecutionService.h"
 #include "TripoClient.h"
+#include "TripoProvider.h"
 #include <QFile>
 #include <QSaveFile>
 #include <QBuffer>
@@ -20,17 +21,26 @@
 namespace Services {
 
 Batch3DExecutionService& Batch3DExecutionService::instance() {
-    static Batch3DExecutionService service(TripoClient::instance());return service;
+    static Batch3DExecutionService service;return service;
 }
-Batch3DExecutionService::Batch3DExecutionService(TripoClient& client,QObject* parent):QObject(parent),m_client(client) {
-    connect(&client,&TripoClient::taskSubmitted,this,[this](const QString& local,const QString& remote){
+Batch3DExecutionService::Batch3DExecutionService(TripoClient& client,QObject* parent):QObject(parent),m_ownTripo(std::make_unique<TripoProvider>(client)) {init();}
+Batch3DExecutionService::Batch3DExecutionService(QObject* parent):QObject(parent) {init();}
+ThreeDProvider& Batch3DExecutionService::provider(const QString& id)const{
+    if(m_ownTripo)return *m_ownTripo;
+    return ThreeDProviders::get(id);
+}
+void Batch3DExecutionService::init(){
+    m_provider=&provider(ThreeDProviders::kDefault);
+    const auto onSubmitted=[this](const QString& local,const QString& remote){
         if(!m_isRunning)return;
         for(auto it=m_activeTasks.cbegin();it!=m_activeTasks.cend();++it)if(it.value()==local){
             for(auto& p:m_state.packs)if(p.id==it.key()){p.taskId=remote;p.status="running";}publish();if(m_checkpointFailed)cancelBatch();break;
         }
-    });
+    };
+    if(m_ownTripo)connect(m_ownTripo.get(),&ThreeDProvider::taskSubmitted,this,onSubmitted);
+    else for(const auto& id:ThreeDProviders::ids())connect(&ThreeDProviders::get(id),&ThreeDProvider::taskSubmitted,this,onSubmitted);
 }
-Batch3DExecutionService::~Batch3DExecutionService(){++m_epoch;m_isRunning=false;const auto tasks=m_activeTasks;m_activeTasks.clear();for(const auto& id:tasks)m_client.cancelTask(id);}
+Batch3DExecutionService::~Batch3DExecutionService(){++m_epoch;m_isRunning=false;const auto tasks=m_activeTasks;m_activeTasks.clear();for(const auto& id:tasks)m_provider->cancelTask(id);}
 static QString checkpointPath(const QString& id){
     if(!QRegularExpression("^[a-zA-Z0-9-]{1,80}$").match(id).hasMatch())return {};
     return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/batch3d-jobs/"+id+".json";
@@ -39,7 +49,9 @@ bool Batch3DExecutionService::loadCheckpoint(const QString& id,Core::Batch::Batc
     QFile file(checkpointPath(id));if(!state || !file.open(QIODevice::ReadOnly)){if(error)*error="Batch checkpoint unavailable";return false;}
     const auto doc=QJsonDocument::fromJson(file.readAll());const auto root=doc.object();
     if(root["version"].toInt()!=1 || !root["state"].isObject()){if(error)*error="Invalid batch checkpoint";return false;}
-    if(root["serverUrl"].toString()!=m_client.getApiBase()){if(error)*error="Restore the original Tripo endpoint before recovering this batch";return false;}
+    // Old checkpoints have no "provider": they were Tripo batches.
+    const auto& owner=provider(root["provider"].toString(ThreeDProviders::kDefault));
+    if(root["serverUrl"].toString()!=owner.endpoint()){if(error)*error="Restore the original "+owner.displayName()+" endpoint (region) before recovering this batch";return false;}
     *state=Core::Batch::BatchPrepareNodeState::fromJson(root["state"].toObject());state->isBatchRunning=false;
     for(auto& p:state->packs)if(p.status=="running" || p.status=="uploading")p.status="interrupted";
     return true;
@@ -50,7 +62,7 @@ void Batch3DExecutionService::publish(){
     m_checkpointFailed=false;
     if(!m_checkpointId.isEmpty()){
         const auto path=checkpointPath(m_checkpointId);QDir().mkpath(QFileInfo(path).absolutePath());QSaveFile file(path);
-        const auto data=QJsonDocument(QJsonObject{{"version",1},{"serverUrl",m_client.getApiBase()},{"state",m_state.toJson()}}).toJson(QJsonDocument::Compact);
+        const auto data=QJsonDocument(QJsonObject{{"version",1},{"provider",m_provider->id()},{"serverUrl",m_provider->endpoint()},{"state",m_state.toJson()}}).toJson(QJsonDocument::Compact);
         if(!file.open(QIODevice::WriteOnly) || file.write(data)!=data.size() || !file.commit()){
             m_checkpointFailed=true;
             // Retain remote IDs in memory and report failure; never retry a paid submission.
@@ -64,8 +76,9 @@ void Batch3DExecutionService::complete(){
     m_isRunning=false;publish();auto cb=std::move(m_onBatchFinished);m_onState={};m_onProgress={};m_onPackFinished={};
     emit batchCompleted(m_completedCount,m_failedCount);if(cb)cb(m_completedCount,m_failedCount);
 }
-bool Batch3DExecutionService::startBatch(const Core::Batch::BatchPrepareNodeState& state,ProgressCallback progress,PackFinishedCallback finished,BatchFinishedCallback done,QString* error,StateCallback changed,const QString& checkpointId) {
+bool Batch3DExecutionService::startBatch(const Core::Batch::BatchPrepareNodeState& state,ProgressCallback progress,PackFinishedCallback finished,BatchFinishedCallback done,QString* error,StateCallback changed,const QString& checkpointId,const QString& providerId,const ThreeDRequest& settings) {
     if(m_isRunning){if(error)*error="A 3D batch is already in progress";return false;}
+    auto& chosen=provider(providerId.isEmpty()?QString(ThreeDProviders::kDefault):providerId);
     if(!checkpointId.isEmpty() && checkpointPath(checkpointId).isEmpty()){if(error)*error="Invalid checkpoint ID";return false;}
     m_pendingPacks.clear();QSet<QString> ids;
     m_inputSnapshot=std::make_unique<QTemporaryDir>();
@@ -86,7 +99,7 @@ bool Batch3DExecutionService::startBatch(const Core::Batch::BatchPrepareNodeStat
         m_pendingPacks.push_back(frozen);
     }
     if(m_pendingPacks.empty()){if(error)*error="No unfinished enabled packs to run";return false;}
-    m_checkpointId=checkpointId;
+    m_checkpointId=checkpointId;m_provider=&chosen;m_settings=settings;
     ++m_epoch;m_state=state;m_isRunning=true;m_totalCount=int(m_pendingPacks.size());m_completedCount=0;m_failedCount=0;m_activeTasks.clear();
     m_onProgress=std::move(progress);m_onPackFinished=std::move(finished);m_onBatchFinished=std::move(done);m_onState=std::move(changed);
     publish();
@@ -97,33 +110,43 @@ void Batch3DExecutionService::cancelBatch(){
     if(!m_isRunning)return;
     ++m_epoch;m_isRunning=false;const auto tasks=m_activeTasks;m_activeTasks.clear();m_pendingPacks.clear();
     for(auto& p:m_state.packs)if(tasks.contains(p.id)){p.status="interrupted";p.error="Monitoring stopped; remote task may continue. Resume will not submit again.";}
-    for(const auto& id:tasks)m_client.cancelTask(id);
+    for(const auto& id:tasks)m_provider->cancelTask(id);
     complete();
 }
 void Batch3DExecutionService::processNextQueue(){
     if(!m_isRunning)return;
     const auto epoch=m_epoch;
-    while(m_isRunning && epoch==m_epoch && m_activeTasks.size()<2 && !m_pendingPacks.empty()){
+    const bool tripo=m_provider->id()==QLatin1String("tripo");
+    // Tripo runs 2 tasks at once as before; Hy3D allows 3 by default (a 429 is retried by its client).
+    while(m_isRunning && epoch==m_epoch && m_activeTasks.size()<m_provider->maxParallelTasks() && !m_pendingPacks.empty()){
         const auto pack=m_pendingPacks.front();m_pendingPacks.erase(m_pendingPacks.begin());const auto packId=pack.id;
-        TripoGenerateRequest req;req.modelVersion=m_client.getModelVersion();
+        ThreeDRequest req;
+        if(tripo){
+            if(m_ownTripo)req.model.clear();else req.model=TripoClient::instance().getModelVersion();
+        } else {
+            req=m_settings;req.model=m_provider->normalizeModel(m_settings.model);
+            req.options.remove("style"); // styles are for text input only
+        }
         req.frontImagePath=pack.mutedViews.front?QString():pack.views.front;req.leftImagePath=pack.mutedViews.left?QString():pack.views.left;
         req.backImagePath=pack.mutedViews.back?QString():pack.views.back;req.rightImagePath=pack.mutedViews.right?QString():pack.views.right;
-        if(!req.frontImagePath.isEmpty() && !req.leftImagePath.isEmpty() && !req.backImagePath.isEmpty() && !req.rightImagePath.isEmpty())req.mode="multiview_to_3d";
+        if(tripo && !req.frontImagePath.isEmpty() && !req.leftImagePath.isEmpty() && !req.backImagePath.isEmpty() && !req.rightImagePath.isEmpty())req.mode="multiview_to_3d";
         else {req.mode="image_to_3d";if(req.frontImagePath.isEmpty())req.frontImagePath=!req.leftImagePath.isEmpty()?req.leftImagePath:!req.backImagePath.isEmpty()?req.backImagePath:req.rightImagePath;}
+        // Hy3D takes one image (multiview needs hosted URLs): the front view, else the first active one.
+        if(!tripo){req.leftImagePath.clear();req.backImagePath.clear();req.rightImagePath.clear();req.prompt.clear();}
         auto progress=[this,epoch,packId](int pct,const QString& status){if(!m_isRunning || epoch!=m_epoch)return;
             for(auto& p:m_state.packs)if(p.id==packId){p.progress=pct;p.status=status.startsWith("Uploading")?"uploading":"running";}
             publish();if(m_onProgress)m_onProgress(packId,pct);
         };
-        auto result=[this,epoch,packId](bool ok,const TripoTaskResult& r){if(!m_isRunning || epoch!=m_epoch)return;
+        auto result=[this,epoch,packId](bool ok,const ThreeDResult& r){if(!m_isRunning || epoch!=m_epoch)return;
             m_activeTasks.remove(packId);if(ok)++m_completedCount;else ++m_failedCount;
-            for(auto& p:m_state.packs)if(p.id==packId){p.status=ok?"success":r.status=="cancelled"?"interrupted":r.status;p.progress=ok?100:0;p.taskId=r.taskId;p.modelUrl=r.output.modelUrl;p.renderedImageUrl=r.output.renderedImageUrl;p.error=r.errorMessage;}
-            publish();if(m_onPackFinished)m_onPackFinished(packId,ok,r.output.modelUrl,r.output.renderedImageUrl,r.errorMessage);
+            for(auto& p:m_state.packs)if(p.id==packId){p.status=ok?"success":r.status=="cancelled"?"interrupted":r.status;p.progress=ok?100:0;p.taskId=r.taskId;p.modelUrl=r.modelUrl;p.renderedImageUrl=r.renderUrl;p.error=r.errorMessage;}
+            publish();if(m_onPackFinished)m_onPackFinished(packId,ok,r.modelUrl,r.renderUrl,r.errorMessage);
             emit batchProgressChanged(m_completedCount+m_failedCount,m_totalCount,m_state.batchProgressPercent);
             if(m_pendingPacks.empty() && m_activeTasks.empty())complete();else processNextQueue();
         };
         const bool resume=!pack.taskId.isEmpty() && (pack.status=="interrupted" || pack.status=="running" || pack.status=="uploading" || pack.status=="queued");
         for(auto& p:m_state.packs)if(p.id==packId){p.status=resume?"running":"uploading";p.error.clear();}
-        const auto id=resume?m_client.resumeGeneration(pack.taskId,progress,result):m_client.startGeneration(req,progress,result);
+        const auto id=resume?m_provider->resumeGeneration(pack.taskId,req.model,progress,result):m_provider->startGeneration(req,progress,result);
         m_activeTasks.insert(packId,id);publish();if(m_checkpointFailed){cancelBatch();return;}
     }
 }

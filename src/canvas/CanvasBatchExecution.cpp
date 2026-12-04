@@ -1,4 +1,5 @@
 #include "CanvasWidgetSupport.h"
+#include "services/ThreeDNodeRequest.h"
 
 namespace UI {
 
@@ -125,8 +126,26 @@ void CanvasWidget::triggerBatchPrepare3DBatch(const std::shared_ptr<Canvas::Node
         checkpoint = QUuid::createUuid().toString(QUuid::WithoutBraces);
         node->setProperty("batch_checkpoint_id", checkpoint.toStdString());
     }
+    // Provider: the node's own threed_provider, else a 3D Generation node wired to it, else Tripo.
+    // Packs with remote tasks still open keep the provider they were submitted to.
+    std::shared_ptr<Canvas::NodeEntity> source;
+    if (!node->getProperty("threed_provider", "").empty()) source = node;
+    for (const auto &connection : m_scene.getConnectionsForNode(nodeId)) {
+        if (source) break;
+        const auto other = connection->getFromNodeId() == nodeId ? connection->getToNodeId() : connection->getFromNodeId();
+        auto candidate = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(other));
+        if (candidate && candidate->getKind() == Canvas::NodeKind::ThreeDGenerator) source = candidate;
+    }
+    QString providerId = source ? Services::ThreeDNode::providerId(*source) : QString(Services::ThreeDProviders::kDefault);
+    bool openTasks = false;
+    for (const auto &p : state.packs)
+        openTasks |= p.enabled && !p.taskId.isEmpty() && p.status != "success" && p.status != "failed";
+    const auto pinned = QString::fromStdString(node->getProperty("batch_provider", ""));
+    if (openTasks && !pinned.isEmpty()) providerId = Services::ThreeDProviders::normalizeId(pinned);
+    const Services::ThreeDRequest settings = source ? Services::ThreeDNode::settings(*source) : Services::ThreeDRequest{};
     bool started = Services::Batch3DExecutionService::instance().startBatch(state, {}, {}, done, &error,
-                                                                            changed, checkpoint);
+                                                                            changed, checkpoint, providerId, settings);
+    if (started) node->setProperty("batch_provider", providerId.toStdString());
     if (!started) {
         emit statusMessageChanged("Failed to start 3D Batch: " + error);
         return;

@@ -11,11 +11,13 @@
 #include <functional>
 #include <memory>
 #include "core/batch/BatchPrepareNodeState.h"
+#include "ThreeDProvider.h"
 #include <QTemporaryDir>
 
 namespace Services {
 
 class TripoClient;
+class TripoProvider;
 
 struct BatchJobProgress {
     int total{0};
@@ -30,7 +32,9 @@ class Batch3DExecutionService : public QObject {
 
 public:
     static Batch3DExecutionService& instance();
+    // Tests: every batch runs on this Tripo client. The app instance takes providers from ThreeDProviders.
     explicit Batch3DExecutionService(TripoClient& client, QObject* parent=nullptr);
+    explicit Batch3DExecutionService(QObject* parent=nullptr);
     ~Batch3DExecutionService() override;
     using StateCallback = std::function<void(const Core::Batch::BatchPrepareNodeState&)>;
 
@@ -38,7 +42,8 @@ public:
     using PackFinishedCallback = std::function<void(const QString& packId, bool ok, const QString& modelUrl, const QString& renderedUrl, const QString& error)>;
     using BatchFinishedCallback = std::function<void(int succeeded, int failed)>;
 
-    // Start 3D batch generation for all enabled packs in the state
+    // Start 3D batch generation for all enabled packs in the state.
+    // providerId: "tripo" (default) or "hy3d". settings: Hy3D options taken from a 3D Generation node.
     bool startBatch(
         const Core::Batch::BatchPrepareNodeState& state,
         ProgressCallback onProgress,
@@ -46,7 +51,9 @@ public:
         BatchFinishedCallback onBatchFinished,
         QString* error = nullptr,
         StateCallback onState = {},
-        const QString& checkpointId = {}
+        const QString& checkpointId = {},
+        const QString& providerId = {},
+        const ThreeDRequest& settings = {}
     );
 
     bool loadCheckpoint(const QString& checkpointId, Core::Batch::BatchPrepareNodeState* state, QString* error=nullptr) const;
@@ -66,7 +73,11 @@ signals:
     void batchCompleted(int succeeded, int failed);
 
 private:
-    TripoClient& m_client;
+    void init();
+    ThreeDProvider& provider(const QString& id) const;
+    std::unique_ptr<TripoProvider> m_ownTripo; // tests only
+    ThreeDProvider* m_provider{nullptr};       // provider of the running batch
+    ThreeDRequest m_settings;
     quint64 m_epoch{0};
     QString m_checkpointId;
     bool m_checkpointFailed{false};
